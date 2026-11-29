@@ -1306,7 +1306,7 @@
     ['NET_PLUS', 'PLZ_E2_MACHAP', 'PLZ_E2_SKUDAI', 640],
     ['NET_PLUS', 'PLZ_E2_KULAI', 'PLZ_E2_SKUDAI', 139],
 
-    // LPT1 & LPT2 closed matrix
+    // LPT1 & LPT2 closed matrix (reconciled pairs)
     ['NET_LPT1', 'PLZ_E8_KARAK', 'PLZ_E8_LANCANG', 270],
     ['NET_LPT1', 'PLZ_E8_KARAK', 'PLZ_E8_TEMERLOH', 600],
     ['NET_LPT1', 'PLZ_E8_KARAK', 'PLZ_E8_CHENOR', 780],
@@ -1333,8 +1333,12 @@
     ['NET_LPT1', 'PLZ_E8_MARAN', 'PLZ_E8_JABOR', 930],
     ['NET_LPT1', 'PLZ_E8_GAMBANG', 'PLZ_E8_KUANTAN', 270],
     ['NET_LPT1', 'PLZ_E8_GAMBANG', 'PLZ_E8_JABOR', 410],
+    ['NET_LPT1', 'PLZ_E8_GAMBANG', 'PLZ_E8_KUALA_TERENGGANU', 2630],
     ['NET_LPT1', 'PLZ_E8_KUANTAN', 'PLZ_E8_JABOR', 140],
     ['NET_LPT1', 'PLZ_E8_KUANTAN', 'PLZ_E8_KUALA_TERENGGANU', 2360],
+    ['NET_LPT1', 'PLZ_E8_PELABUHAN_KUANTAN', 'PLZ_E8_KUALA_TERENGGANU', 2060],
+    ['NET_LPT1', 'PLZ_E8_CHENEH', 'PLZ_E8_KUALA_TERENGGANU', 1970],
+    ['NET_LPT1', 'PLZ_E8_AJIL', 'PLZ_E8_KUALA_TERENGGANU', 400],
     ['NET_LPT1', 'PLZ_E8_JABOR', 'PLZ_E8_KUALA_TERENGGANU', 2220],
 
     // LEKAS closed matrix
@@ -1916,7 +1920,7 @@
     return bestPlaza;
   }
 
-  function inferNearestCorridorPlaza(netId, refPoint, excludePlazaId, maxSearchKm = 4.5) {
+  function inferNearestCorridorPlaza(netId, refPoint, excludePlazaId, maxSearchKm = 3.5) {
     const chain = CLOSED_CORRIDOR_CHAINS[netId] || [];
     let best = null;
     let bestDist = maxSearchKm;
@@ -2101,10 +2105,14 @@
               exitHit = singleHit;
               inferredSide = 'entry';
             }
-          } else if (distToEnd >= 3.0) {
+          }
+
+          if (!inferredSide && distToEnd >= 3.0) {
+            const scanLimitKm = Math.min(totalRouteKm, singleHit.kmAtHit + 65);
             let bestInferredExit = null;
-            let bestExitKm = totalRouteKm;
-            for (let i = routePoints.length - 1; i >= 0 && cumDistances[i] > singleHit.kmAtHit + 2.0; i -= 2) {
+            let bestExitKm = singleHit.kmAtHit;
+            for (let i = routePoints.length - 1; i >= 0; i--) {
+              if (cumDistances[i] <= singleHit.kmAtHit + 2.0 || cumDistances[i] > scanLimitKm) continue;
               const cand = inferNearestCorridorPlaza(netId, routePoints[i], singleHit.plaza.id, 3.0);
               if (cand) {
                 bestInferredExit = cand;
