@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian transport fare and toll estimator">
-<title>Rideshare MY Personal Edition v3.8.7</title>
+<title>Rideshare MY Personal Edition v3.8.8</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -229,7 +229,7 @@
     flex-direction:row;
     align-items:stretch;
     gap:6px;
-    margin:4px 0 8px;
+    margin:4px 0 6px;
   }
   .mode-btn {
     flex:1;
@@ -254,6 +254,28 @@
     background:#f3e5f5;
     border-color:var(--primary);
     color:var(--primary);
+  }
+  .traffic-bar {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin:0 0 6px;
+    font-size:11px;
+    color:#555;
+  }
+  .traffic-toggle {
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    cursor:pointer;
+    user-select:none;
+    font-weight:600;
+    color:#4a148c;
+  }
+  .traffic-toggle input {
+    accent-color:var(--primary);
+    margin:0;
+    cursor:pointer;
   }
   .status-line {
     font-size:11px;
@@ -357,6 +379,7 @@
   .detail-row {
     display:flex;
     justify-content:space-between;
+    align-items:center;
     gap:10px;
     font-size:12px;
     color:var(--muted);
@@ -386,6 +409,55 @@
     color:#aeb0b5;
     line-height:1.5;
     margin:4px 0 7px;
+  }
+  .inline-edit-btn {
+    border:1px solid #48484a;
+    background:#2c2c2e;
+    color:#e5e5ea;
+    border-radius:6px;
+    padding:1px 6px;
+    font-size:10px;
+    cursor:pointer;
+    margin-left:5px;
+  }
+  .inline-edit-btn:hover {
+    background:#3a3a3c;
+    border-color:var(--primary-light);
+  }
+  .toll-override-bar {
+    display:none;
+    align-items:center;
+    gap:6px;
+    margin:-2px 0 8px;
+    padding:6px 8px;
+    background:#262629;
+    border:1px solid #38383c;
+    border-radius:8px;
+  }
+  .toll-override-bar input {
+    width:105px;
+    padding:4px 7px;
+    border-radius:6px;
+    border:1px solid #555;
+    background:#1c1c1e;
+    color:#fff;
+    font-size:12px;
+  }
+  .toll-override-bar button {
+    border:0;
+    border-radius:6px;
+    padding:4px 9px;
+    font-size:11px;
+    font-weight:650;
+    cursor:pointer;
+  }
+  .toll-override-apply {
+    background:var(--primary);
+    color:#fff;
+  }
+  .toll-override-reset {
+    background:#3a3a3c;
+    color:#e5e5ea;
   }
   .toll-event-list {
     display:flex;
@@ -431,6 +503,7 @@
   .toll-badge.open {background:#1b5e20;color:#c8e6c9}
   .toll-badge.bridge {background:#01579b;color:#b3e5fc}
   .toll-badge.free {background:#37474f;color:#cfd8dc}
+  .toll-badge.manual {background:#e65100;color:#ffe0b2}
   .toll-op-summary {
     border-top:1px solid #3a3a3c;
     padding-top:5px;
@@ -540,7 +613,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v3.8.7</span>
+      <span class="version">PERSONAL EDITION v3.8.8</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -581,6 +654,14 @@
       <button class="mode-btn" id="btn-mode-notoll" type="button">
         🚫 Shortest (no tolls)
       </button>
+    </div>
+
+    <div class="traffic-bar">
+      <label class="traffic-toggle" title="Use real-time traffic ETA instead of baseline free-flow speed">
+        <input type="checkbox" id="live-traffic-toggle" checked>
+        <span>🚦 Live traffic ETA</span>
+      </label>
+      <span id="provider-badge" style="font-size:10px;color:#888">HERE + Photon fallback</span>
     </div>
 
     <div id="loading-msg">Calculating route…</div>
@@ -624,8 +705,16 @@
           <span id="calc-transport-fare">RM 0.00</span>
         </div>
         <div class="detail-row">
-          <span>Estimated tolls (Class 1)</span>
+          <span>
+            Estimated tolls (Class 1)
+            <button id="edit-toll-btn" class="inline-edit-btn" type="button" title="Manually override toll amount">✏️ Edit</button>
+          </span>
           <span id="calc-toll-total">RM 0.00</span>
+        </div>
+        <div id="toll-override-bar" class="toll-override-bar">
+          <input id="toll-override-input" type="number" min="0" step="0.10" placeholder="Override RM" aria-label="Manual toll override in RM">
+          <button id="apply-toll-override-btn" class="toll-override-apply" type="button">Apply</button>
+          <button id="reset-toll-override-btn" class="toll-override-reset" type="button">Auto</button>
         </div>
         <div class="detail-row total-bold">
           <span>Exact calculated total (incl. tolls)</span>
@@ -758,7 +847,7 @@
   /* =========================================================
      1. CONFIGURATION & ZONES
      ========================================================= */
-  const APP_VERSION = '3.8.7';
+  const APP_VERSION = '3.8.8';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -776,8 +865,9 @@
     roundingUnit:1
   });
 
-  const SETTINGS_KEY = 'rideshareMY.personal.v3.8.7.settings';
+  const SETTINGS_KEY = 'rideshareMY.personal.v3.8.8.settings';
   const LEGACY_SETTINGS_KEYS = [
+    'rideshareMY.personal.v3.8.7.settings',
     'rideshareMY.personal.v3.8.6.settings',
     'rideshareMY.personal.v3.8.5.settings',
     'rideshareMY.personal.v3.8.settings',
@@ -811,14 +901,6 @@
 
   /* =========================================================
      2. LAPAN-MIRRORED MALAYSIAN TOLL DATABASE (CLASS 1)
-     Calibrated to LAPAN Nav / Waze / LLM Class 1 Tariff Benchmarks:
-       - Klang/Meru -> Penang Intl Airport (E1 + Penang Bridge): RM 44.78 (RM 37.94 + RM 1.10 Juru + RM 5.74 Bridge)
-       - Klang/Meru -> Penang Intl Airport (via WCE + PLUS): RM 12.16+ (RM 5.05 WCE + RM 1.37 + RM 5.74 Bridge)
-       - Klang/Meru -> Hospital Sultanah Nur Zahirah KT (E8 KLK + LPT1 + LPT2): RM 57.35 (RM 6.00 + RM 3.50 + RM 21.00 LPT1 + RM 26.85 LPT2)
-       - Klang/Meru -> JB Sentral (NKVE + ELITE + NSE): RM 38.87 (RM 37.15 + RM 1.72 Kempas)
-       - Klang/Meru -> First World Plaza Genting (via NKVE/DUKE/SPE/Gombak): RM 14.61+ (RM 2.61 + RM 2.50 + RM 3.50 + RM 6.00)
-       - Klang/Meru -> First World Plaza Genting (via Gombak only): RM 6.00+
-       - Klang/Meru -> First World Plaza Genting (via LATAR + Karak): RM 14.80+ (RM 0.60 + RM 2.50 + RM 2.50 + RM 2.50 + RM 6.00 + RM 0.70)
      ========================================================= */
   const LAPAN_CLASS1_TOLL_DB = Object.freeze({
     operators: {
@@ -871,12 +953,12 @@
       { id:'PLZ_E1_RAWANG', code:'E1', name:'Rawang', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.3132, lng:101.5562, radiusKm:0.45 },
       { id:'PLZ_E1_SG_BULOH', code:'E1', name:'Sungai Buloh', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.2141, lng:101.5794, radiusKm:0.45 },
       { id:'PLZ_E1_JLN_DUTA', code:'E1', name:'Jalan Duta (KL North)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.1759, lng:101.6559, radiusKm:0.45 },
-      { id:'PLZ_E1_KOTA_DAMANSARA', code:'E1', name:'Kota Damansara (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.1518, lng:101.5898, radiusKm:0.40 },
-      { id:'PLZ_E1_DAMANSARA', code:'E1', name:'Damansara (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.1285, lng:101.6085, radiusKm:0.40 },
-      { id:'PLZ_E1_SUBANG', code:'E1', name:'Subang (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.1095, lng:101.5824, radiusKm:0.40 },
-      { id:'PLZ_E1_SHAH_ALAM', code:'E1', name:'Shah Alam (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.0845, lng:101.5582, radiusKm:0.40 },
-      { id:'PLZ_E1_SETIA_ALAM', code:'E1', name:'Setia Alam (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.0955, lng:101.4748, radiusKm:0.45 },
-      { id:'PLZ_E1_BUKIT_RAJA', code:'E1', name:'Bukit Raja (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.0734, lng:101.4750, radiusKm:0.45 },
+      { id:'PLZ_E1_KOTA_DAMANSARA', code:'E1', name:'Kota Damansara (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.1518, lng:101.5898, radiusKm:0.35 },
+      { id:'PLZ_E1_DAMANSARA', code:'E1', name:'Damansara (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.1285, lng:101.6085, radiusKm:0.35 },
+      { id:'PLZ_E1_SUBANG', code:'E1', name:'Subang (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.1095, lng:101.5824, radiusKm:0.35 },
+      { id:'PLZ_E1_SHAH_ALAM', code:'E1', name:'Shah Alam (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.0845, lng:101.5582, radiusKm:0.35 },
+      { id:'PLZ_E1_SETIA_ALAM', code:'E1', name:'Setia Alam (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.0955, lng:101.4748, radiusKm:0.40 },
+      { id:'PLZ_E1_BUKIT_RAJA', code:'E1', name:'Bukit Raja (NKVE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.0734, lng:101.4750, radiusKm:0.38 },
 
       // --- ELITE (E6) CLOSED SYSTEM GANTRIES ---
       { id:'PLZ_E6_USJ', code:'E6', name:'USJ (ELITE)', op:'OP_PLUS', type:'CLOSED', net:'NET_PLUS', dir:'ANY', rateCents:0, lat:3.0338, lng:101.5822, radiusKm:0.40 },
@@ -944,7 +1026,7 @@
       { id:'PLZ_E35_BKT_JELUTONG', code:'E35', name:'Bukit Jelutong (GCE)', op:'OP_PROLINTAS', type:'OPEN', net:null, dir:'ANY', rateCents:175, lat:3.1051, lng:101.5308, radiusKm:0.35 },
       { id:'PLZ_E35_ELMINA', code:'E35', name:'Elmina (GCE)', op:'OP_PROLINTAS', type:'OPEN', net:null, dir:'ANY', rateCents:175, lat:3.1751, lng:101.5154, radiusKm:0.35 },
       { id:'PLZ_E35_LAGONG', code:'E35', name:'Lagong (GCE)', op:'OP_PROLINTAS', type:'OPEN', net:null, dir:'ANY', rateCents:175, lat:3.2508, lng:101.5464, radiusKm:0.35 },
-      { id:'PLZ_E31_KOTA_DAMANSARA', code:'E31', name:'Kota Damansara (DASH)', op:'OP_PROLINTAS', type:'OPEN', net:null, dir:'ANY', rateCents:230, lat:3.1624, lng:101.5881, radiusKm:0.35 },
+      { id:'PLZ_E31_KOTA_DAMANSARA', code:'E31', name:'Kota Damansara (DASH)', op:'OP_PROLINTAS', type:'OPEN', net:null, dir:'ANY', rateCents:230, lat:3.1624, lng:101.5881, radiusKm:0.32 },
       { id:'PLZ_E31_RRIM', code:'E31', name:'Kwasa Damansara / RRIM (DASH)', op:'OP_PROLINTAS', type:'OPEN', net:null, dir:'ANY', rateCents:230, lat:3.1741, lng:101.5538, radiusKm:0.35 },
       { id:'PLZ_E31_DENAI_ALAM', code:'E31', name:'Denai Alam (DASH)', op:'OP_PROLINTAS', type:'OPEN', net:null, dir:'ANY', rateCents:230, lat:3.1614, lng:101.5141, radiusKm:0.35 },
       { id:'PLZ_E13_ALAM_IMPIAN', code:'E13', name:'Alam Impian (LKSA)', op:'OP_PROLINTAS', type:'OPEN', net:null, dir:'ANY', rateCents:83, lat:3.0441, lng:101.5121, radiusKm:0.35 },
@@ -964,7 +1046,7 @@
       { id:'PLZ_E33_AYER_PANAS', code:'E33', name:'Ayer Panas (DUKE)', op:'OP_EKOVEST', type:'OPEN', net:null, dir:'ANY', rateCents:250, lat:3.1865, lng:101.7225, radiusKm:0.35 },
       { id:'PLZ_E33_SEGAMBUT', code:'E33', name:'Segambut (DUKE 2)', op:'OP_EKOVEST', type:'OPEN', net:null, dir:'ANY', rateCents:250, lat:3.1919, lng:101.6689, radiusKm:0.35 },
       { id:'PLZ_E39_SETIAWANGSA', code:'E39', name:'Setiawangsa (SPE / DUKE 3)', op:'OP_EKOVEST', type:'OPEN', net:null, dir:'ANY', rateCents:350, lat:3.1765, lng:101.7415, radiusKm:0.35 },
-      { id:'PLZ_E39_CHAN_SOW_LIN', code:'E39', name:'Chan Sow Lin (SPE)', op:'OP_EKOVEST', type:'OPEN', net:null, dir:'ANY', rateCents:350, lat:3.1285, lng:101.7165, radiusKm:0.35 },
+      { id:'PLZ_E39_CHAN_SOW_LIN', code:'E39', name:'Chan Sow Lin (SPE)', op:'OP_EKOVEST', type:'OPEN', net:null, dir:'ANY', rateCents:350, lat:3.1285, lng:101.7165, radiusKm:0.30 },
 
       // --- EKVE (E27 CLOSED) ---
       { id:'PLZ_E27_SG_LONG', code:'E27', name:'Sungai Long (EKVE)', op:'OP_EKVE', type:'CLOSED', net:'NET_EKVE', dir:'ANY', rateCents:0, lat:3.0468, lng:101.8125, radiusKm:0.40 },
@@ -976,8 +1058,8 @@
       { id:'PLZ_E32_BANTING', code:'E32', name:'Banting (WCE)', op:'OP_WCE', type:'CLOSED', net:'NET_WCE', dir:'ANY', rateCents:0, lat:2.8285, lng:101.5185, radiusKm:0.40 },
       { id:'PLZ_E32_SKVE', code:'E32', name:'SKVE Interchange (WCE)', op:'OP_WCE', type:'CLOSED', net:'NET_WCE', dir:'ANY', rateCents:0, lat:2.9125, lng:101.4915, radiusKm:0.40 },
       { id:'PLZ_E32_SAE', code:'E32', name:'SAE / Johan Setia (WCE)', op:'OP_WCE', type:'CLOSED', net:'NET_WCE', dir:'ANY', rateCents:0, lat:2.9896, lng:101.4712, radiusKm:0.40 },
-      { id:'PLZ_E32_BDR_BUKIT_RAJA_S', code:'E32', name:'Bandar Bukit Raja Selatan (WCE)', op:'OP_WCE', type:'CLOSED', net:'NET_WCE', dir:'ANY', rateCents:0, lat:3.0912, lng:101.4418, radiusKm:0.75 },
-      { id:'PLZ_E32_BDR_BUKIT_RAJA_U', code:'E32', name:'Bandar Bukit Raja Utara (WCE)', op:'OP_WCE', type:'CLOSED', net:'NET_WCE', dir:'ANY', rateCents:0, lat:3.1185, lng:101.4345, radiusKm:0.75 },
+      { id:'PLZ_E32_BDR_BUKIT_RAJA_S', code:'E32', name:'Bandar Bukit Raja Selatan (WCE)', op:'OP_WCE', type:'CLOSED', net:'NET_WCE', dir:'ANY', rateCents:0, lat:3.0912, lng:101.4418, radiusKm:0.65 },
+      { id:'PLZ_E32_BDR_BUKIT_RAJA_U', code:'E32', name:'Bandar Bukit Raja Utara (WCE)', op:'OP_WCE', type:'CLOSED', net:'NET_WCE', dir:'ANY', rateCents:0, lat:3.1185, lng:101.4345, radiusKm:0.65 },
       { id:'PLZ_E32_ASSAM_JAWA', code:'E32', name:'Assam Jawa (WCE)', op:'OP_WCE', type:'CLOSED', net:'NET_WCE', dir:'ANY', rateCents:0, lat:3.3145, lng:101.3685, radiusKm:0.40 },
       { id:'PLZ_E32_HUTAN_MELINTANG', code:'E32', name:'Hutan Melintang (WCE)', op:'OP_WCE', type:'CLOSED', net:'NET_WCE', dir:'ANY', rateCents:0, lat:3.8745, lng:100.9345, radiusKm:0.40 },
       { id:'PLZ_E32_TELUK_INTAN', code:'E32', name:'Teluk Intan (WCE)', op:'OP_WCE', type:'CLOSED', net:'NET_WCE', dir:'ANY', rateCents:0, lat:3.9985, lng:101.0345, radiusKm:0.40 },
@@ -992,7 +1074,7 @@
       // --- GRAND SAGA (E7), GRAND SEPADU (E30), LATAR (E25), SKVE (E26) ---
       { id:'PLZ_E7_BATU9', code:'E7', name:'Batu 9 Cheras (Grand Saga)', op:'OP_GRAND_SAGA', type:'OPEN', net:null, dir:'ANY', rateCents:130, lat:3.0715, lng:101.7645, radiusKm:0.35 },
       { id:'PLZ_E7_BATU11', code:'E7', name:'Batu 11 Cheras (Grand Saga)', op:'OP_GRAND_SAGA', type:'OPEN', net:null, dir:'ANY', rateCents:130, lat:3.0465, lng:101.7735, radiusKm:0.35 },
-      { id:'PLZ_E30_BUKIT_RAJA', code:'E30', name:'Bukit Raja (NNKSB)', op:'OP_GRAND_SEPADU', type:'OPEN', net:null, dir:'ANY', rateCents:60, lat:3.0688, lng:101.4540, radiusKm:0.35 },
+      { id:'PLZ_E30_BUKIT_RAJA', code:'E30', name:'Bukit Raja (NNKSB)', op:'OP_GRAND_SEPADU', type:'OPEN', net:null, dir:'ANY', rateCents:60, lat:3.0688, lng:101.4540, radiusKm:0.32 },
       { id:'PLZ_E30_KAPAR', code:'E30', name:'Kapar (NNKSB)', op:'OP_GRAND_SEPADU', type:'OPEN', net:null, dir:'ANY', rateCents:270, lat:3.0745, lng:101.4145, radiusKm:0.35 },
       { id:'PLZ_E25_IJOK', code:'E25', name:'Ijok (LATAR)', op:'OP_LATAR', type:'OPEN', net:null, dir:'ANY', rateCents:250, lat:3.3145, lng:101.4165, radiusKm:0.35 },
       { id:'PLZ_E25_KUANG', code:'E25', name:'Kuang (LATAR)', op:'OP_LATAR', type:'OPEN', net:null, dir:'ANY', rateCents:250, lat:3.2694, lng:101.5458, radiusKm:0.35 },
@@ -1047,7 +1129,6 @@
 
     // Class 1 closed-system matrix pairs (in sen) — LAPAN Nav / LLM calibrated
     closedMatrix: [
-      // NKVE / Bukit Raja & Setia Alam corridors
       ['NET_PLUS', 'PLZ_E1_BUKIT_RAJA', 'PLZ_E1_JLN_DUTA', 295],
       ['NET_PLUS', 'PLZ_E1_BUKIT_RAJA', 'PLZ_E1_SG_BULOH', 230],
       ['NET_PLUS', 'PLZ_E1_BUKIT_RAJA', 'PLZ_E1_SETIA_ALAM', 75],
@@ -1073,7 +1154,6 @@
       ['NET_PLUS', 'PLZ_E1_SETIA_ALAM', 'PLZ_E2_SKUDAI', 3660],
       ['NET_PLUS', 'PLZ_E1_SETIA_ALAM', 'PLZ_E6_KLIA', 585],
 
-      // Jalan Duta Northbound corridor
       ['NET_PLUS', 'PLZ_E1_JLN_DUTA', 'PLZ_E1_RAWANG', 295],
       ['NET_PLUS', 'PLZ_E1_JLN_DUTA', 'PLZ_E1_TG_MALIM', 779],
       ['NET_PLUS', 'PLZ_E1_JLN_DUTA', 'PLZ_E1_TAPAH', 1591],
@@ -1088,7 +1168,6 @@
       ['NET_PLUS', 'PLZ_E1_JLN_DUTA', 'PLZ_E1_ALOR_SETAR_U', 4551],
       ['NET_PLUS', 'PLZ_E1_JLN_DUTA', 'PLZ_E1_HUTAN_KAMPUNG', 4617],
 
-      // Sungai Buloh, Subang, Shah Alam & Kota Damansara
       ['NET_PLUS', 'PLZ_E1_SG_BULOH', 'PLZ_E1_IPOH_SEL', 2110],
       ['NET_PLUS', 'PLZ_E1_SG_BULOH', 'PLZ_E1_BDR_CASSIA', 3325],
       ['NET_PLUS', 'PLZ_E1_SG_BULOH', 'PLZ_E1_JURU', 3485],
@@ -1103,13 +1182,11 @@
       ['NET_PLUS', 'PLZ_E1_KOTA_DAMANSARA', 'PLZ_E1_BDR_CASSIA', 3340],
       ['NET_PLUS', 'PLZ_E1_KOTA_DAMANSARA', 'PLZ_E1_JURU', 3500],
 
-      // ELITE to KLIA
       ['NET_PLUS', 'PLZ_E6_USJ', 'PLZ_E6_KLIA', 455],
       ['NET_PLUS', 'PLZ_E6_PUTRA_HEIGHTS', 'PLZ_E6_KLIA', 385],
       ['NET_PLUS', 'PLZ_E6_SAUJANA_PUTRA', 'PLZ_E6_KLIA', 310],
       ['NET_PLUS', 'PLZ_E6_PUTRAJAYA', 'PLZ_E6_KLIA', 245],
 
-      // Sungai Besi Southbound corridor
       ['NET_PLUS', 'PLZ_E2_SG_BESI', 'PLZ_E2_KAJANG', 165],
       ['NET_PLUS', 'PLZ_E2_SG_BESI', 'PLZ_E2_BANGI', 230],
       ['NET_PLUS', 'PLZ_E2_SG_BESI', 'PLZ_E2_NILAI', 320],
@@ -1123,7 +1200,6 @@
       ['NET_PLUS', 'PLZ_E2_SG_BESI', 'PLZ_E2_KULAI', 3182],
       ['NET_PLUS', 'PLZ_E2_SG_BESI', 'PLZ_E2_SKUDAI', 3321],
 
-      // LPT1 closed matrix (Karak -> Jabor)
       ['NET_LPT1', 'PLZ_E8_KARAK', 'PLZ_E8_TEMERLOH', 600],
       ['NET_LPT1', 'PLZ_E8_KARAK', 'PLZ_E8_MARAN', 1170],
       ['NET_LPT1', 'PLZ_E8_KARAK', 'PLZ_E8_GAMBANG', 1690],
@@ -1137,7 +1213,6 @@
       ['NET_LPT1', 'PLZ_E8_GAMBANG', 'PLZ_E8_JABOR', 410],
       ['NET_LPT1', 'PLZ_E8_KUANTAN', 'PLZ_E8_JABOR', 140],
 
-      // LPT2 closed matrix (Jabor -> Kuala Terengganu — LAPAN Nav RM 26.85)
       ['NET_LPT2', 'PLZ_E8_JABOR_LPT2', 'PLZ_E8_CHENEH', 265],
       ['NET_LPT2', 'PLZ_E8_JABOR_LPT2', 'PLZ_E8_CHUKAI', 485],
       ['NET_LPT2', 'PLZ_E8_JABOR_LPT2', 'PLZ_E8_KIJAL', 685],
@@ -1149,13 +1224,11 @@
       ['NET_LPT2', 'PLZ_E8_JABOR_LPT2', 'PLZ_E8_TELEMUNG', 2465],
       ['NET_LPT2', 'PLZ_E8_JABOR_LPT2', 'PLZ_E8_KUALA_TERENGGANU', 2685],
 
-      // LEKAS closed matrix
       ['NET_LEKAS', 'PLZ_E21_KAJANG_SEL', 'PLZ_E21_SEMENYIH', 160],
       ['NET_LEKAS', 'PLZ_E21_KAJANG_SEL', 'PLZ_E21_PAJAM', 380],
       ['NET_LEKAS', 'PLZ_E21_KAJANG_SEL', 'PLZ_E21_MANTIN', 530],
       ['NET_LEKAS', 'PLZ_E21_KAJANG_SEL', 'PLZ_E21_SETUL', 780],
 
-      // Additional Setia Alam / Bukit Raja / Shah Alam / Subang / ELITE / NSE pairs
       ['NET_PLUS', 'PLZ_E1_SETIA_ALAM', 'PLZ_E1_SHAH_ALAM', 60],
       ['NET_PLUS', 'PLZ_E1_SETIA_ALAM', 'PLZ_E1_SUBANG', 110],
       ['NET_PLUS', 'PLZ_E1_SETIA_ALAM', 'PLZ_E1_DAMANSARA', 180],
@@ -1216,7 +1289,6 @@
       ['NET_PLUS', 'PLZ_E2_MACHAP', 'PLZ_E2_SKUDAI', 648],
       ['NET_PLUS', 'PLZ_E2_KULAI', 'PLZ_E2_SKUDAI', 139],
 
-      // EKVE Section 1 (Class 1 gazetted rates)
       ['NET_EKVE', 'PLZ_E27_SG_LONG', 'PLZ_E27_MAHKOTA_CHERAS', 268],
       ['NET_EKVE', 'PLZ_E27_SG_LONG', 'PLZ_E27_HULU_LANGAT', 345],
       ['NET_EKVE', 'PLZ_E27_SG_LONG', 'PLZ_E27_AMPANG', 608],
@@ -1224,7 +1296,6 @@
       ['NET_EKVE', 'PLZ_E27_MAHKOTA_CHERAS', 'PLZ_E27_AMPANG', 465],
       ['NET_EKVE', 'PLZ_E27_HULU_LANGAT', 'PLZ_E27_AMPANG', 367],
 
-      // WCE Selangor & Perak (Class 1 gazetted rates)
       ['NET_WCE', 'PLZ_E32_BDR_BUKIT_RAJA_S', 'PLZ_E32_BERUAS', 2528],
       ['NET_WCE', 'PLZ_E32_BDR_BUKIT_RAJA_U', 'PLZ_E32_BERUAS', 2435],
       ['NET_WCE', 'PLZ_E32_BDR_BUKIT_RAJA_S', 'PLZ_E32_TAIPING_SEL', 3134],
@@ -1252,7 +1323,6 @@
       ['NET_WCE', 'PLZ_E32_BERUAS', 'PLZ_E32_TRONG', 427],
       ['NET_WCE', 'PLZ_E32_BERUAS', 'PLZ_E32_TAIPING_SEL', 606],
 
-      // Additional PLUS / ELITE / NSE cross-pairs
       ['NET_PLUS', 'PLZ_E1_JLN_DUTA', 'PLZ_E6_KLIA', 745],
       ['NET_PLUS', 'PLZ_E1_SG_BULOH', 'PLZ_E6_KLIA', 685],
       ['NET_PLUS', 'PLZ_E1_DAMANSARA', 'PLZ_E6_KLIA', 580],
@@ -1369,6 +1439,7 @@
   let routeRequestId = 0;
   let routeDebounce = null;
   let latestCalculation = null;
+  let manualTollOverrideCents = null;
   let gpsAccuracy = null;
   let gpsRequestId = 0;
   let gpsActive = false;
@@ -1736,9 +1807,8 @@
   function determineBridgeDirection(routePoints, cumDistances, hitKm) {
     const beforePt = findPointAtDistance(routePoints, cumDistances, hitKm - 1.5);
     const afterPt = findPointAtDistance(routePoints, cumDistances, hitKm + 2.0);
-    // Penang Island has lower longitude (~100.20-100.34) than Seberang Perai mainland (~100.38-100.50)
-    if (afterPt.lng < beforePt.lng - 0.015) return 'MAINLAND_TO_ISLAND';
-    if (afterPt.lng > beforePt.lng + 0.015) return 'ISLAND_TO_MAINLAND';
+    if (afterPt.lng < beforePt.lng - 0.012) return 'MAINLAND_TO_ISLAND';
+    if (afterPt.lng > beforePt.lng + 0.012) return 'ISLAND_TO_MAINLAND';
     const bearing = calculateBearingDeg(beforePt, afterPt);
     return (bearing >= 180 && bearing <= 350) ? 'MAINLAND_TO_ISLAND' : 'ISLAND_TO_MAINLAND';
   }
@@ -1827,6 +1897,40 @@
 
     candidateHits.sort((a, b) => a.kmAtHit - b.kmAtHit);
 
+    // Track non-closed plaza hit positions so interrupted closed-toll trips split accurately
+    const nonClosedHitKms = [];
+    for (const hit of candidateHits) {
+      const snapped = snapHitToCorridorChain(hit);
+      if (snapped.type !== 'CLOSED') {
+        nonClosedHitKms.push(hit.kmAtHit);
+      }
+    }
+
+    const netPlazaCoords = new Map();
+    for (const p of TOLL_PLAZAS) {
+      if (p.type === 'CLOSED' && p.net) {
+        if (!netPlazaCoords.has(p.net)) netPlazaCoords.set(p.net, []);
+        netPlazaCoords.get(p.net).push(p);
+      }
+    }
+
+    function maxDistanceToNetworkBetween(startKm, endKm, netId) {
+      const plazasInNet = netPlazaCoords.get(netId) || [];
+      if (!plazasInNet.length) return 0;
+      let maxOffNetKm = 0;
+      for (let i = 0; i < routePoints.length; i++) {
+        const km = cumDistances[i];
+        if (km < startKm || km > endKm) continue;
+        let minPlazaDist = Infinity;
+        for (const p of plazasInNet) {
+          const d = calculateHaversineDistance(routePoints[i].lat, routePoints[i].lng, p.lat, p.lng);
+          if (d < minPlazaDist) minPlazaDist = d;
+        }
+        if (minPlazaDist > maxOffNetKm) maxOffNetKm = minPlazaDist;
+      }
+      return maxOffNetKm;
+    }
+
     const closedClustersByNet = new Map();
     const standaloneHits = [];
 
@@ -1843,7 +1947,12 @@
           const currentCluster = clusters[clusters.length - 1];
           const prevHit = currentCluster[currentCluster.length - 1];
           const gapKm = normalizedHit.kmAtHit - prevHit.kmAtHit;
-          if (gapKm > 380) {
+          const crossedOpenPlaza = nonClosedHitKms.some(
+            k => k > prevHit.kmAtHit && k < normalizedHit.kmAtHit
+          );
+          const leftNetworkKm = maxDistanceToNetworkBetween(prevHit.kmAtHit, normalizedHit.kmAtHit, p.net);
+
+          if (gapKm > 380 || crossedOpenPlaza || leftNetworkKm > 3.5) {
             clusters.push([normalizedHit]);
           } else {
             currentCluster.push(normalizedHit);
@@ -1927,7 +2036,6 @@
 
       const cluster = item.hits;
       const netId = item.netId;
-
       const sortedCluster = [...cluster].sort((a, b) => a.kmAtHit - b.kmAtHit);
 
       const entryHit = sortedCluster[0];
@@ -2047,6 +2155,9 @@
     }
     setLoading(false);
     if (clearResults) {
+      manualTollOverrideCents = null;
+      const overrideBar = $('toll-override-bar');
+      if (overrideBar) overrideBar.style.display = 'none';
       clearRouteObjects();
       $('result-card').style.display = 'none';
       latestCalculation = null;
@@ -2139,19 +2250,24 @@
   }
 
   /* =========================================================
-     9. MALAYSIA AUTOCOMPLETE (WITH DISCOVER FALLBACK)
+     9. MALAYSIA AUTOCOMPLETE (HERE + PHOTON FALLBACK)
      ========================================================= */
-  function getSearchCenter() {
+  function getSearchCenterCoords() {
     if (pickupCoords && Number.isFinite(pickupCoords.lat) && Number.isFinite(pickupCoords.lng)) {
-      return `${pickupCoords.lat},${pickupCoords.lng}`;
+      return {lat: pickupCoords.lat, lng: pickupCoords.lng};
     }
     if (map) {
       const center = map.getCenter();
       if (center && Number.isFinite(center.lat) && Number.isFinite(center.lng)) {
-        return `${center.lat},${center.lng}`;
+        return {lat: center.lat, lng: center.lng};
       }
     }
-    return '3.1390,101.6869';
+    return {lat: 3.1390, lng: 101.6869};
+  }
+
+  function getSearchCenter() {
+    const c = getSearchCenterCoords();
+    return `${c.lat},${c.lng}`;
   }
 
   function renderSuggestionNotice(box, text) {
@@ -2161,6 +2277,40 @@
     notice.textContent = text;
     box.appendChild(notice);
     box.style.display = 'block';
+  }
+
+  async function fetchPhotonMalaysiaFallback(query, signal) {
+    const center = getSearchCenterCoords();
+    const params = new URLSearchParams({
+      q: query,
+      lat: String(center.lat),
+      lon: String(center.lng),
+      limit: '10',
+      bbox: '99.6,0.8,119.3,7.4',
+      lang: 'en'
+    });
+    const res = await fetch(`https://photon.komoot.io/api/?${params}`, {signal});
+    if (!res.ok) return [];
+    const data = await res.json();
+    const features = Array.isArray(data.features) ? data.features : [];
+    return features
+      .map(f => {
+        const coords = f.geometry && Array.isArray(f.geometry.coordinates) ? f.geometry.coordinates : null;
+        const props = f.properties || {};
+        if (!coords || coords.length < 2) return null;
+        const lng = Number(coords[0]);
+        const lat = Number(coords[1]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        const parts = [props.name, props.street, props.district, props.city, props.state].filter(Boolean);
+        const label = parts.length ? `${parts.join(', ')}, Malaysia` : 'Malaysia';
+        return {
+          title: props.name || parts[0] || 'Location',
+          position: {lat, lng},
+          address: {label, countryCode: 'MYS'},
+          categories: props.osm_value ? [{name: props.osm_value, id: props.osm_value}] : []
+        };
+      })
+      .filter(Boolean);
   }
 
   async function fetchHerePlaces(query, signal) {
@@ -2174,43 +2324,57 @@
       apiKey:HERE_API_KEY
     };
 
-    const autoRes = await fetch(
-      `https://autosuggest.search.hereapi.com/v1/autosuggest?${new URLSearchParams(baseParams)}`,
-      {signal}
-    );
-    if (autoRes.status === 429) {
-      throw new Error('Location search rate limit reached. Wait a few seconds and retry.');
-    }
-    if (autoRes.status === 401 || autoRes.status === 403) {
-      throw new Error(`HERE API key rejected (HTTP ${autoRes.status}). Check key or referrer restrictions.`);
-    }
-    if (!autoRes.ok) {
-      throw new Error(`Location search failed (HTTP ${autoRes.status}).`);
-    }
-    const autoData = await autoRes.json();
-    let items = (autoData.items || []).filter(item =>
-      item.position &&
-      Number.isFinite(item.position.lat) &&
-      Number.isFinite(item.position.lng) &&
-      (!item.address || !item.address.countryCode || item.address.countryCode === 'MYS')
-    );
-
-    if (!items.length) {
-      const discRes = await fetch(
-        `https://discover.search.hereapi.com/v1/discover?${new URLSearchParams(baseParams)}`,
+    try {
+      const autoRes = await fetch(
+        `https://autosuggest.search.hereapi.com/v1/autosuggest?${new URLSearchParams(baseParams)}`,
         {signal}
       );
-      if (discRes.ok) {
-        const discData = await discRes.json();
-        items = (discData.items || []).filter(item =>
-          item.position &&
-          Number.isFinite(item.position.lat) &&
-          Number.isFinite(item.position.lng) &&
-          (!item.address || !item.address.countryCode || item.address.countryCode === 'MYS')
-        );
+      if (autoRes.status === 429 || autoRes.status === 401 || autoRes.status === 403 || !autoRes.ok) {
+        const photonItems = await fetchPhotonMalaysiaFallback(query, signal);
+        if (photonItems.length) return photonItems;
+        if (autoRes.status === 429) {
+          throw new Error('Location search rate limit reached. Wait a few seconds and retry.');
+        }
+        if (autoRes.status === 401 || autoRes.status === 403) {
+          throw new Error(`HERE API key rejected (HTTP ${autoRes.status}). Check key or referrer restrictions.`);
+        }
+        throw new Error(`Location search failed (HTTP ${autoRes.status}).`);
       }
+
+      const autoData = await autoRes.json();
+      let items = (autoData.items || []).filter(item =>
+        item.position &&
+        Number.isFinite(item.position.lat) &&
+        Number.isFinite(item.position.lng) &&
+        (!item.address || !item.address.countryCode || item.address.countryCode === 'MYS')
+      );
+
+      if (!items.length) {
+        const discRes = await fetch(
+          `https://discover.search.hereapi.com/v1/discover?${new URLSearchParams(baseParams)}`,
+          {signal}
+        );
+        if (discRes.ok) {
+          const discData = await discRes.json();
+          items = (discData.items || []).filter(item =>
+            item.position &&
+            Number.isFinite(item.position.lat) &&
+            Number.isFinite(item.position.lng) &&
+            (!item.address || !item.address.countryCode || item.address.countryCode === 'MYS')
+          );
+        }
+      }
+
+      if (!items.length) {
+        items = await fetchPhotonMalaysiaFallback(query, signal);
+      }
+      return items;
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      const fallback = await fetchPhotonMalaysiaFallback(query, signal).catch(() => []);
+      if (fallback.length) return fallback;
+      throw err;
     }
-    return items;
   }
 
   function setupAutocomplete(type) {
@@ -2259,14 +2423,12 @@
       renderSuggestionNotice(box,'Searching Malaysia locations…');
 
       state.timer = setTimeout(async () => {
-        if (!isApiKeyConfigured()) {
-          box.style.display = 'none';
-          showError('Please configure your HERE API key in the script.');
-          return;
-        }
         state.controller = new AbortController();
         try {
-          const items = await fetchHerePlaces(query, state.controller.signal);
+          const items = isApiKeyConfigured()
+            ? await fetchHerePlaces(query, state.controller.signal)
+            : await fetchPhotonMalaysiaFallback(query, state.controller.signal);
+
           if (sequence !== state.sequence || input.value.trim() !== query) return;
 
           box.innerHTML = '';
@@ -2525,6 +2687,7 @@
     $('btn-mode-short').classList.toggle('active',mode === 'short');
     $('btn-mode-notoll').classList.toggle('active',mode === 'notoll');
     if (pickupCoords && dropoffCoords) {
+      manualTollOverrideCents = null;
       calculateRoute();
     }
   }
@@ -2560,6 +2723,7 @@
     const origin = {...pickupCoords};
     const destination = {...dropoffCoords};
     const routingMode = activeRoutingMode;
+    const useLiveTraffic = $('live-traffic-toggle').checked;
 
     setLoading(true);
     clearError();
@@ -2572,7 +2736,7 @@
         transportMode:'car',
         origin:`${origin.lat},${origin.lng}`,
         destination:`${destination.lat},${destination.lng}`,
-        departureTime:'any',
+        departureTime: useLiveTraffic ? 'now' : 'any',
         return:'polyline,summary'
       };
       if (routingMode === 'notoll') {
@@ -2655,14 +2819,23 @@
       }
     }
 
-    const tollResult = evaluateRouteTolls(decodedPoints);
+    const evaluatedTolls = evaluateRouteTolls(decodedPoints);
+    const rawTollCents = evaluatedTolls.totalTollCents;
+    const effectiveTollCents = manualTollOverrideCents !== null ? manualTollOverrideCents : rawTollCents;
+
+    const effectiveTollResult = {
+      ...evaluatedTolls,
+      totalTollCents: effectiveTollCents
+    };
 
     const calculation = processCalculations({
       distance:distanceKm,
       duration:durationMins,
       sectionsCount:sections.length,
       alternativesCount:Math.max(0,routesReturnedCount - 1),
-      tollResult
+      tollResult:effectiveTollResult,
+      rawTollTotal:fromCents(rawTollCents),
+      isManualToll:manualTollOverrideCents !== null
     });
 
     latestCalculation = calculation;
@@ -2672,13 +2845,13 @@
     const modeLabel = activeRoutingMode === 'fast'
       ? 'Normal / fastest (tolls allowed)'
       : (activeRoutingMode === 'short' ? 'Shortest (tolls allowed)' : 'Shortest (avoid tolls)');
-    const tollLabel = tollResult.totalTollCents > 0
-      ? `${moneyFromCents(tollResult.totalTollCents)} toll`
+    const tollLabel = effectiveTollCents > 0
+      ? `${moneyFromCents(effectiveTollCents)} toll${manualTollOverrideCents !== null ? ' (manual)' : ''}`
       : 'Toll-free';
-    const confidenceNote = tollResult.estimatedEvents > 0
-      ? ` · ${tollResult.estimatedEvents} provisional toll estimate(s) — verify`
+    const confidenceNote = manualTollOverrideCents === null && evaluatedTolls.estimatedEvents > 0
+      ? ` · ${evaluatedTolls.estimatedEvents} provisional toll estimate(s) — verify`
       : '';
-    const avoidanceNote = activeRoutingMode === 'notoll' && tollResult.totalTollCents > 0
+    const avoidanceNote = activeRoutingMode === 'notoll' && effectiveTollCents > 0
       ? ' · toll plaza detected despite avoidance preference'
       : '';
     setRouteStatus(`Route calculated · ${modeLabel} · ${tollLabel}${confidenceNote}${avoidanceNote}`);
@@ -2687,7 +2860,7 @@
   /* =========================================================
      14. FARE & TOLL CALCULATION ENGINE (INTEGER-CENT ARITHMETIC)
      ========================================================= */
-  function renderTollReceiptUI(tollResult) {
+  function renderTollReceiptUI(tollResult, isManualToll=false, rawTollTotal=0) {
     const container = $('toll-events-container');
     const summaryEl = $('toll-receipt-summary');
     const opSummaryEl = $('toll-operator-subtotals');
@@ -2695,9 +2868,40 @@
     opSummaryEl.innerHTML = '';
 
     const count = tollResult.events.length;
-    summaryEl.textContent = `🛣️ Toll Receipt Breakdown (${count} event${count === 1 ? '' : 's'} · ${moneyFromCents(tollResult.totalTollCents)})`;
+    const manualTag = isManualToll ? ' · Manual Override' : '';
+    summaryEl.textContent = `🛣️ Toll Receipt Breakdown (${count} event${count === 1 ? '' : 's'} · ${moneyFromCents(tollResult.totalTollCents)}${manualTag})`;
 
-    if (!count) {
+    if (isManualToll) {
+      const manualCard = document.createElement('div');
+      manualCard.className = 'toll-event-item';
+      const topRow = document.createElement('div');
+      topRow.className = 'toll-event-top';
+      const titleWrap = document.createElement('span');
+      const badge = document.createElement('span');
+      badge.className = 'toll-badge manual';
+      badge.textContent = 'MANUAL';
+      titleWrap.appendChild(badge);
+      titleWrap.appendChild(document.createTextNode('Driver Manual Toll Override'));
+      const amt = document.createElement('span');
+      amt.textContent = moneyFromCents(tollResult.totalTollCents);
+      topRow.appendChild(titleWrap);
+      topRow.appendChild(amt);
+
+      const subRow = document.createElement('div');
+      subRow.className = 'toll-event-sub';
+      const subLeft = document.createElement('span');
+      subLeft.textContent = `Replaces auto-detected estimate (${money(rawTollTotal)})`;
+      const subRight = document.createElement('span');
+      subRight.textContent = 'Override';
+      subRow.appendChild(subLeft);
+      subRow.appendChild(subRight);
+
+      manualCard.appendChild(topRow);
+      manualCard.appendChild(subRow);
+      container.appendChild(manualCard);
+    }
+
+    if (!count && !isManualToll) {
       const empty = document.createElement('div');
       empty.className = 'detail-note';
       empty.textContent = 'No tolled plazas or bridges detected along this route (RM 0.00).';
@@ -2744,10 +2948,19 @@
     });
 
     const opEntries = Object.entries(tollResult.operatorSubtotals);
-    if (opEntries.length) {
-      opSummaryEl.innerHTML = opEntries
-        .map(([opName, cents]) => `<div class="detail-row" style="margin-bottom:3px"><span>${opName}</span><span>${moneyFromCents(cents)}</span></div>`)
-        .join('');
+    if (opEntries.length && !isManualToll) {
+      opEntries.forEach(([opName, cents]) => {
+        const row = document.createElement('div');
+        row.className = 'detail-row';
+        row.style.marginBottom = '3px';
+        const left = document.createElement('span');
+        left.textContent = opName;
+        const right = document.createElement('span');
+        right.textContent = moneyFromCents(cents);
+        row.appendChild(left);
+        row.appendChild(right);
+        opSummaryEl.appendChild(row);
+      });
     }
   }
 
@@ -2771,6 +2984,8 @@
     const transportFareCents = Math.max(minimumFareCents,transportSubtotalCents);
 
     const tollCents = routeData.tollResult.totalTollCents;
+    const rawTollTotal = routeData.rawTollTotal ?? fromCents(tollCents);
+    const isManualToll = Boolean(routeData.isManualToll);
     const exactGrandTotalCents = transportFareCents + tollCents;
 
     const customerFareOnlyCents = roundCentsToUnit(transportFareCents,settings.roundingUnit);
@@ -2819,13 +3034,14 @@
     $('driver-fare-net').textContent = moneyFromCents(driverFareEarningsCents);
     $('driver-net-fare').textContent = moneyFromCents(driverAmountAfterDeductionCents);
 
-    renderTollReceiptUI(routeData.tollResult);
+    renderTollReceiptUI(routeData.tollResult, isManualToll, rawTollTotal);
 
+    const manualNote = isManualToll ? ` Manual toll override active (auto: ${money(rawTollTotal)}).` : '';
     $('fare-policy-note').textContent =
       `Minimum transport fare: ${money(settings.minimumFare)}. ` +
       `Admin commission: ${settings.adminPercent}% of transport fare (tolls excluded from commission), ` +
       `or ${money(settings.adminMinimum)} below ${money(settings.adminFlatThreshold)}. ` +
-      `Rounding adjustment: ${moneyFromCents(roundingAdjustmentCents)}.`;
+      `Rounding adjustment: ${moneyFromCents(roundingAdjustmentCents)}.${manualNote}`;
 
     $('result-card').style.display = 'block';
 
@@ -2844,6 +3060,8 @@
       transportSubtotal:fromCents(transportSubtotalCents),
       transportFare:fromCents(transportFareCents),
       tollTotal:fromCents(tollCents),
+      rawTollTotal,
+      isManualToll,
       tollEvents:routeData.tollResult.events.map(ev => ({
         ...ev,
         amount:fromCents(ev.amountCents)
@@ -2866,6 +3084,35 @@
       settingsSnapshot:{...settings},
       calculatedAt:new Date().toISOString()
     };
+  }
+
+  function applyTollOverrideToLatest() {
+    if (!latestCalculation) return;
+    const baseTollCents = manualTollOverrideCents !== null
+      ? manualTollOverrideCents
+      : toCents(latestCalculation.rawTollTotal ?? latestCalculation.tollTotal);
+
+    const updatedTollResult = {
+      events: latestCalculation.tollEvents.map(ev => ({
+        ...ev,
+        amountCents: toCents(ev.amount)
+      })),
+      operatorSubtotals: Object.fromEntries(
+        Object.entries(latestCalculation.operatorSubtotals).map(([k, v]) => [k, toCents(v)])
+      ),
+      totalTollCents: baseTollCents
+    };
+
+    const rawTollTotal = latestCalculation.rawTollTotal ?? latestCalculation.tollTotal;
+    latestCalculation = processCalculations({
+      distance: latestCalculation.distance,
+      duration: latestCalculation.duration,
+      sectionsCount: 1,
+      alternativesCount: 0,
+      tollResult: updatedTollResult,
+      rawTollTotal,
+      isManualToll: manualTollOverrideCents !== null
+    });
   }
 
   /* =========================================================
@@ -2901,7 +3148,8 @@
       tollSummary,
       totalLine,
       '_Cashless (TnG eWallet / DuitNow QR) preferred._'
-    ].join('\n');
+    ].join('
+');
   }
 
   function receiptText(data) {
@@ -2913,8 +3161,12 @@
       ? data.tollEvents.map(ev => `  #${ev.seq} [${ev.systemType}] ${ev.title} (${ev.operatorName}): ${money(ev.amount)}`)
       : ['  None (RM 0.00)'];
 
-    const opLines = Object.entries(data.operatorSubtotals).length
+    const opLines = !data.isManualToll && Object.entries(data.operatorSubtotals).length
       ? Object.entries(data.operatorSubtotals).map(([op, amt]) => `  - ${op}: ${money(amt)}`)
+      : [];
+
+    const manualLine = data.isManualToll
+      ? [`  [MANUAL OVERRIDE] Active toll: ${money(data.tollTotal)} (Auto estimate: ${money(data.rawTollTotal)})`]
       : [];
 
     return [
@@ -2933,7 +3185,8 @@
       `Long-haul contribution: ${money(data.longHaulIncentive)}`,
       `Minimum-adjusted transport fare: ${money(data.transportFare)}`,
       '------------------------------------------------',
-      `TOLL EVENTS (CLASS 1): ${money(data.tollTotal)}`,
+      `TOLL EVENTS (CLASS 1): ${money(data.tollTotal)}${data.isManualToll ? ' (MANUAL OVERRIDE)' : ''}`,
+      ...manualLine,
       ...tollLines,
       ...(opLines.length ? ['Operator Subtotals:', ...opLines] : []),
       '------------------------------------------------',
@@ -2948,7 +3201,8 @@
       `Driver collection after commission: ${money(data.driverAmountAfterDeduction)}`,
       '------------------------------------------------',
       `Generated by Rideshare MY v${APP_VERSION}`
-    ].join('\n');
+    ].join('
+');
   }
 
   /* =========================================================
@@ -3052,8 +3306,50 @@
     $('btn-mode-fast').addEventListener('click',() => setRoutingMode('fast'));
     $('btn-mode-short').addEventListener('click',() => setRoutingMode('short'));
     $('btn-mode-notoll').addEventListener('click',() => setRoutingMode('notoll'));
+    $('live-traffic-toggle').addEventListener('change',() => {
+      if (pickupCoords && dropoffCoords) calculateRoute();
+    });
     $('retry-route-btn').addEventListener('click',calculateRoute);
     $('pin-trip-btn').addEventListener('click',pinCurrentRoute);
+
+    $('edit-toll-btn').addEventListener('click',() => {
+      const bar = $('toll-override-bar');
+      const isOpen = bar.style.display === 'flex';
+      bar.style.display = isOpen ? 'none' : 'flex';
+      if (!isOpen && latestCalculation) {
+        $('toll-override-input').value = Number(latestCalculation.tollTotal).toFixed(2);
+        $('toll-override-input').focus();
+      }
+    });
+
+    $('apply-toll-override-btn').addEventListener('click',() => {
+      const raw = $('toll-override-input').value.trim();
+      const val = Number(raw);
+      if (raw === '' || !Number.isFinite(val) || val < 0) {
+        showError('Enter a valid non-negative toll amount in RM.');
+        return;
+      }
+      clearError();
+      manualTollOverrideCents = toCents(val);
+      $('toll-override-bar').style.display = 'none';
+      applyTollOverrideToLatest();
+      setRouteStatus(`Manual toll override set to ${moneyFromCents(manualTollOverrideCents)}.`);
+    });
+
+    $('toll-override-input').addEventListener('keydown',event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        $('apply-toll-override-btn').click();
+      }
+    });
+
+    $('reset-toll-override-btn').addEventListener('click',() => {
+      manualTollOverrideCents = null;
+      $('toll-override-bar').style.display = 'none';
+      if (pickupCoords && dropoffCoords) {
+        calculateRoute();
+      }
+    });
 
     $('copy-customer-btn').addEventListener('click',() =>
       copyFormatted('copy-customer-btn',customerQuoteText,'✓ Quote Copied')
@@ -3068,7 +3364,13 @@
         const next = readSettingsForm();
         settings = sanitizeSettings(next);
         if (!persistSettings()) return;
-        if (pickupCoords && dropoffCoords) calculateRoute();
+        if (pickupCoords && dropoffCoords) {
+          if (manualTollOverrideCents !== null) {
+            applyTollOverrideToLatest();
+          } else {
+            calculateRoute();
+          }
+        }
         setRouteStatus('Fare & toll settings saved successfully on this device.');
         clearError();
       } catch(error) {
@@ -3081,7 +3383,13 @@
       settings = {...DEFAULT_SETTINGS};
       populateSettingsForm();
       if (!persistSettings()) return;
-      if (pickupCoords && dropoffCoords) calculateRoute();
+      if (pickupCoords && dropoffCoords) {
+        if (manualTollOverrideCents !== null) {
+          applyTollOverrideToLatest();
+        } else {
+          calculateRoute();
+        }
+      }
       setRouteStatus('Default fare settings restored.');
       clearError();
     });
