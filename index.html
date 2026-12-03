@@ -2137,7 +2137,7 @@
         url.searchParams.set('destination',`${destination.lat},${destination.lng}`);
         url.searchParams.set('departureTime',new Date().toISOString());
         url.searchParams.set('return','polyline,summary,actions,tolls');
-        url.searchParams.set('spans','tolls,tollSystems,names');
+        url.searchParams.set('spans','tolls,tollSystems');
         url.searchParams.set('currency','MYR');
         url.searchParams.set('apiKey',HERE_API_KEY);
 
@@ -2702,7 +2702,7 @@
       enrichTollNamesWithRevGeocode(tollSummary.items).then(() => {
         if (requestId !== routeRequestId || !latestCalculation) return;
         renderTollBreakdown(tollSummary);
-        latestCalculation.tollItems = tollSummary.items;
+        latestCalculation = {...latestCalculation,tollItems:tollSummary.items};
       });
     }
     recordRecentRoute();
