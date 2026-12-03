@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian transport fare estimator with HERE Routing v8 toll integration">
-<title>Rideshare MY Personal Edition v3.8.0</title>
+<title>Rideshare MY Personal Edition v3.8.1</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -614,7 +614,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v3.8.0</span>
+      <span class="version">PERSONAL EDITION v3.8.1</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -843,7 +843,7 @@
   /* =========================================================
      1. CONFIGURATION & ZONES
      ========================================================= */
-  const APP_VERSION = '3.8.0';
+  const APP_VERSION = '3.8.1';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -1992,6 +1992,117 @@
     return fares.find(f => f.price && Number.isFinite(Number(f.price.value))) || null;
   }
 
+  function decodePolylinePoints(encodedPolyline) {
+    if (!encodedPolyline || !window.H || !H.geo || !H.geo.LineString) return [];
+    try {
+      const ls = H.geo.LineString.fromFlexiblePolyline(encodedPolyline);
+      const pts = [];
+      const count = ls.getLatLngAltArray().length;
+      for (let i = 0; i < count; i += 3) {
+        const lat = ls.getLatLngAltArray()[i];
+        const lng = ls.getLatLngAltArray()[i + 1];
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          pts.push({lat,lng});
+        }
+      }
+      return pts;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function findNearestLocationName(point, fallbackName) {
+    if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) {
+      return fallbackName || 'Highway Toll Plaza';
+    }
+    const candidates = [
+      {label:$('pickup').value,coords:pickupCoords},
+      ...viaStops.filter(v => v.coords).map(v => ({label:v.label,coords:v.coords})),
+      {label:$('dropoff').value,coords:dropoffCoords},
+      ...HIGHLAND_ZONES.map(z => ({label:z.name,coords:{lat:z.lat,lng:z.lng}})),
+      ...URBAN_POI_ZONES.map(z => ({label:z.name,coords:{lat:z.lat,lng:z.lng}}))
+    ].filter(c => c.coords && c.label);
+
+    let best = null;
+    let bestDist = Infinity;
+    for (const c of candidates) {
+      const d = calculateHaversineDistance(point.lat,point.lng,c.coords.lat,c.coords.lng);
+      if (d < bestDist) {
+        bestDist = d;
+        best = c.label;
+      }
+    }
+    if (best && bestDist <= 18) {
+      return `${shortPlaceName(best)} Toll (${bestDist.toFixed(1)} km)`;
+    }
+    return fallbackName || `Toll near ${point.lat.toFixed(3)}, ${point.lng.toFixed(3)}`;
+  }
+
+  function resolveTollPlazaLabel(systemName, fareName, sectionPoints, tollIndex, totalTollsInSection) {
+    const rawFareName = (fareName || '').trim();
+    const rawSysName = (systemName || '').trim();
+    const isGeneric = s => !s || /^malaysian highway toll rate system$/i.test(s) || /^highway toll$/i.test(s);
+
+    if (!isGeneric(rawFareName) && rawFareName.toLowerCase() !== rawSysName.toLowerCase()) {
+      return rawFareName;
+    }
+
+    if (Array.isArray(sectionPoints) && sectionPoints.length > 0) {
+      const ratio = totalTollsInSection > 1
+        ? (tollIndex + 0.5) / totalTollsInSection
+        : 0.5;
+      const sampleIdx = Math.min(
+        sectionPoints.length - 1,
+        Math.max(0,Math.round(ratio * (sectionPoints.length - 1)))
+      );
+      return findNearestLocationName(sectionPoints[sampleIdx],!isGeneric(rawSysName) ? rawSysName : 'Toll Plaza');
+    }
+
+    return !isGeneric(rawSysName) ? rawSysName : 'Toll Plaza';
+  }
+
+  async function enrichTollNamesWithRevGeocode(items, sections) {
+    if (!isApiKeyConfigured() || !Array.isArray(items) || !items.length) return;
+    const sectionPointMap = new Map();
+    sections.forEach((sec,idx) => {
+      sectionPointMap.set(idx,decodePolylinePoints(sec.polyline));
+    });
+
+    const tasks = items.map(async item => {
+      if (!item.needsNearestLookup) return;
+      const pts = sectionPointMap.get(item.legIndex) || [];
+      if (!pts.length) return;
+      const ratio = item.legTollCount > 1
+        ? (item.legTollIndex + 0.5) / item.legTollCount
+        : 0.5;
+      const pt = pts[Math.min(pts.length - 1,Math.max(0,Math.round(ratio * (pts.length - 1))))];
+      try {
+        const params = new URLSearchParams({
+          at:`${pt.lat},${pt.lng}`,
+          lang:'en-US',
+          apiKey:HERE_API_KEY
+        });
+        const resp = await fetch(`https://revgeocode.search.hereapi.com/v1/revgeocode?${params}`);
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const top = data.items && data.items[0];
+        const addr = top && top.address ? top.address : null;
+        const nearestLocality =
+          (addr && (addr.district || addr.subdistrict || addr.city || addr.county)) ||
+          (top && top.title ? shortPlaceName(top.title) : '');
+        const streetOrHighway = addr && addr.street ? shortPlaceName(addr.street) : '';
+        if (nearestLocality) {
+          item.plazaName = streetOrHighway && streetOrHighway.toLowerCase() !== nearestLocality.toLowerCase()
+            ? `${nearestLocality} (${streetOrHighway})`
+            : `${nearestLocality} Toll`;
+          item.resolvedFromNearest = true;
+        }
+      } catch (_) {}
+    });
+
+    await Promise.all(tasks);
+  }
+
   function extractTollsFromSections(sections, topTollSystems=[]) {
     const systemLookup = new Map();
     if (Array.isArray(topTollSystems)) {
@@ -2013,24 +2124,34 @@
     sections.forEach((section,secIdx) => {
       const legTitle = `Leg ${secIdx + 1}: ${legLabels[secIdx] || 'Start'} → ${legLabels[secIdx + 1] || 'End'}`;
       const sectionTolls = Array.isArray(section.tolls) ? section.tolls : [];
+      const sectionPoints = decodePolylinePoints(section.polyline);
+      const isGenericSystem = s => !s || /^malaysian highway toll rate system$/i.test(String(s).trim());
 
-      sectionTolls.forEach(tollObj => {
-        const systemName =
+      sectionTolls.forEach((tollObj,tIdx) => {
+        const rawSystemName =
           tollObj.tollSystem ||
           (tollObj.tollSystemRef !== undefined ? systemLookup.get(tollObj.tollSystemRef) : '') ||
           'Highway Toll';
 
         const chosenFare = selectPreferredFare(tollObj.fares);
+        const needsNearestLookup = isGenericSystem(rawSystemName) && (!chosenFare || isGenericSystem(chosenFare.name));
+        const displaySystemName = needsNearestLookup
+          ? resolveTollPlazaLabel(rawSystemName,chosenFare && chosenFare.name,sectionPoints,tIdx,sectionTolls.length)
+          : rawSystemName;
+
         if (!chosenFare) {
           unpricedCount++;
           items.push({
             legIndex:secIdx,
+            legTollIndex:tIdx,
+            legTollCount:sectionTolls.length,
             legTitle,
-            systemName,
-            plazaName:'Toll Plaza (rate unavailable)',
+            systemName:displaySystemName,
+            plazaName:needsNearestLookup ? displaySystemName : 'Toll Plaza (rate unavailable)',
             currency:'MYR',
             amountCents:0,
-            priced:false
+            priced:false,
+            needsNearestLookup
           });
           return;
         }
@@ -2039,14 +2160,19 @@
         const cents = toCents(rawVal);
         totalTollCents += cents;
 
+        const plazaName = resolveTollPlazaLabel(rawSystemName,chosenFare.name,sectionPoints,tIdx,sectionTolls.length);
+
         items.push({
           legIndex:secIdx,
+          legTollIndex:tIdx,
+          legTollCount:sectionTolls.length,
           legTitle,
-          systemName,
-          plazaName:chosenFare.name || systemName,
+          systemName:displaySystemName,
+          plazaName,
           currency:chosenFare.price.currency || 'MYR',
           amountCents:cents,
-          priced:true
+          priced:true,
+          needsNearestLookup
         });
       });
     });
@@ -2164,6 +2290,14 @@
     });
 
     latestCalculation = calculation;
+
+    if (tollSummary.items.some(i => i.needsNearestLookup)) {
+      enrichTollNamesWithRevGeocode(tollSummary.items,sections).then(() => {
+        if (requestId !== routeRequestId || !latestCalculation) return;
+        renderTollBreakdown(tollSummary);
+        latestCalculation.tollItems = tollSummary.items;
+      });
+    }
     recordRecentRoute();
     updatePinButtonState();
 
