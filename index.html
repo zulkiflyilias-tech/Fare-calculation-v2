@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#8e24aa">
-<meta name="description" content="Private Malaysian transport fare estimator with span-anchored toll sequencing and verified Class 1-4 tariffs">
-<title>Rideshare MY Personal Edition v5.0.0</title>
+<meta name="description" content="Private Malaysian transport fare estimator with span-anchored Class 1 car toll sequencing">
+<title>Rideshare MY Personal Edition v5.1.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -651,6 +651,9 @@
     font-size:11px;
     color:#555;
   }
+  .setting-field.full-span {
+    grid-column:1 / -1;
+  }
   .setting-input {
     width:100%;
     padding:8px;
@@ -724,7 +727,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v5.0.0</span>
+      <span class="version">PERSONAL EDITION v5.1.0</span>
     </div>
 
     <!-- QUICK PINS, PRESETS & RECENT ROUTES -->
@@ -771,7 +774,7 @@
       </button>
     </div>
 
-    <div id="loading-msg">Calculating route &amp; verified tolls…</div>
+    <div id="loading-msg">Calculating car route &amp; Class 1 tolls…</div>
     <div id="error-msg" role="alert"></div>
     <div class="status-line" aria-live="polite">
       <span id="route-status"></span>
@@ -797,7 +800,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Span-anchored directional toll sequence from Origin → Destination (MYR, TnG / Transponder). Closed systems (PLUS, NKVE, ELITE, WCE, SKVE, LEKAS, LPT) are consolidated into single entry-to-exit corridor charges without double-counting entry and exit gates.
+          Class 1 Passenger Car (TnG / Transponder) directional toll sequence from Origin → Destination (MYR). Closed systems (PLUS, NKVE, ELITE, WCE, SKVE, LEKAS, LPT) are consolidated into single entry-to-exit corridor charges.
         </p>
       </details>
 
@@ -907,22 +910,13 @@
           Flat commission fee (RM)
           <input class="setting-input" id="setting-admin-min" type="number" min="0" step="0.10">
         </label>
-        <label class="setting-field">
+        <label class="setting-field full-span">
           Fare rounding
           <select class="setting-input" id="setting-rounding">
             <option value="1">Nearest RM1</option>
             <option value="0.5">Nearest RM0.50</option>
             <option value="0.1">Nearest RM0.10</option>
             <option value="0.01">Exact sen</option>
-          </select>
-        </label>
-        <label class="setting-field">
-          Vehicle toll class
-          <select class="setting-input" id="setting-vehicle-class">
-            <option value="car">Class 1 — Car / MPV (TnG)</option>
-            <option value="taxi">Class 4 — Taxi (Car)</option>
-            <option value="truck2">Class 2 — Lorry (2 Axles)</option>
-            <option value="truck3">Class 3 — Heavy Truck (3+ Axles)</option>
           </select>
         </label>
         <label class="setting-checkbox-row">
@@ -936,7 +930,7 @@
         <button id="clear-history-btn" type="button">Clear saved routes</button>
       </div>
       <p class="small-muted">
-        Settings and saved routes are stored locally on this device only. Legacy storage keys are automatically purged. Commission applies to transport fare only (tolls are 100% pass-through).
+        Car-only mode (Class 1 TnG). Settings and saved routes are stored locally on this device only. Commission applies to transport fare only (tolls are 100% pass-through).
       </p>
     </details>
 
@@ -951,9 +945,9 @@
   'use strict';
 
   /* =========================================================
-     1. CONFIGURATION, PRESETS & VERIFIED MALAYSIAN TOLL DATA
+     1. CONFIGURATION, PRESETS & VERIFIED CLASS 1 CAR TOLL DATA
      ========================================================= */
-  const APP_VERSION = '5.0.0';
+  const APP_VERSION = '5.1.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -968,17 +962,15 @@
     adminFlatThreshold:8.00,
     adminMinimum:1.50,
     roundingUnit:1,
-    includeTollsInQuote:true,
-    vehicleClass:'car'
+    includeTollsInQuote:true
   });
 
-  const SETTINGS_KEY = 'rideshareMY.personal.v5.0.settings';
-  const ROUTES_STORAGE_KEY = 'rideshareMY.personal.v5.0.routes';
+  const SETTINGS_KEY = 'rideshareMY.personal.v5.1.settings';
+  const ROUTES_STORAGE_KEY = 'rideshareMY.personal.v5.1.routes';
   const MAX_PINNED_ROUTES = 6;
   const MAX_RECENT_ROUTES = 5;
   const MAX_VIA_STOPS = 5;
 
-  // Purge any previous settings/version keys cleanly on startup
   function purgeLegacyStorage() {
     try {
       const toRemove = [];
@@ -1017,8 +1009,7 @@
     }
   ];
 
-  // Verified Malaysian Toll Plaza & Closed-Corridor Registry (Class 1 TnG / Transponder)
-  // Coordinates strictly verified against physical toll gantries (max snap radius 0.65 km)
+  // Verified Malaysian Toll Plaza & Closed-Corridor Registry (Class 1 Car · TnG / Transponder)
   const KNOWN_MY_TOLL_PLAZAS = [
     /* ==================== 1. PLUS / NKVE / ELITE CLOSED SYSTEM (E1 / E6) ==================== */
     {id:'plus-sungai-buloh',name:'Sungai Buloh Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.2144,lng:101.5841,radiusKm:0.65},
@@ -1171,10 +1162,6 @@
         merged[key] = Boolean(merged[key]);
         return;
       }
-      if (typeof DEFAULT_SETTINGS[key] === 'string') {
-        merged[key] = String(merged[key] || DEFAULT_SETTINGS[key]);
-        return;
-      }
       if (!Number.isFinite(Number(merged[key])) || Number(merged[key]) < 0) {
         merged[key] = DEFAULT_SETTINGS[key];
       } else {
@@ -1184,7 +1171,7 @@
     if (merged.longHaulPercent > 100) merged.longHaulPercent = DEFAULT_SETTINGS.longHaulPercent;
     if (merged.adminPercent > 100) merged.adminPercent = DEFAULT_SETTINGS.adminPercent;
     if (![1,0.5,0.1,0.01].includes(merged.roundingUnit)) merged.roundingUnit = DEFAULT_SETTINGS.roundingUnit;
-    if (!['car','taxi','truck2','truck3'].includes(merged.vehicleClass)) merged.vehicleClass = 'car';
+    delete merged.vehicleClass;
     return merged;
   }
 
@@ -1407,7 +1394,6 @@
     if (![1,0.5,0.1,0.01].includes(next.roundingUnit)) {
       throw new Error('Invalid rounding selection.');
     }
-    next.vehicleClass = $('setting-vehicle-class').value;
     next.includeTollsInQuote = $('setting-include-tolls').checked;
     return next;
   }
@@ -1424,7 +1410,6 @@
     $('setting-admin-threshold').value = settings.adminFlatThreshold;
     $('setting-admin-min').value = settings.adminMinimum;
     $('setting-rounding').value = String(settings.roundingUnit);
-    $('setting-vehicle-class').value = settings.vehicleClass || 'car';
     $('setting-include-tolls').checked = Boolean(settings.includeTollsInQuote);
   }
 
@@ -2091,29 +2076,8 @@
   }
 
   /* =========================================================
-     11. ROUTE & TOLL CALCULATION (HERE ROUTING API v8)
+     11. ROUTE & TOLL CALCULATION (HERE ROUTING API v8 · CAR ONLY)
      ========================================================= */
-  function buildVehicleRoutingParams() {
-    const vClass = settings.vehicleClass || 'car';
-    if (vClass === 'truck2') {
-      return {
-        transportMode:'truck',
-        'vehicle[axleCount]':2,
-        'vehicle[grossWeight]':5000
-      };
-    }
-    if (vClass === 'truck3') {
-      return {
-        transportMode:'truck',
-        'vehicle[axleCount]':3,
-        'vehicle[grossWeight]':16000
-      };
-    }
-    return {
-      transportMode:'car'
-    };
-  }
-
   function calculateRoute() {
     if (!pickupCoords || !dropoffCoords) return;
 
@@ -2144,25 +2108,21 @@
 
     setLoading(true);
     clearError();
-    setRouteStatus('Requesting route & span-anchored toll sequence…');
+    setRouteStatus('Requesting car route & Class 1 tolls…');
 
     routeDebounce = setTimeout(async () => {
       if (requestId !== routeRequestId) return;
 
       try {
-        const vehicleParams = buildVehicleRoutingParams();
         const url = new URL('https://router.hereapi.com/v8/routes');
+        url.searchParams.set('transportMode','car');
         url.searchParams.set('routingMode',routingMode);
         url.searchParams.set('origin',`${origin.lat},${origin.lng}`);
         url.searchParams.set('destination',`${destination.lat},${destination.lng}`);
         url.searchParams.set('departureTime',new Date().toISOString());
         url.searchParams.set('return','polyline,summary,actions,tolls');
-        url.searchParams.set('spans','tolls,names,routeNumbers');
+        url.searchParams.set('spans','names,routeNumbers');
         url.searchParams.set('apiKey',HERE_API_KEY);
-
-        Object.entries(vehicleParams).forEach(([k,v]) => {
-          url.searchParams.set(k,String(v));
-        });
 
         validVias.forEach(v => {
           url.searchParams.append('via',`${v.coords.lat},${v.coords.lng}`);
@@ -2208,23 +2168,15 @@
     const validFares = fares.filter(f => f.price && Number.isFinite(Number(f.price.value)));
     if (!validFares.length) return null;
 
-    const vClass = settings.vehicleClass || 'car';
-    if (vClass === 'taxi') {
-      const taxiFare = validFares.find(f => /taxi|class\s*4/i.test(`${f.name || ''} ${f.reason || ''}`));
-      if (taxiFare) return taxiFare;
-    } else if (vClass === 'truck2') {
-      const c2 = validFares.find(f => /class\s*2|2\s*axle|lorry/i.test(`${f.name || ''} ${f.reason || ''}`));
-      if (c2) return c2;
-    } else if (vClass === 'truck3') {
-      const c3 = validFares.find(f => /class\s*3|3\s*axle|heavy/i.test(`${f.name || ''} ${f.reason || ''}`));
-      if (c3) return c3;
-    }
+    // Exclude non-private-car commercial/taxi classes if standard Class 1 fare exists
+    const carFares = validFares.filter(f => !/taxi|lorry|truck|bus|motorcycle|class\s*[2345]/i.test(`${f.name || ''} ${f.reason || ''}`));
+    const pool = carFares.length ? carFares : validFares;
 
-    const transponder = validFares.find(f =>
+    const transponder = pool.find(f =>
       Array.isArray(f.paymentMethods) &&
       f.paymentMethods.some(m => /transponder|pass|electronic/i.test(m))
     );
-    return transponder || validFares[0];
+    return transponder || pool[0];
   }
 
   function decodePolylineWithCumulativeKm(encodedPolyline) {
@@ -2417,7 +2369,6 @@
         let sequenceKm = routeCumOffsetKm + startLocalKm;
 
         if (closedGroup && windowMatches.length >= 2) {
-          // Consolidate closed-system entry + exit plazas into one directional ticket
           const entryPlaza = windowMatches[0];
           const exitPlaza = windowMatches[windowMatches.length - 1];
           windowMatches.forEach(m => consumedPlazaIds.add(m.id));
@@ -2458,7 +2409,6 @@
       routeCumOffsetKm += sectionTotalKm;
     });
 
-    // Strictly sort in directional driving order from Origin -> Destination
     rawItems.sort((a, b) => a.sequenceKm - b.sequenceKm);
 
     // Merge consecutive closed-system fragments on the same leg & network (e.g. ELITE E6 -> NKVE E1 single ticket)
@@ -2527,7 +2477,7 @@
     const destShort = shortPlaceName($('dropoff').value);
     const dirBanner = document.createElement('div');
     dirBanner.className = 'toll-direction-banner';
-    dirBanner.textContent = `Direction: ${originShort} ➔ ${destShort}`;
+    dirBanner.textContent = `Direction: ${originShort} ➔ ${destShort} (Class 1 Car)`;
     listEl.appendChild(dirBanner);
 
     let currentLeg = -1;
@@ -2669,7 +2619,7 @@
     const noticesCount = Array.isArray(rawResult.notices) ? rawResult.notices.length : 0;
     const noticeSuffix = noticesCount ? ` · ${noticesCount} routing notice` : '';
     setRouteStatus(
-      `Route calculated · ${sections.length} leg(s) · ${tollSummary.plazaCount} toll(s) · ${activeRoutingMode === 'fast' ? 'Fastest' : 'Shortest'}${noticeSuffix}`
+      `Car route calculated · ${sections.length} leg(s) · ${tollSummary.plazaCount} toll(s) · ${activeRoutingMode === 'fast' ? 'Fastest' : 'Shortest'}${noticeSuffix}`
     );
   }
 
@@ -2824,7 +2774,7 @@
 
   function receiptText(data) {
     const lines = [
-      `DRIVER FARE LOG — RIDESHARE v${APP_VERSION}`,
+      `DRIVER FARE LOG — RIDESHARE v${APP_VERSION} (CAR)`,
       '------------------------------------------------',
       `From: ${data.pickup}`
     ];
