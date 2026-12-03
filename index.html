@@ -656,6 +656,20 @@
       </button>
     </div>
 
+    <!-- FORCED INTERCHANGE SEQUENCE -->
+    <div class="traffic-bar" style="gap:6px">
+      <label for="corridor-sequence-select" style="font-weight:600;color:#4a148c;white-space:nowrap">
+        🧭 Sequence:
+      </label>
+      <select id="corridor-sequence-select" class="setting-input" style="padding:4px 8px;font-size:11px;flex:1">
+        <option value="AUTO">Auto (Best Route)</option>
+        <option value="LDP_NKVE_GCE_LATAR">Force: LDP → NKVE → GCE → LATAR</option>
+        <option value="LDP_NKVE_LATAR">Force: LDP → NKVE → LATAR (No GCE)</option>
+        <option value="GCE_LATAR">Force: GCE → LATAR</option>
+        <option value="WCE_DIRECT">Force: WCE Corridor</option>
+      </select>
+    </div>
+
     <div class="traffic-bar">
       <label class="traffic-toggle" title="Use real-time traffic ETA instead of baseline free-flow speed">
         <input type="checkbox" id="live-traffic-toggle" checked>
@@ -1077,6 +1091,9 @@
       { id:'PLZ_E30_BUKIT_RAJA', code:'E30', name:'Bukit Raja (NNKSB)', op:'OP_GRAND_SEPADU', type:'OPEN', net:null, dir:'ANY', rateCents:60, lat:3.0688, lng:101.4540, radiusKm:0.32 },
       { id:'PLZ_E30_KAPAR', code:'E30', name:'Kapar (NNKSB)', op:'OP_GRAND_SEPADU', type:'OPEN', net:null, dir:'ANY', rateCents:270, lat:3.0745, lng:101.4145, radiusKm:0.35 },
       { id:'PLZ_E25_IJOK', code:'E25', name:'Ijok (LATAR)', op:'OP_LATAR', type:'OPEN', net:null, dir:'ANY', rateCents:250, lat:3.3145, lng:101.4165, radiusKm:0.35 },
+      { id:'PLZ_E25_ECO_GRANDEUR', code:'E25', name:'Eco Grandeur (LATAR)', op:'OP_LATAR', type:'OPEN', net:null, dir:'ANY', rateCents:115, lat:3.2492, lng:101.4545, radiusKm:0.35 },
+      { id:'PLZ_E25_KUNDANG_W', code:'E25', name:'Kundang West (LATAR)', op:'OP_LATAR', type:'OPEN', net:null, dir:'ANY', rateCents:130, lat:3.2835, lng:101.5032, radiusKm:0.35 },
+      { id:'PLZ_E25_KUNDANG_E', code:'E25', name:'Kundang East (LATAR)', op:'OP_LATAR', type:'OPEN', net:null, dir:'ANY', rateCents:130, lat:3.2768, lng:101.5228, radiusKm:0.35 },
       { id:'PLZ_E25_KUANG', code:'E25', name:'Kuang (LATAR)', op:'OP_LATAR', type:'OPEN', net:null, dir:'ANY', rateCents:250, lat:3.2694, lng:101.5458, radiusKm:0.35 },
       { id:'PLZ_E25_TEMPLER', code:'E25', name:'Taman Rimba Templer (LATAR)', op:'OP_LATAR', type:'OPEN', net:null, dir:'ANY', rateCents:250, lat:3.2985, lng:101.6245, radiusKm:0.35 },
       { id:'PLZ_E26_AYER_HITAM', code:'E26', name:'Ayer Hitam (SKVE)', op:'OP_SKVE', type:'OPEN', net:null, dir:'ANY', rateCents:145, lat:2.9685, lng:101.6485, radiusKm:0.35 },
@@ -1168,6 +1185,20 @@
       ['NET_PLUS', 'PLZ_E1_JLN_DUTA', 'PLZ_E1_ALOR_SETAR_U', 4551],
       ['NET_PLUS', 'PLZ_E1_JLN_DUTA', 'PLZ_E1_HUTAN_KAMPUNG', 4617],
 
+      ['NET_PLUS', 'PLZ_E1_SUBANG', 'PLZ_E1_SHAH_ALAM', 85],
+      ['NET_PLUS', 'PLZ_E1_SUBANG', 'PLZ_E1_DAMANSARA', 85],
+      ['NET_PLUS', 'PLZ_E1_SUBANG', 'PLZ_E1_KOTA_DAMANSARA', 115],
+      ['NET_PLUS', 'PLZ_E1_SUBANG', 'PLZ_E1_SG_BULOH', 210],
+      ['NET_PLUS', 'PLZ_E1_SUBANG', 'PLZ_E1_RAWANG', 300],
+      ['NET_PLUS', 'PLZ_E1_SHAH_ALAM', 'PLZ_E1_DAMANSARA', 140],
+      ['NET_PLUS', 'PLZ_E1_SHAH_ALAM', 'PLZ_E1_KOTA_DAMANSARA', 170],
+      ['NET_PLUS', 'PLZ_E1_SHAH_ALAM', 'PLZ_E1_SG_BULOH', 265],
+      ['NET_PLUS', 'PLZ_E1_SHAH_ALAM', 'PLZ_E1_RAWANG', 355],
+      ['NET_PLUS', 'PLZ_E1_DAMANSARA', 'PLZ_E1_SG_BULOH', 165],
+      ['NET_PLUS', 'PLZ_E1_DAMANSARA', 'PLZ_E1_RAWANG', 255],
+      ['NET_PLUS', 'PLZ_E1_KOTA_DAMANSARA', 'PLZ_E1_SG_BULOH', 135],
+      ['NET_PLUS', 'PLZ_E1_KOTA_DAMANSARA', 'PLZ_E1_RAWANG', 225],
+      ['NET_PLUS', 'PLZ_E1_SG_BULOH', 'PLZ_E1_RAWANG', 90],
       ['NET_PLUS', 'PLZ_E1_SG_BULOH', 'PLZ_E1_IPOH_SEL', 2110],
       ['NET_PLUS', 'PLZ_E1_SG_BULOH', 'PLZ_E1_BDR_CASSIA', 3325],
       ['NET_PLUS', 'PLZ_E1_SG_BULOH', 'PLZ_E1_JURU', 3485],
@@ -1436,6 +1467,44 @@
   let routePolylines = [];
 
   let activeRoutingMode = 'fast';
+  let activeCorridorSequence = 'AUTO';
+
+  const FORCED_CORRIDOR_SEQUENCES = Object.freeze({
+    AUTO: { label: 'Auto (Best Route)', via: [] },
+    LDP_NKVE_GCE_LATAR: {
+      label: 'LDP → NKVE → GCE → LATAR',
+      via: [
+        { lat: 3.0955, lng: 101.6085 },
+        { lat: 3.1068, lng: 101.5792 },
+        { lat: 3.1750, lng: 101.5154 },
+        { lat: 3.2980, lng: 101.4580 }
+      ]
+    },
+    LDP_NKVE_LATAR: {
+      label: 'LDP → NKVE → LATAR (Direct)',
+      via: [
+        { lat: 3.0955, lng: 101.6085 },
+        { lat: 3.1068, lng: 101.5792 },
+        { lat: 3.2750, lng: 101.5550 },
+        { lat: 3.2980, lng: 101.4580 }
+      ]
+    },
+    GCE_LATAR: {
+      label: 'GCE → LATAR',
+      via: [
+        { lat: 3.1750, lng: 101.5154 },
+        { lat: 3.2980, lng: 101.4580 }
+      ]
+    },
+    WCE_DIRECT: {
+      label: 'WCE Corridor',
+      via: [
+        { lat: 3.1185, lng: 101.4345 },
+        { lat: 3.3145, lng: 101.3685 }
+      ]
+    }
+  });
+
   let routeRequestId = 0;
   let routeDebounce = null;
   let latestCalculation = null;
@@ -1897,7 +1966,6 @@
 
     candidateHits.sort((a, b) => a.kmAtHit - b.kmAtHit);
 
-    // Track non-closed plaza hit positions so interrupted closed-toll trips split accurately
     const nonClosedHitKms = [];
     for (const hit of candidateHits) {
       const snapped = snapHitToCorridorChain(hit);
@@ -2731,6 +2799,7 @@
 
     routeDebounce = setTimeout(() => {
       if (requestId !== routeRequestId) return;
+      const seqConfig = FORCED_CORRIDOR_SEQUENCES[activeCorridorSequence] || FORCED_CORRIDOR_SEQUENCES.AUTO;
       const params = {
         routingMode: (routingMode === 'short' || routingMode === 'notoll') ? 'short' : 'fast',
         transportMode:'car',
@@ -2739,6 +2808,9 @@
         departureTime: useLiveTraffic ? 'now' : 'any',
         return:'polyline,summary'
       };
+      if (seqConfig.via.length) {
+        params.via = seqConfig.via.map(pt => `${pt.lat},${pt.lng}!passThrough=true`);
+      }
       if (routingMode === 'notoll') {
         params['avoid[features]'] = 'tollRoad';
       }
@@ -3081,6 +3153,7 @@
       driverFareEarnings:fromCents(driverFareEarningsCents),
       driverAmountAfterDeduction:fromCents(driverAmountAfterDeductionCents),
       routingMode:activeRoutingMode,
+      corridorSequence:(FORCED_CORRIDOR_SEQUENCES[activeCorridorSequence] || FORCED_CORRIDOR_SEQUENCES.AUTO).label,
       settingsSnapshot:{...settings},
       calculatedAt:new Date().toISOString()
     };
@@ -3148,8 +3221,7 @@
       tollSummary,
       totalLine,
       '_Cashless (TnG eWallet / DuitNow QR) preferred._'
-    ].join('
-');
+    ].join('\n');
   }
 
   function receiptText(data) {
@@ -3177,6 +3249,7 @@
       `Distance: ${data.distance.toFixed(1)} km`,
       `Estimated duration: ${formatDuration(data.duration)}`,
       `Route mode: ${modeLabel}`,
+      `Sequence: ${data.corridorSequence || 'Auto (Best Route)'}`,
       '------------------------------------------------',
       `Distance fare: ${money(data.distanceFare)}`,
       `Urban / POI surcharge: ${money(data.urbanSurcharge)}`,
@@ -3201,8 +3274,7 @@
       `Driver collection after commission: ${money(data.driverAmountAfterDeduction)}`,
       '------------------------------------------------',
       `Generated by Rideshare MY v${APP_VERSION}`
-    ].join('
-');
+    ].join('\n');
   }
 
   /* =========================================================
@@ -3306,6 +3378,13 @@
     $('btn-mode-fast').addEventListener('click',() => setRoutingMode('fast'));
     $('btn-mode-short').addEventListener('click',() => setRoutingMode('short'));
     $('btn-mode-notoll').addEventListener('click',() => setRoutingMode('notoll'));
+    $('corridor-sequence-select').addEventListener('change',event => {
+      activeCorridorSequence = event.target.value || 'AUTO';
+      if (pickupCoords && dropoffCoords) {
+        manualTollOverrideCents = null;
+        calculateRoute();
+      }
+    });
     $('live-traffic-toggle').addEventListener('change',() => {
       if (pickupCoords && dropoffCoords) calculateRoute();
     });
