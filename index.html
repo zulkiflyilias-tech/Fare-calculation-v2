@@ -1,4 +1,484 @@
-⁹rcase;
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#8e24aa">
+<meta name="description" content="Private Malaysian transport fare estimator with LLM-aligned directional toll sequencing">
+<title>Rideshare MY Personal Edition v4.0.0</title>
+<link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
+<style>
+  :root {
+    --primary:#8e24aa;
+    --primary-light:#b388ff;
+    --bg-dark:#1c1c1e;
+    --border:#e0e0e0;
+    --text:#212529;
+    --muted:#aeaeb2;
+    --green:#25D366;
+    --danger:#c62828;
+    --warning:#f57c00;
+  }
+  * {box-sizing:border-box}
+  body {
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:#f8f9fa;
+    color:var(--text);
+    height:100vh;
+    height:100dvh;
+    overflow:hidden;
+  }
+  button,input,select {font:inherit}
+  button {touch-action:manipulation}
+  #container {
+    display:flex;
+    flex-direction:column;
+    height:100%;
+    position:relative;
+  }
+  #map {
+    height:23vh;
+    min-height:145px;
+    width:100%;
+    z-index:1;
+    background:#e9e9e9;
+  }
+  #search-panel {
+    flex:1;
+    min-height:0;
+    background:#fff;
+    padding:12px 16px;
+    box-shadow:0 -4px 20px #00000014;
+    z-index:10;
+    border-radius:16px 16px 0 0;
+    display:flex;
+    flex-direction:column;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  .header-row {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    flex-shrink:0;
+  }
+  .header-row h2 {
+    margin:0 0 8px;
+    font-size:18px;
+    font-weight:750;
+  }
+  .version {
+    font-size:10px;
+    color:#777;
+    margin-bottom:8px;
+  }
+  .routing-wrapper {
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    position:relative;
+    margin-bottom:6px;
+    flex-shrink:0;
+  }
+  .input-container {
+    position:relative;
+    display:flex;
+    align-items:center;
+  }
+  .location-input {
+    width:100%;
+    padding:10px 76px 10px 12px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    font-size:14px;
+    background:#f9f9f9;
+    min-width:0;
+  }
+  .location-input.unconfirmed,
+  .via-input.unconfirmed {
+    border-color:var(--warning);
+    background:#fffdf7;
+  }
+  .location-input:focus,
+  .setting-input:focus {
+    outline:none;
+    border-color:var(--primary);
+    background:#fff;
+    box-shadow:0 0 0 2px #8e24aa1a;
+  }
+  .action-group {
+    position:absolute;
+    right:7px;
+    display:flex;
+    align-items:center;
+    gap:3px;
+    z-index:5;
+  }
+  .icon-btn {
+    border:0;
+    background:none;
+    color:#757575;
+    font-size:17px;
+    cursor:pointer;
+    padding:4px;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .icon-btn:disabled {opacity:.5}
+  .icon-btn:hover {
+    background:#f0f0f0;
+    color:var(--primary);
+  }
+  .clear-btn {
+    display:none;
+    font-size:19px;
+    color:#999;
+  }
+  .swap-divider {
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:8px;
+    margin:-3px 0;
+    z-index:6;
+  }
+  .swap-btn {
+    background:white;
+    border:1px solid var(--border);
+    color:var(--primary);
+    width:27px;
+    height:27px;
+    border-radius:50%;
+    cursor:pointer;
+    box-shadow:0 2px 6px #00000020;
+    font-size:14px;
+  }
+  .add-stop-btn {
+    background:#f5f3f7;
+    border:1px solid var(--border);
+    color:#4a148c;
+    border-radius:14px;
+    padding:3px 10px;
+    font-size:11px;
+    font-weight:650;
+    cursor:pointer;
+    box-shadow:0 1px 4px #00000012;
+  }
+  .add-stop-btn:hover {background:#ede7f6}
+  .via-list {
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+  }
+  .via-row {
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:4px;
+  }
+  .via-badge {
+    font-size:10px;
+    font-weight:750;
+    color:#4a148c;
+    background:#ede7f6;
+    padding:3px 6px;
+    border-radius:6px;
+    white-space:nowrap;
+    flex-shrink:0;
+  }
+  .via-input-wrap {
+    position:relative;
+    flex:1;
+    display:flex;
+    align-items:center;
+    min-width:0;
+  }
+  .via-input {
+    width:100%;
+    padding:8px 32px 8px 10px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    font-size:13px;
+    background:#f9f9f9;
+    min-width:0;
+  }
+  .via-input:focus {
+    outline:none;
+    border-color:var(--primary);
+    background:#fff;
+  }
+  .remove-via-btn {
+    border:1px solid var(--border);
+    background:#fff;
+    color:#c62828;
+    width:26px;
+    height:26px;
+    border-radius:6px;
+    font-size:15px;
+    cursor:pointer;
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .remove-via-btn:hover {background:#ffebee}
+  .suggestions {
+    position:absolute;
+    top:100%;
+    left:0;
+    right:0;
+    background:white;
+    border:1px solid var(--border);
+    border-radius:8px;
+    max-height:190px;
+    overflow-y:auto;
+    z-index:1000;
+    box-shadow:0 6px 16px #0000001a;
+    display:none;
+  }
+  .suggestion-item {
+    padding:9px 12px;
+    cursor:pointer;
+    font-size:13px;
+    line-height:1.4;
+    border-bottom:1px solid #f5f5f5;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+  }
+  .suggestion-item:hover,
+  .suggestion-item:focus {
+    background:#f5f5f5;
+  }
+  .suggestion-empty {
+    padding:10px;
+    font-size:12px;
+    color:#777;
+  }
+  .quick-bar {
+    display:flex;
+    align-items:center;
+    gap:6px;
+    overflow-x:auto;
+    overflow-y:hidden;
+    padding:2px 0 8px;
+    margin-bottom:4px;
+    min-height:36px;
+    flex-shrink:0;
+    scrollbar-width:none;
+  }
+  .quick-bar::-webkit-scrollbar {display:none}
+  .chip-btn {
+    border:1px solid var(--border);
+    background:#f5f3f7;
+    color:#4a148c;
+    border-radius:16px;
+    padding:6px 11px;
+    font-size:11px;
+    line-height:1.2;
+    font-weight:600;
+    white-space:nowrap;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    flex-shrink:0;
+  }
+  .chip-btn:hover {background:#ede7f6}
+  .chip-btn.recent {background:#f1f3f5;color:#495057}
+  .chip-btn.preset {background:#ede7f6;border-color:#d1c4e9;color:#4a148c}
+  .route-controls {
+    display:flex;
+    flex-direction:row;
+    align-items:stretch;
+    gap:6px;
+    margin:4px 0 8px;
+    flex-shrink:0;
+  }
+  .mode-btn {
+    flex:1;
+    min-width:0;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:#fff;
+    color:#555;
+    font-size:11px;
+    font-weight:650;
+    cursor:pointer;
+    padding:8px 4px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:3px;
+    white-space:nowrap;
+  }
+  .mode-btn.active {
+    background:#f3e5f5;
+    border-color:var(--primary);
+    color:var(--primary);
+  }
+  .status-line {
+    font-size:11px;
+    color:#777;
+    min-height:14px;
+    margin:1px 0 4px;
+    line-height:1.4;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    flex-shrink:0;
+  }
+  .retry-link {
+    border:1px solid var(--primary);
+    background:#f3e5f5;
+    color:var(--primary);
+    border-radius:6px;
+    padding:2px 8px;
+    font-size:11px;
+    font-weight:650;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  #loading-msg {
+    display:none;
+    color:var(--primary);
+    font-size:12px;
+    font-weight:600;
+    padding:5px 0;
+    flex-shrink:0;
+  }
+  #error-msg {
+    display:none;
+    color:var(--danger);
+    font-size:13px;
+    margin:4px 0;
+    font-weight:550;
+    line-height:1.4;
+    flex-shrink:0;
+  }
+  #result-card {
+    background:var(--bg-dark);
+    color:#fff;
+    padding:12px 14px;
+    border-radius:12px;
+    margin-top:3px;
+    display:none;
+    box-shadow:0 4px 14px #00000026;
+    flex-shrink:0;
+  }
+  .fare-header-row {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:2px;
+  }
+  .fare-header {
+    font-size:27px;
+    font-weight:800;
+    color:var(--primary-light);
+  }
+  .pin-trip-btn {
+    border:1px solid #3a3a3c;
+    background:#2c2c2e;
+    color:#e5e5ea;
+    border-radius:8px;
+    padding:5px 9px;
+    font-size:11px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .pin-trip-btn:hover {background:#3a3a3c}
+  .fare-meta {
+    font-size:12px;
+    color:#e5e5ea;
+    display:flex;
+    justify-content:space-between;
+    gap:8px;
+    font-weight:500;
+    margin-bottom:8px;
+  }
+  details {
+    border-top:1px dashed #3a3a3c;
+    padding-top:8px;
+    margin-top:7px;
+  }
+  #search-panel > details {
+    border-top:1px solid var(--border);
+    padding-top:9px;
+    margin-top:8px;
+    flex-shrink:0;
+  }
+  summary {
+    font-size:12px;
+    font-weight:650;
+    color:var(--primary-light);
+    cursor:pointer;
+    outline:none;
+    user-select:none;
+    margin-bottom:7px;
+  }
+  #search-panel > details > summary {
+    color:var(--primary);
+  }
+  .detail-row {
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    font-size:12px;
+    color:var(--muted);
+    margin-bottom:6px;
+  }
+  .detail-row span:last-child {
+    text-align:right;
+    white-space:nowrap;
+  }
+  .detail-row.total-bold {
+    color:#fff;
+    font-weight:700;
+    border-top:1px solid #3a3a3c;
+    padding-top:7px;
+    font-size:13px;
+  }
+  .detail-row.driver-net-highlight {
+    color:#a5d6a7;
+    font-weight:750;
+    border-top:1px solid #ffffff1a;
+    padding-top:7px;
+    margin-bottom:9px;
+    font-size:13px;
+  }
+  /* DIRECTIONAL TOLL SEQUENCE TIMELINE */
+  .toll-list {
+    background:#262629;
+    border:1px solid #3a3a3c;
+    border-radius:8px;
+    padding:9px 10px;
+    margin:4px 0 8px;
+    display:flex;
+    flex-direction:column;
+    gap:0;
+  }
+  .toll-direction-banner {
+    font-size:10px;
+    font-weight:700;
+    color:#b388ff;
+    background:#31263d;
+    border:1px solid #4a3563;
+    border-radius:6px;
+    padding:5px 8px;
+    margin-bottom:8px;
+    line-height:1.35;
+  }
+  .toll-leg-title {
+    font-size:10px;
+    font-weight:700;
+    text-transform:uppercase;
     letter-spacing:.4px;
     color:var(--primary-light);
     margin:4px 0 6px;
@@ -69,6 +549,12 @@
     color:#9a9aa0;
     margin-top:2px;
   }
+  .toll-tags-row {
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+    margin-top:3px;
+  }
   .toll-item-km {
     display:inline-block;
     font-size:9.5px;
@@ -76,7 +562,19 @@
     background:#ffffff0d;
     padding:1px 5px;
     border-radius:4px;
-    margin-top:3px;
+  }
+  .toll-type-badge {
+    display:inline-block;
+    font-size:9px;
+    font-weight:650;
+    color:#80cbc4;
+    background:#004d4055;
+    padding:1px 5px;
+    border-radius:4px;
+  }
+  .toll-type-badge.closed {
+    color:#ffcc80;
+    background:#e6510044;
   }
   .toll-item-right {
     text-align:right;
@@ -221,7 +719,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v3.9.0</span>
+      <span class="version">PERSONAL EDITION v4.0.0</span>
     </div>
 
     <!-- QUICK PINS, PRESETS & RECENT ROUTES -->
@@ -289,12 +787,12 @@
 
       <!-- DIRECTIONAL TOLL PLAZA SEQUENCE (OPEN BY DEFAULT) -->
       <details id="toll-details-panel" open>
-        <summary id="toll-details-summary">🛣️ Toll Sequence Along Route (0 plazas)</summary>
+        <summary id="toll-details-summary">🛣️ Toll Sequence Along Route (0 charges)</summary>
         <div id="toll-breakdown-list" class="toll-list">
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Listed strictly in travel direction from Origin → Destination (MYR, TnG/RFID). Closed systems (NKVE/PLUS/LPT) show Entry → Exit pairs.
+          LLM-aligned directional sequence from Origin → Destination (MYR, TnG/RFID). Open systems charge per plaza; closed systems (PLUS/NKVE/WCE/LPT) display Entry → Exit distance fare.
         </p>
       </details>
 
@@ -448,9 +946,9 @@
   'use strict';
 
   /* =========================================================
-     1. CONFIGURATION & ZONES
+     1. CONFIGURATION, PRESETS & LLM TOLL REGISTRY
      ========================================================= */
-  const APP_VERSION = '3.9.0';
+  const APP_VERSION = '4.0.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -483,6 +981,17 @@
 
   const PRESET_CORRIDORS = [
     {
+      id:'preset-puchong-kselangor',
+      tag:'Puchong → IPD Kuala Selangor',
+      pickupLabel:'Bandar Puteri Puchong, 47100 Puchong, Selangor, Malaysia',
+      dropoffLabel:'IPD Kuala Selangor, 45000 Kuala Selangor, Selangor, Malaysia',
+      pickupCoords:{lat:3.0218,lng:101.6166},
+      dropoffCoords:{lat:3.3411,lng:101.2536},
+      pickupCategories:[],
+      dropoffCategories:[],
+      viaStops:[]
+    },
+    {
       id:'preset-setia-genting',
       tag:'Setia Alam → First World Hotel',
       pickupLabel:'Setia Alam, 40170 Shah Alam, Selangor, Malaysia',
@@ -495,24 +1004,70 @@
     }
   ];
 
-  // Known Malaysian Toll Plazas for precise directional spatial matching along route polyline
+  // Comprehensive Malaysian Toll Plaza & Interchange Registry (LLM / Concessionaire verified)
+  // type: 'open' (flat plaza charge) | 'closed' (entry/exit interchange on closed-ticket expressway)
   const KNOWN_MY_TOLL_PLAZAS = [
-    {name:'Setia Alam Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',lat:3.1046,lng:101.4744,radiusKm:2.2},
-    {name:'Bukit Raja Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',lat:3.0766,lng:101.4647,radiusKm:2.2},
-    {name:'Shah Alam Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',lat:3.0847,lng:101.5542,radiusKm:2.2},
-    {name:'Subang Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',lat:3.1128,lng:101.5833,radiusKm:2.2},
-    {name:'Damansara Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',lat:3.1462,lng:101.5947,radiusKm:2.2},
-    {name:'Kota Damansara Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',lat:3.1643,lng:101.5905,radiusKm:2.2},
-    {name:'Sungai Buloh Toll Plaza (PLUS)',system:'PLUS North-South (E1)',lat:3.2144,lng:101.5841,radiusKm:2.5},
-    {name:'Jalan Duta Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',lat:3.1738,lng:101.6675,radiusKm:2.5},
-    {name:'Sentul Pasar Toll Plaza (DUKE)',system:'DUKE Highway (E33)',lat:3.2036,lng:101.6939,radiusKm:2.2},
-    {name:'Batu Toll Plaza (DUKE)',system:'DUKE Highway (E33)',lat:3.2073,lng:101.6788,radiusKm:2.0},
-    {name:'Ayer Panas Toll Plaza (DUKE)',system:'DUKE Highway (E33)',lat:3.1924,lng:101.7166,radiusKm:2.0},
-    {name:'Gombak Toll Plaza (KL-Karak)',system:'KL-Karak Expressway (E8)',lat:3.2498,lng:101.7248,radiusKm:2.8},
-    {name:'Bentong Toll Plaza (KL-Karak)',system:'KL-Karak Expressway (E8)',lat:3.4950,lng:101.8722,radiusKm:2.8},
-    {name:'Genting Sempah / Gohtong Private Toll',system:'Genting Highlands Private Road',lat:3.3765,lng:101.7712,radiusKm:3.0},
-    {name:'Genting Highlands Summit Toll Gate',system:'Genting Highlands Private Road',lat:3.4018,lng:101.7825,radiusKm:2.2},
-    {name:'KLIA Toll Plaza (ELITE)',system:'PLUS / ELITE (E6)',lat:2.8115,lng:101.6933,radiusKm:2.8}
+    // LDP — Lebuhraya Damansara-Puchong (E11) — Open System (RM 2.10 Class 1)
+    {name:'Puchong Selatan Toll Plaza (LDP)',system:'LDP (E11)',type:'open',class1:2.10,lat:2.9926,lng:101.6225,radiusKm:1.8},
+    {name:'Puchong Barat Toll Plaza (LDP)',system:'LDP (E11)',type:'open',class1:2.10,lat:3.0335,lng:101.6033,radiusKm:1.8},
+    {name:'Petaling Jaya Selatan Toll Plaza (LDP)',system:'LDP (E11)',type:'open',class1:2.10,lat:3.0844,lng:101.6169,radiusKm:1.8},
+    {name:'Penchala Toll Plaza (LDP)',system:'LDP (E11)',type:'open',class1:2.10,lat:3.1648,lng:101.6186,radiusKm:1.8},
+
+    // KESAS — Shah Alam Expressway (E5) — Open System (RM 2.00 Class 1)
+    {name:'Kemuning Toll Plaza (KESAS)',system:'KESAS (E5)',type:'open',class1:2.00,lat:3.0055,lng:101.5332,radiusKm:1.8},
+    {name:'Sunway Toll Plaza (KESAS)',system:'KESAS (E5)',type:'open',class1:2.00,lat:3.0583,lng:101.6085,radiusKm:1.8},
+    {name:'Awan Besar Toll Plaza (KESAS)',system:'KESAS (E5)',type:'open',class1:2.00,lat:3.0632,lng:101.6669,radiusKm:1.8},
+
+    // PLUS / NKVE (E1) — Closed System
+    {name:'Bukit Raja Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.0766,lng:101.4647,radiusKm:2.0},
+    {name:'Setia Alam Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.1046,lng:101.4744,radiusKm:2.0},
+    {name:'Shah Alam Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.0847,lng:101.5542,radiusKm:2.0},
+    {name:'Subang Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.1128,lng:101.5833,radiusKm:2.0},
+    {name:'Damansara Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.1462,lng:101.5947,radiusKm:2.0},
+    {name:'Kota Damansara Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.1643,lng:101.5905,radiusKm:2.0},
+    {name:'Sungai Buloh Toll Plaza (PLUS)',system:'PLUS North-South (E1)',type:'closed',lat:3.2144,lng:101.5841,radiusKm:2.2},
+    {name:'Rawang Selatan Toll Plaza (PLUS)',system:'PLUS North-South (E1)',type:'closed',lat:3.2981,lng:101.5582,radiusKm:2.2},
+    {name:'Jalan Duta Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.1738,lng:101.6675,radiusKm:2.2},
+
+    // ELITE (E6) — Closed System
+    {name:'USJ Toll Plaza (ELITE)',system:'PLUS / ELITE (E6)',type:'closed',lat:3.0338,lng:101.5818,radiusKm:2.0},
+    {name:'Seafield Toll Plaza (ELITE)',system:'PLUS / ELITE (E6)',type:'closed',lat:3.0631,lng:101.5648,radiusKm:2.0},
+    {name:'Ebor Toll Plaza (ELITE)',system:'PLUS / ELITE (E6)',type:'closed',lat:3.0772,lng:101.5579,radiusKm:2.0},
+    {name:'Saujana Putra Toll Plaza (ELITE)',system:'PLUS / ELITE (E6)',type:'closed',lat:2.9482,lng:101.5794,radiusKm:2.2},
+    {name:'KLIA Toll Plaza (ELITE)',system:'PLUS / ELITE (E6)',type:'closed',lat:2.8115,lng:101.6933,radiusKm:2.5},
+
+    // GCE — Guthrie Corridor Expressway (E35) — Open System (RM 1.75 Class 1)
+    {name:'Bukit Jelutong Toll Plaza (GCE)',system:'Guthrie Corridor (E35)',type:'open',class1:1.75,lat:3.1112,lng:101.5348,radiusKm:2.0},
+    {name:'Elmina Toll Plaza (GCE)',system:'Guthrie Corridor (E35)',type:'open',class1:1.75,lat:3.1795,lng:101.5204,radiusKm:2.0},
+    {name:'Lagong Toll Plaza (GCE)',system:'Guthrie Corridor (E35)',type:'open',class1:1.75,lat:3.2584,lng:101.5162,radiusKm:2.0},
+
+    // DASH — Damansara-Shah Alam Elevated Expressway (E31) — Open System (RM 2.30 Class 1)
+    {name:'Denai Alam Toll Plaza (DASH)',system:'DASH (E31)',type:'open',class1:2.30,lat:3.1539,lng:101.5191,radiusKm:1.8},
+    {name:'RRIM / Kwasa Damansara Toll Plaza (DASH)',system:'DASH (E31)',type:'open',class1:2.30,lat:3.1682,lng:101.5612,radiusKm:1.8},
+    {name:'Kota Damansara Toll Plaza (DASH)',system:'DASH (E31)',type:'open',class1:2.30,lat:3.1598,lng:101.5961,radiusKm:1.8},
+
+    // LATAR — KL-Kuala Selangor Expressway (E25) — Open System
+    {name:'Taman Rimba Templer Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:2.50,lat:3.2974,lng:101.6152,radiusKm:2.0},
+    {name:'Kuang Timur Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:2.50,lat:3.2742,lng:101.5641,radiusKm:1.8},
+    {name:'Kuang Barat Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:2.50,lat:3.2715,lng:101.5478,radiusKm:1.8},
+    {name:'Kundang Timur Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:1.30,lat:3.2681,lng:101.5238,radiusKm:1.6},
+    {name:'Kundang Barat Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:1.30,lat:3.2692,lng:101.5091,radiusKm:1.6},
+    {name:'Eco Grandeur Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:1.15,lat:3.2719,lng:101.4648,radiusKm:1.8},
+    {name:'Ijok Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:2.50,lat:3.3138,lng:101.4165,radiusKm:2.2},
+
+    // WCE — West Coast Expressway (E32) — Closed System
+    {name:'SAE / Kesas Toll Plaza (WCE)',system:'WCE (E32)',type:'closed',lat:2.9892,lng:101.4912,radiusKm:2.2},
+    {name:'Bandar Bukit Raja Selatan Toll Plaza (WCE)',system:'WCE (E32)',type:'closed',lat:3.0761,lng:101.4412,radiusKm:2.2},
+    {name:'Bandar Bukit Raja Utara Toll Plaza (WCE)',system:'WCE (E32)',type:'closed',lat:3.1492,lng:101.4138,radiusKm:2.2},
+    {name:'Assam Jawa Toll Plaza (WCE)',system:'WCE (E32)',type:'closed',lat:3.3189,lng:101.3672,radiusKm:2.5},
+
+    // DUKE (E33) & KL-Karak (E8) & Genting Private Toll
+    {name:'Batu Toll Plaza (DUKE)',system:'DUKE (E33)',type:'open',class1:2.50,lat:3.2073,lng:101.6788,radiusKm:1.8},
+    {name:'Sentul Pasar Toll Plaza (DUKE)',system:'DUKE (E33)',type:'open',class1:2.50,lat:3.2036,lng:101.6939,radiusKm:1.8},
+    {name:'Ayer Panas Toll Plaza (DUKE)',system:'DUKE (E33)',type:'open',class1:2.50,lat:3.1924,lng:101.7166,radiusKm:1.8},
+    {name:'Gombak Toll Plaza (KL-Karak)',system:'KL-Karak (E8)',type:'open',class1:6.00,lat:3.2498,lng:101.7248,radiusKm:2.5},
+    {name:'Bentong Toll Plaza (KL-Karak)',system:'KL-Karak (E8)',type:'open',class1:3.50,lat:3.4950,lng:101.8722,radiusKm:2.5},
+    {name:'Genting Sempah / Gohtong Private Toll',system:'Genting Highlands Private Road',type:'open',class1:3.00,lat:3.3765,lng:101.7712,radiusKm:2.8}
   ];
 
   const HIGHLAND_ZONES = [
@@ -663,7 +1218,7 @@
     const clean = String(label || '').trim();
     if (!clean) return 'Unknown';
     const firstPart = clean.split(',')[0].trim();
-    return firstPart.length > 22 ? firstPart.slice(0,21) + '…' : firstPart;
+    return firstPart.length > 24 ? firstPart.slice(0,23) + '…' : firstPart;
   }
 
   function buildRouteSignature() {
@@ -792,7 +1347,7 @@
       btn.className = item.chipType === 'pinned'
         ? 'chip-btn'
         : (item.chipType === 'preset' ? 'chip-btn preset' : 'chip-btn recent');
-      const icon = item.chipType === 'pinned' ? '★' : (item.chipType === 'preset' ? '⛰️' : '🕒');
+      const icon = item.chipType === 'pinned' ? '★' : (item.chipType === 'preset' ? '🛣️' : '🕒');
       btn.textContent = `${icon} ${item.tag}`;
       const viaNames = Array.isArray(item.viaStops) && item.viaStops.length
         ? ` → ${item.viaStops.map(v => v.label).join(' → ')}`
@@ -1569,7 +2124,7 @@
 
     setLoading(true);
     clearError();
-    setRouteStatus('Requesting route & sequential toll data…');
+    setRouteStatus('Requesting route & LLM-aligned toll sequence…');
 
     routeDebounce = setTimeout(async () => {
       if (requestId !== routeRequestId) return;
@@ -1582,7 +2137,7 @@
         url.searchParams.set('destination',`${destination.lat},${destination.lng}`);
         url.searchParams.set('departureTime',new Date().toISOString());
         url.searchParams.set('return','polyline,summary,actions,tolls');
-        url.searchParams.set('spans','tollSystems,names');
+        url.searchParams.set('spans','tolls,tollSystems,names');
         url.searchParams.set('currency','MYR');
         url.searchParams.set('apiKey',HERE_API_KEY);
 
@@ -1626,7 +2181,7 @@
   }
 
   /* =========================================================
-     12. DIRECTIONAL TOLL SEQUENCING & PARSING ENGINE
+     12. LLM-ALIGNED DIRECTIONAL TOLL SEQUENCING ENGINE
      ========================================================= */
   function selectPreferredFare(fares) {
     if (!Array.isArray(fares) || !fares.length) return null;
@@ -1669,20 +2224,6 @@
     }
   }
 
-  function matchKnownPlazaAtPoint(point) {
-    if (!point) return null;
-    let best = null;
-    let bestDist = Infinity;
-    for (const plaza of KNOWN_MY_TOLL_PLAZAS) {
-      const d = calculateHaversineDistance(point.lat,point.lng,plaza.lat,plaza.lng);
-      if (d <= plaza.radiusKm && d < bestDist) {
-        bestDist = d;
-        best = plaza;
-      }
-    }
-    return best;
-  }
-
   function projectPlazaOntoPolyline(plaza, sectionPoints) {
     if (!plaza || !sectionPoints.length) return null;
     let bestPt = null;
@@ -1694,41 +2235,62 @@
         bestPt = pt;
       }
     }
-    return bestDist <= plaza.radiusKm ? bestPt : null;
+    return bestDist <= plaza.radiusKm ? {point:bestPt,distKm:bestDist} : null;
   }
 
-  function findPlazasAlongPolyline(sectionPoints) {
+  // Scans the decoded route geometry in strict directional order and finds every LLM toll plaza intersected
+  function scanAllPlazasAlongPolyline(sectionPoints) {
     if (!sectionPoints.length) return [];
-    const matched = [];
+    const hits = [];
     for (const plaza of KNOWN_MY_TOLL_PLAZAS) {
       const proj = projectPlazaOntoPolyline(plaza,sectionPoints);
       if (proj) {
-        matched.push({
+        hits.push({
           ...plaza,
-          cumKm:proj.cumKm,
-          point:{lat:proj.lat,lng:proj.lng}
+          cumKm:proj.point.cumKm,
+          point:{lat:proj.point.lat,lng:proj.point.lng},
+          matchDistKm:proj.distKm,
+          consumed:false
         });
       }
     }
-    return matched.sort((a,b) => a.cumKm - b.cumKm);
+    return hits.sort((a,b) => a.cumKm - b.cumKm);
   }
 
-  function getTollSpansFromSection(section, tollSystemRef) {
+  // Extracts distinct contiguous toll intervals from section.spans (spans=tolls,tollSystems)
+  function extractContiguousTollIntervals(section, sectionPoints) {
     const spans = Array.isArray(section.spans) ? section.spans : [];
-    if (!spans.length) return [];
-    if (tollSystemRef === undefined || tollSystemRef === null) {
-      return spans.filter(s => Array.isArray(s.tollSystems) && s.tollSystems.length > 0);
-    }
-    return spans.filter(s => Array.isArray(s.tollSystems) && s.tollSystems.includes(tollSystemRef));
+    if (!spans.length || !sectionPoints.length) return [];
+    const intervals = [];
+    let current = null;
+
+    spans.forEach((span,idx) => {
+      const hasToll = (Array.isArray(span.tolls) && span.tolls.length > 0) ||
+                      (Array.isArray(span.tollSystems) && span.tollSystems.length > 0);
+      const startIdx = Math.min(sectionPoints.length - 1,span.offset || 0);
+      const nextOffset = (idx + 1 < spans.length) ? (spans[idx + 1].offset || startIdx) : (sectionPoints.length - 1);
+      const endIdx = Math.min(sectionPoints.length - 1,Math.max(startIdx,nextOffset));
+
+      if (hasToll) {
+        if (!current) {
+          current = {startIdx,endIdx,startPt:sectionPoints[startIdx],endPt:sectionPoints[endIdx]};
+        } else {
+          current.endIdx = endIdx;
+          current.endPt = sectionPoints[endIdx];
+        }
+      } else if (current) {
+        intervals.push(current);
+        current = null;
+      }
+    });
+    if (current) intervals.push(current);
+    return intervals;
   }
 
   function findNearestLocationName(point, fallbackName) {
     if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) {
       return fallbackName || 'Highway Toll Plaza';
     }
-    const known = matchKnownPlazaAtPoint(point);
-    if (known) return known.name;
-
     const candidates = [
       {label:$('pickup').value,coords:pickupCoords},
       ...viaStops.filter(v => v.coords).map(v => ({label:v.label,coords:v.coords})),
@@ -1746,42 +2308,45 @@
         best = c.label;
       }
     }
-    if (best && bestDist <= 18) {
+    if (best && bestDist <= 15) {
       return `${shortPlaceName(best)} Toll (${bestDist.toFixed(1)} km)`;
     }
-    return fallbackName || `Toll near ${point.lat.toFixed(3)}, ${point.lng.toFixed(3)}`;
+    return fallbackName || `Toll Plaza @ ${point.lat.toFixed(3)}, ${point.lng.toFixed(3)}`;
   }
 
   async function enrichTollNamesWithRevGeocode(items) {
     if (!isApiKeyConfigured() || !Array.isArray(items) || !items.length) return;
+    // Deduplicate reverse-geocode lookups by rounded coordinate so distinct plazas never overwrite each other
+    const cache = new Map();
     const tasks = items.map(async item => {
       if (!item.needsNearestLookup || !item.anchorPoint) return;
-      const known = matchKnownPlazaAtPoint(item.anchorPoint);
-      if (known) {
-        item.plazaName = known.name;
-        item.systemName = known.system;
-        item.needsNearestLookup = false;
-        return;
-      }
+      const key = `${item.anchorPoint.lat.toFixed(3)},${item.anchorPoint.lng.toFixed(3)}`;
       try {
-        const params = new URLSearchParams({
-          at:`${item.anchorPoint.lat},${item.anchorPoint.lng}`,
-          lang:'en-US',
-          apiKey:HERE_API_KEY
-        });
-        const resp = await fetch(`https://revgeocode.search.hereapi.com/v1/revgeocode?${params}`);
-        if (!resp.ok) return;
-        const data = await resp.json();
-        const top = data.items && data.items[0];
+        let addrData = cache.get(key);
+        if (!addrData) {
+          const params = new URLSearchParams({
+            at:`${item.anchorPoint.lat},${item.anchorPoint.lng}`,
+            lang:'en-US',
+            apiKey:HERE_API_KEY
+          });
+          const resp = await fetch(`https://revgeocode.search.hereapi.com/v1/revgeocode?${params}`);
+          if (!resp.ok) return;
+          addrData = await resp.json();
+          cache.set(key,addrData);
+        }
+        const top = addrData.items && addrData.items[0];
         const addr = top && top.address ? top.address : null;
-        const nearestLocality =
+        const locality =
           (addr && (addr.district || addr.subdistrict || addr.city || addr.county)) ||
           (top && top.title ? shortPlaceName(top.title) : '');
-        const streetOrHighway = addr && addr.street ? shortPlaceName(addr.street) : '';
-        if (nearestLocality) {
-          item.plazaName = streetOrHighway && streetOrHighway.toLowerCase() !== nearestLocality.toLowerCase()
-            ? `${nearestLocality} Toll (${streetOrHighway})`
-            : `${nearestLocality} Toll Plaza`;
+        const highway = addr && addr.street ? shortPlaceName(addr.street) : '';
+        if (locality) {
+          item.plazaName = highway && highway.toLowerCase() !== locality.toLowerCase()
+            ? `${locality} Toll (${highway})`
+            : `${locality} Toll Plaza`;
+          if (!item.systemName || item.systemName === 'Malaysian Expressway') {
+            item.systemName = highway || 'Malaysian Expressway';
+          }
           item.resolvedFromNearest = true;
         }
       } catch (_) {}
@@ -1817,9 +2382,11 @@
         ? sectionPoints[sectionPoints.length - 1].cumKm
         : (Number(section.summary && section.summary.length || 0) / 1000);
 
-      // Detect known Malaysian toll plazas intersected in true directional sequence along this section
-      const detectedPlazasAlongPath = findPlazasAlongPolyline(sectionPoints);
-      const usedPlazaNames = new Set();
+      // Scan all LLM toll plazas along the decoded route polyline in strict travel direction
+      const scannedPlazas = scanAllPlazasAlongPolyline(sectionPoints);
+      const openPlazas = scannedPlazas.filter(p => p.type === 'open');
+      const closedPlazas = scannedPlazas.filter(p => p.type === 'closed');
+      const tollIntervals = extractContiguousTollIntervals(section,sectionPoints);
 
       sectionTolls.forEach((tollObj,tIdx) => {
         const rawSystemName =
@@ -1829,54 +2396,90 @@
 
         const chosenFare = selectPreferredFare(tollObj.fares);
         const rawFareName = chosenFare && chosenFare.name ? chosenFare.name.trim() : '';
+        const amountRm = chosenFare ? Number(chosenFare.price.value || 0) : 0;
+        const cents = toCents(amountRm);
 
-        // 1. Anchor position along the polyline using tollSystems spans if available
-        const matchingSpans = getTollSpansFromSection(section,tollObj.tollSystemRef);
-        let anchorPt = null;
-        let exitPt = null;
+        // Determine if this HERE toll object is an Open-System plaza or a Closed-System Entry-Exit charge
+        // In Malaysia (Class 1), open-system plazas have fixed tariffs (e.g. RM 1.15, 1.30, 1.75, 2.00, 2.10, 2.30, 2.50, 3.00, 3.50, 6.00)
+        // Closed-system highways (PLUS/NKVE/ELITE/WCE/LPT) calculate variable distance rates (e.g. RM 1.48, RM 8.12)
+        const matchingOpenPlaza = settings.vehicleClass === 'car'
+          ? openPlazas.find(p => !p.consumed && Math.abs(toCents(p.class1) - cents) <= 2)
+          : openPlazas.find(p => !p.consumed);
 
-        if (matchingSpans.length && sectionPoints.length) {
-          const firstOffset = Math.min(sectionPoints.length - 1,matchingSpans[0].offset || 0);
-          const lastSpan = matchingSpans[matchingSpans.length - 1];
-          const lastOffset = Math.min(sectionPoints.length - 1,(lastSpan.offset || firstOffset));
-          anchorPt = sectionPoints[firstOffset];
-          exitPt = sectionPoints[lastOffset];
-        } else if (sectionPoints.length) {
-          const ratio = sectionTolls.length > 1 ? (tIdx + 0.5) / sectionTolls.length : 0.5;
-          const idx = Math.min(sectionPoints.length - 1,Math.max(0,Math.round(ratio * (sectionPoints.length - 1))));
-          anchorPt = sectionPoints[idx];
-        }
-
-        // 2. Match against directional plaza sequence along the route
         let resolvedPlazaName = '';
         let resolvedSystemName = !isGenericSystem(rawSystemName) ? rawSystemName : '';
-        let sequenceKm = anchorPt ? (routeCumOffsetKm + anchorPt.cumKm) : (routeCumOffsetKm + tIdx);
+        let tollType = 'open';
+        let sequenceKm = null;
+        let anchorPt = null;
         let needsNearestLookup = false;
 
-        // Check if this toll spans a closed entry-exit pair (e.g., Setia Alam -> Jalan Duta on NKVE)
-        const entryKnown = anchorPt ? matchKnownPlazaAtPoint(anchorPt) : null;
-        const exitKnown = exitPt ? matchKnownPlazaAtPoint(exitPt) : null;
-
-        if (entryKnown && exitKnown && entryKnown.name !== exitKnown.name && entryKnown.system === exitKnown.system) {
-          resolvedPlazaName = `${entryKnown.name.replace(' Toll Plaza','')} → ${exitKnown.name}`;
-          resolvedSystemName = entryKnown.system;
-          usedPlazaNames.add(entryKnown.name);
-          usedPlazaNames.add(exitKnown.name);
-        } else if (!isGenericSystem(rawFareName) && rawFareName.toLowerCase() !== rawSystemName.toLowerCase()) {
+        if (!isGenericSystem(rawFareName) && rawFareName.toLowerCase() !== rawSystemName.toLowerCase()) {
+          // HERE provided explicit plaza/pair name
           resolvedPlazaName = rawFareName;
-          if (!resolvedSystemName) resolvedSystemName = 'Malaysian Expressway';
+          const interval = tollIntervals[Math.min(tIdx,tollIntervals.length - 1)];
+          anchorPt = interval ? interval.startPt : null;
+          sequenceKm = anchorPt ? (routeCumOffsetKm + anchorPt.cumKm) : (routeCumOffsetKm + tIdx);
+        } else if (matchingOpenPlaza) {
+          // Matched an exact Open-System plaza along the route in travel direction
+          matchingOpenPlaza.consumed = true;
+          resolvedPlazaName = matchingOpenPlaza.name;
+          resolvedSystemName = matchingOpenPlaza.system;
+          tollType = 'open';
+          sequenceKm = routeCumOffsetKm + matchingOpenPlaza.cumKm;
+          anchorPt = matchingOpenPlaza.point;
         } else {
-          // Pick next unmatched known plaza along directional path
-          const nextUnmatchedPlaza = detectedPlazasAlongPath.find(p => !usedPlazaNames.has(p.name));
-          if (nextUnmatchedPlaza) {
-            usedPlazaNames.add(nextUnmatchedPlaza.name);
-            resolvedPlazaName = nextUnmatchedPlaza.name;
-            resolvedSystemName = nextUnmatchedPlaza.system;
-            sequenceKm = routeCumOffsetKm + nextUnmatchedPlaza.cumKm;
-            anchorPt = nextUnmatchedPlaza.point;
+          // Closed-system Entry -> Exit pair along the same expressway network (e.g., WCE, NKVE, PLUS, ELITE)
+          const unusedClosed = closedPlazas.filter(p => !p.consumed);
+          let pairedEntry = null;
+          let pairedExit = null;
+
+          if (unusedClosed.length >= 2) {
+            pairedEntry = unusedClosed[0];
+            // Find the furthest unconsumed closed plaza on the same expressway system
+            for (let i = 1; i < unusedClosed.length; i++) {
+              if (unusedClosed[i].system === pairedEntry.system) {
+                pairedExit = unusedClosed[i];
+              } else {
+                break;
+              }
+            }
+          }
+
+          if (pairedEntry && pairedExit) {
+            pairedEntry.consumed = true;
+            pairedExit.consumed = true;
+            // Mark any intermediate closed plazas on the same system between entry & exit as consumed
+            unusedClosed.forEach(p => {
+              if (p.system === pairedEntry.system && p.cumKm >= pairedEntry.cumKm && p.cumKm <= pairedExit.cumKm) {
+                p.consumed = true;
+              }
+            });
+            resolvedPlazaName = `${pairedEntry.name.replace(' Toll Plaza','')} → ${pairedExit.name}`;
+            resolvedSystemName = pairedEntry.system;
+            tollType = 'closed';
+            sequenceKm = routeCumOffsetKm + pairedEntry.cumKm;
+            anchorPt = pairedEntry.point;
+          } else if (unusedClosed.length === 1) {
+            const single = unusedClosed[0];
+            single.consumed = true;
+            resolvedPlazaName = single.name;
+            resolvedSystemName = single.system;
+            tollType = 'closed';
+            sequenceKm = routeCumOffsetKm + single.cumKm;
+            anchorPt = single.point;
           } else {
+            // Fallback to distinct span interval or distributed polyline point (never fixed to index 0!)
+            const interval = tollIntervals[tIdx];
+            if (interval && interval.startPt) {
+              anchorPt = interval.startPt;
+            } else if (sectionPoints.length) {
+              const ratio = (tIdx + 0.5) / Math.max(1,sectionTolls.length);
+              const idx = Math.min(sectionPoints.length - 1,Math.max(0,Math.round(ratio * (sectionPoints.length - 1))));
+              anchorPt = sectionPoints[idx];
+            }
+            sequenceKm = anchorPt ? (routeCumOffsetKm + anchorPt.cumKm) : (routeCumOffsetKm + tIdx);
             needsNearestLookup = true;
-            resolvedPlazaName = findNearestLocationName(anchorPt,'Toll Plaza');
+            resolvedPlazaName = findNearestLocationName(anchorPt,'Expressway Toll Plaza');
             if (!resolvedSystemName) resolvedSystemName = 'Malaysian Expressway';
           }
         }
@@ -1888,6 +2491,7 @@
             legTitle,
             systemName:resolvedSystemName,
             plazaName:resolvedPlazaName,
+            tollType,
             currency:'MYR',
             amountCents:0,
             priced:false,
@@ -1898,12 +2502,12 @@
           return;
         }
 
-        const cents = toCents(Number(chosenFare.price.value || 0));
         rawItems.push({
           legIndex:secIdx,
           legTitle,
           systemName:resolvedSystemName,
           plazaName:resolvedPlazaName,
+          tollType,
           currency:chosenFare.price.currency || 'MYR',
           amountCents:cents,
           priced:true,
@@ -1916,7 +2520,7 @@
       routeCumOffsetKm += sectionTotalKm;
     });
 
-    // Enforce strict directional ordering from Origin -> Destination
+    // Strict directional sorting from Pickup (0.0 km) -> Destination
     rawItems.sort((a,b) => a.sequenceKm - b.sequenceKm);
 
     let runningCents = 0;
@@ -1944,7 +2548,7 @@
     const badgeEl = $('fare-toll-badge');
 
     badgeEl.textContent = `Tolls: ${moneyFromCents(tollSummary.totalTollCents)}`;
-    summaryTitle.textContent = `🛣️ Toll Sequence (${tollSummary.plazaCount} ${tollSummary.plazaCount === 1 ? 'plaza' : 'plazas'} · ${moneyFromCents(tollSummary.totalTollCents)})`;
+    summaryTitle.textContent = `🛣️ Toll Sequence (${tollSummary.plazaCount} ${tollSummary.plazaCount === 1 ? 'charge' : 'charges'} · ${moneyFromCents(tollSummary.totalTollCents)})`;
 
     listEl.innerHTML = '';
     if (!tollSummary.items.length) {
@@ -2003,12 +2607,22 @@
         left.appendChild(sub);
       }
 
+      const tagsRow = document.createElement('div');
+      tagsRow.className = 'toll-tags-row';
+
       if (Number.isFinite(item.sequenceKm) && item.sequenceKm > 0) {
         const kmTag = document.createElement('span');
         kmTag.className = 'toll-item-km';
         kmTag.textContent = `@ km ${item.sequenceKm.toFixed(1)}`;
-        left.appendChild(kmTag);
+        tagsRow.appendChild(kmTag);
       }
+
+      const typeBadge = document.createElement('span');
+      typeBadge.className = item.tollType === 'closed' ? 'toll-type-badge closed' : 'toll-type-badge';
+      typeBadge.textContent = item.tollType === 'closed' ? 'Closed (Entry→Exit)' : 'Open Plaza';
+      tagsRow.appendChild(typeBadge);
+
+      left.appendChild(tagsRow);
 
       const right = document.createElement('div');
       right.className = 'toll-item-right';
@@ -2149,7 +2763,7 @@
     $('admin-deduction-row').style.display = adminDeductionCents > 0 ? 'flex' : 'none';
 
     $('toll-summary-label').textContent = settings.includeTollsInQuote
-      ? `Highway tolls (${routeData.tollSummary.plazaCount} plaza${routeData.tollSummary.plazaCount === 1 ? '' : 's'})`
+      ? `Highway tolls (${routeData.tollSummary.plazaCount} charge${routeData.tollSummary.plazaCount === 1 ? '' : 's'})`
       : 'Highway tolls (excluded from quote)';
 
     $('total-fare').textContent = moneyFromCents(customerTotalCents);
@@ -2237,7 +2851,7 @@
     lines.push(`To: ${data.dropoff}`);
     lines.push(`Est. Distance: ${data.distance.toFixed(1)} km (~${formatDuration(data.duration)})`);
     if (data.tollIncludedInQuote) {
-      lines.push(`Est. Highway Tolls: ${money(data.tollTotal)} (${data.tollItems.length} plaza${data.tollItems.length === 1 ? '' : 's'})`);
+      lines.push(`Est. Highway Tolls: ${money(data.tollTotal)} (${data.tollItems.length} charge${data.tollItems.length === 1 ? '' : 's'})`);
     } else if (data.tollTotal > 0) {
       lines.push(`Est. Highway Tolls: ${money(data.tollTotal)} (billed separately as incurred)`);
     }
@@ -2279,7 +2893,7 @@
     if (data.tollItems.length) {
       data.tollItems.forEach(t => {
         const amt = t.priced ? money(fromCents(t.amountCents)) : 'N/A';
-        lines.push(`  ${t.stepNumber}. ${t.plazaName} [${t.systemName}]: ${amt}`);
+        lines.push(`  ${t.stepNumber}. ${t.plazaName} [${t.systemName} @ km ${t.sequenceKm.toFixed(1)}]: ${amt}`);
       });
     }
 
@@ -2395,7 +3009,6 @@
     setupAutocomplete('pickup');
     setupAutocomplete('dropoff');
 
-    // Single delegated listener to close all open suggestion dropdowns without memory leaks
     document.addEventListener('click',event => {
       document.querySelectorAll('.suggestions').forEach(box => {
         const wrapper = box.parentElement;
