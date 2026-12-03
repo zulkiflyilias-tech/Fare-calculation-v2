@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian transport fare and toll estimator">
-<title>Rideshare MY Personal Edition v3.8.8</title>
+<title>Rideshare MY Personal Edition v3.8.9 Audit Patch</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -861,8 +861,8 @@
   /* =========================================================
      1. CONFIGURATION & ZONES
      ========================================================= */
-  const APP_VERSION = '3.8.8';
-  const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
+  const APP_VERSION = '3.8.9-AUDIT';
+  const HERE_API_KEY = 'YOUR_RESTRICTED_HERE_API_KEY';
 
   const DEFAULT_SETTINGS = Object.freeze({
     ratePerKm:1.45,
@@ -914,7 +914,7 @@
   ];
 
   /* =========================================================
-     2. LAPAN-MIRRORED MALAYSIAN TOLL DATABASE (CLASS 1)
+     2. LLM-REFERENCED MALAYSIAN TOLL DATABASE (CLASS 1)
      ========================================================= */
   const LAPAN_CLASS1_TOLL_DB = Object.freeze({
     operators: {
@@ -1133,10 +1133,13 @@
       { id:'PLZ_E21_AMPANGAN', code:'E21', name:'Ampangan (LEKAS Open)', op:'OP_IJM', type:'OPEN', net:null, dir:'ANY', rateCents:230, lat:2.7245, lng:101.9845, radiusKm:0.40 },
 
       // --- SENAI–DESARU EXPRESSWAY (SDE E22) ---
-      { id:'PLZ_E22_SENAI', code:'E22', name:'Senai (SDE)', op:'OP_SDE', type:'OPEN', net:null, dir:'ANY', rateCents:270, lat:1.6185, lng:103.6745, radiusKm:0.40 },
-      { id:'PLZ_E22_ULU_TIRAM', code:'E22', name:'Ulu Tiram (SDE)', op:'OP_SDE', type:'OPEN', net:null, dir:'ANY', rateCents:340, lat:1.5945, lng:103.8245, radiusKm:0.40 },
-      { id:'PLZ_E22_CAHAYA_BARU', code:'E22', name:'Cahaya Baru (SDE)', op:'OP_SDE', type:'OPEN', net:null, dir:'ANY', rateCents:470, lat:1.5445, lng:103.9345, radiusKm:0.40 },
-      { id:'PLZ_E22_PENAWAR', code:'E22', name:'Penawar / Desaru (SDE)', op:'OP_SDE', type:'OPEN', net:null, dir:'ANY', rateCents:640, lat:1.5545, lng:104.2145, radiusKm:0.45 },
+      // SDE main section is a closed entry/exit system. Tariffs below are Class 1,
+      // from Federal Gazette P.U.(A) 292/2026, effective 16 Aug 2026.
+      // Coordinates are inherited from the source registry and still require gantry survey.
+      { id:'PLZ_E22_SENAI', code:'E22', name:'Senai (SDE)', op:'OP_SDE', type:'CLOSED', net:'NET_SDE', dir:'ANY', rateCents:0, lat:1.6185, lng:103.6745, radiusKm:0.40, tariffSource:'PUA292_2026', tariffVerified:true },
+      { id:'PLZ_E22_ULU_TIRAM', code:'E22', name:'Ulu Tiram (SDE)', op:'OP_SDE', type:'CLOSED', net:'NET_SDE', dir:'ANY', rateCents:0, lat:1.5945, lng:103.8245, radiusKm:0.40, tariffSource:'PUA292_2026', tariffVerified:true },
+      { id:'PLZ_E22_CAHAYA_BARU', code:'E22', name:'Cahaya Baru (SDE)', op:'OP_SDE', type:'CLOSED', net:'NET_SDE', dir:'ANY', rateCents:0, lat:1.5445, lng:103.9345, radiusKm:0.40, tariffSource:'PUA292_2026', tariffVerified:true },
+      { id:'PLZ_E22_PENAWAR', code:'E22', name:'Penawar / Desaru (SDE)', op:'OP_SDE', type:'CLOSED', net:'NET_SDE', dir:'ANY', rateCents:0, lat:1.5545, lng:104.2145, radiusKm:0.45, tariffSource:'PUA292_2026', tariffVerified:true },
 
       // --- SABAH & SARAWAK TOLL-FREE CORRIDORS ---
       { id:'PLZ_AH150_KUCHING', code:'AH150', name:'Pan Borneo Highway (Sarawak — Toll-Free)', op:'OP_JKR_BORNEO', type:'TOLL_FREE', net:null, dir:'ANY', rateCents:0, lat:1.5185, lng:110.3345, radiusKm:0.80 },
@@ -1255,6 +1258,14 @@
       ['NET_LPT2', 'PLZ_E8_JABOR_LPT2', 'PLZ_E8_TELEMUNG', 2465],
       ['NET_LPT2', 'PLZ_E8_JABOR_LPT2', 'PLZ_E8_KUALA_TERENGGANU', 2685],
 
+      // SDE Class 1 matrix — P.U.(A) 292/2026, effective 16 Aug 2026.
+      ['NET_SDE', 'PLZ_E22_SENAI', 'PLZ_E22_ULU_TIRAM', 450],
+      ['NET_SDE', 'PLZ_E22_SENAI', 'PLZ_E22_CAHAYA_BARU', 920],
+      ['NET_SDE', 'PLZ_E22_SENAI', 'PLZ_E22_PENAWAR', 1350],
+      ['NET_SDE', 'PLZ_E22_ULU_TIRAM', 'PLZ_E22_CAHAYA_BARU', 560],
+      ['NET_SDE', 'PLZ_E22_ULU_TIRAM', 'PLZ_E22_PENAWAR', 990],
+      ['NET_SDE', 'PLZ_E22_CAHAYA_BARU', 'PLZ_E22_PENAWAR', 720],
+
       ['NET_LEKAS', 'PLZ_E21_KAJANG_SEL', 'PLZ_E21_SEMENYIH', 160],
       ['NET_LEKAS', 'PLZ_E21_KAJANG_SEL', 'PLZ_E21_PAJAM', 380],
       ['NET_LEKAS', 'PLZ_E21_KAJANG_SEL', 'PLZ_E21_MANTIN', 530],
@@ -1309,7 +1320,6 @@
       ['NET_PLUS', 'PLZ_E1_SETIA_ALAM', 'PLZ_E1_HUTAN_KAMPUNG', 4777],
       ['NET_PLUS', 'PLZ_E1_SHAH_ALAM', 'PLZ_E1_SG_DUA', 3855],
       ['NET_PLUS', 'PLZ_E1_SHAH_ALAM', 'PLZ_E1_JURU', 3745],
-      ['NET_PLUS', 'PLZ_E1_SUBANG', 'PLZ_E1_SG_DUA', 3620],
       ['NET_PLUS', 'PLZ_E2_NILAI', 'PLZ_E2_SKUDAI', 3001],
       ['NET_PLUS', 'PLZ_E2_SEREMBAN', 'PLZ_E2_SKUDAI', 2796],
       ['NET_PLUS', 'PLZ_E2_SENAWANG', 'PLZ_E2_SKUDAI', 2711],
@@ -1390,6 +1400,9 @@
         'PLZ_E8_JABOR_LPT2','PLZ_E8_CHENEH','PLZ_E8_CHUKAI','PLZ_E8_KIJAL','PLZ_E8_KERTEH',
         'PLZ_E8_PAKA','PLZ_E8_DUNGUN','PLZ_E8_BUKIT_BESI','PLZ_E8_AJIL','PLZ_E8_TELEMUNG','PLZ_E8_KUALA_TERENGGANU'
       ],
+      NET_SDE: [
+        'PLZ_E22_SENAI','PLZ_E22_ULU_TIRAM','PLZ_E22_CAHAYA_BARU','PLZ_E22_PENAWAR'
+      ],
       NET_LEKAS: [
         'PLZ_E21_KAJANG_SEL','PLZ_E21_SEMENYIH','PLZ_E21_PAJAM','PLZ_E21_MANTIN','PLZ_E21_SETUL'
       ],
@@ -1405,14 +1418,8 @@
       ]
     },
 
-    fallbackSenPerKm: {
-      NET_PLUS: 11.2,
-      NET_LPT1: 13.1,
-      NET_LPT2: 11.8,
-      NET_LEKAS: 14.5,
-      NET_EKVE: 16.0,
-      NET_WCE: 14.2
-    }
+    // Deliberately disabled: distance-based toll fallback is not a valid tariff.
+    fallbackSenPerKm: {}
   });
 
   const TOLL_OPERATORS = LAPAN_CLASS1_TOLL_DB.operators;
@@ -1428,9 +1435,14 @@
 
   const CLOSED_FARE_MAP = (() => {
     const map = new Map();
+    // Reverse-direction lookup is enabled only for a network whose official
+    // schedule has been checked as symmetric. Legacy networks remain unresolved.
+    const VERIFIED_SYMMETRIC_NETWORKS = new Set(['NET_SDE']);
     for (const [net, a, b, cents] of LAPAN_CLASS1_TOLL_DB.closedMatrix) {
       map.set(`${net}|${a}|${b}`, cents);
-      map.set(`${net}|${b}|${a}`, cents);
+      if (VERIFIED_SYMMETRIC_NETWORKS.has(net)) {
+        map.set(`${net}|${b}|${a}`, cents);
+      }
     }
     return map;
   })();
@@ -1775,6 +1787,7 @@
     return (
       HERE_API_KEY &&
       !HERE_API_KEY.includes('PASTE_') &&
+      !HERE_API_KEY.includes('YOUR_') &&
       HERE_API_KEY.length > 15
     );
   }
@@ -2073,31 +2086,53 @@
         if (p.type === 'BRIDGE') {
           const bridgeDir = determineBridgeDirection(routePoints, cumDistances, hit.kmAtHit);
           const isTolledLeg = bridgeDir === p.dir;
-          const fareCents = isTolledLeg ? p.rateCents : 0;
+          const fareCents = isTolledLeg && p.tariffVerified ? p.rateCents : 0;
+          const bridgeUnverified = isTolledLeg && !p.tariffVerified;
           events.push({
             seq: seq++,
-            systemType: 'BRIDGE',
+            systemType: bridgeUnverified ? 'UNVERIFIED' : 'BRIDGE',
             operatorId: p.op,
             operatorName: opInfo.short,
             routeCode: p.code,
             title: `${p.name} (${bridgeDir === 'MAINLAND_TO_ISLAND' ? 'Mainland → Island' : 'Island → Mainland'})`,
-            subtitle: `${opInfo.short} · ${isTolledLeg ? 'Mainland-to-island Class 1 charge' : 'Free return direction (RM 0.00)'}`,
-            amountCents: fareCents
+            subtitle: bridgeUnverified
+              ? `${opInfo.short} · bridge tariff/direction not validated against current official schedule; amount excluded`
+              : `${opInfo.short} · ${isTolledLeg ? 'Verified Class 1 bridge charge' : 'Free return direction (RM 0.00)'}`,
+            amountCents: fareCents,
+            unresolved: bridgeUnverified,
+            tariffStatus: bridgeUnverified ? 'LEGACY_UNVERIFIED' : (p.tariffVerified ? 'OFFICIAL_GAZETTE' : 'UNVERIFIED_DIRECTIONAL_RULE')
           });
           continue;
         }
 
         if (p.type === 'OPEN') {
-          events.push({
-            seq: seq++,
-            systemType: 'OPEN',
-            operatorId: p.op,
-            operatorName: opInfo.short,
-            routeCode: p.code,
-            title: p.name,
-            subtitle: `${opInfo.short} · Open plaza (${p.code})`,
-            amountCents: p.rateCents
-          });
+          if (!p.tariffVerified) {
+            events.push({
+              seq: seq++,
+              systemType: 'UNVERIFIED',
+              operatorId: p.op,
+              operatorName: opInfo.short,
+              routeCode: p.code,
+              title: p.name,
+              subtitle: `${opInfo.short} · legacy fixed rate not re-verified against a current official Class 1 tariff; amount excluded`,
+              amountCents: 0,
+              unresolved: true,
+              tariffStatus: 'LEGACY_UNVERIFIED'
+            });
+          } else {
+            events.push({
+              seq: seq++,
+              systemType: 'OPEN',
+              operatorId: p.op,
+              operatorName: opInfo.short,
+              routeCode: p.code,
+              title: p.name,
+              subtitle: `${opInfo.short} · official tariff; gantry coordinate still requires field verification`,
+              amountCents: p.rateCents,
+              tariffStatus: 'OFFICIAL_GAZETTE',
+              geometryStatus: 'UNVERIFIED_LEGACY_COORDINATE'
+            });
+          }
         }
         continue;
       }
@@ -2114,47 +2149,54 @@
 
       if (sortedCluster.length >= 2 && pEntry.id !== pExit.id) {
         const matrixKey = `${netId}|${pEntry.id}|${pExit.id}`;
-        let fareCents = CLOSED_FARE_MAP.get(matrixKey);
-        let lookupNote = `Closed matrix (${netId})`;
-
-        if (fareCents === undefined) {
-          const segKm = Math.max(1, Math.abs(exitHit.kmAtHit - entryHit.kmAtHit));
-          const rateSen = NETWORK_FALLBACK_SEN_PER_KM[netId] || 11.5;
-          fareCents = Math.round(segKm * rateSen);
-          lookupNote = `Est. closed pair (~${segKm.toFixed(1)} km — verify on TollGuru)`;
-        }
-
+        const fareCents = CLOSED_FARE_MAP.get(matrixKey);
+        const tariffVerified = Boolean(pEntry.tariffVerified && pExit.tariffVerified);
         const viaCount = Math.max(0, sortedCluster.length - 2);
-        const viaNote = viaCount > 0 ? ` · ${viaCount} mid-gantry passed` : '';
+        const viaNote = viaCount > 0 ? ` · ${viaCount} intermediate gantry hit(s)` : '';
 
-        events.push({
-          seq: seq++,
-          systemType: 'CLOSED',
-          operatorId: pEntry.op,
-          operatorName: opInfo.short,
-          routeCode: pEntry.code === pExit.code ? pEntry.code : `${pEntry.code}/${pExit.code}`,
-          title: `${pEntry.name} → ${pExit.name}`,
-          subtitle: `${opInfo.short} · ${lookupNote}${viaNote}`,
-          amountCents: fareCents
-        });
-      } else {
-        const distFromStart = entryHit.kmAtHit;
-        const distToEnd = Math.max(0, totalRouteKm - entryHit.kmAtHit);
-        const rampSpanKm = Math.min(25, Math.min(distFromStart, distToEnd));
-        if (rampSpanKm >= 2.0) {
-          const rateSen = NETWORK_FALLBACK_SEN_PER_KM[netId] || 11.5;
-          const estCents = Math.round(rampSpanKm * rateSen);
+        if (fareCents === undefined || !tariffVerified) {
+          const reason = fareCents === undefined
+            ? 'NO EXACT CLASS 1 MATRIX ROW'
+            : 'LEGACY MATRIX ROW NOT RE-VERIFIED AGAINST CURRENT OFFICIAL TARIFF';
+          events.push({
+            seq: seq++,
+            systemType: 'UNVERIFIED',
+            operatorId: pEntry.op,
+            operatorName: opInfo.short,
+            routeCode: pEntry.code === pExit.code ? pEntry.code : `${pEntry.code}/${pExit.code}`,
+            title: `${pEntry.name} → ${pExit.name}`,
+            subtitle: `${opInfo.short} · ${reason} — amount excluded; enter a manual verified toll`,
+            amountCents: 0,
+            unresolved: true,
+            tariffStatus: fareCents === undefined ? 'MISSING_MATRIX' : 'LEGACY_UNVERIFIED'
+          });
+        } else {
           events.push({
             seq: seq++,
             systemType: 'CLOSED',
             operatorId: pEntry.op,
             operatorName: opInfo.short,
-            routeCode: pEntry.code,
-            title: `${pEntry.name} (Single-gantry closed ramp)`,
-            subtitle: `${opInfo.short} · Est. closed ramp (~${rampSpanKm.toFixed(1)} km — verify on TollGuru)`,
-            amountCents: estCents
+            routeCode: pEntry.code === pExit.code ? pEntry.code : `${pEntry.code}/${pExit.code}`,
+            title: `${pEntry.name} → ${pExit.name}`,
+            subtitle: `${opInfo.short} · Official Gazette Class 1 tariff; gantry coordinate still requires field verification${viaNote}`,
+            amountCents: fareCents,
+            tariffStatus: 'OFFICIAL_GAZETTE',
+            geometryStatus: 'UNVERIFIED_LEGACY_COORDINATE'
           });
         }
+      } else {
+        events.push({
+          seq: seq++,
+          systemType: 'UNVERIFIED',
+          operatorId: pEntry.op,
+          operatorName: opInfo.short,
+          routeCode: pEntry.code,
+          title: `${pEntry.name} (entry/exit not resolved)`,
+          subtitle: `${opInfo.short} · Only one registered gantry matched; actual entry/exit and Class 1 fare cannot be determined`,
+          amountCents: 0,
+          unresolved: true,
+          tariffStatus: 'ENTRY_EXIT_UNRESOLVED'
+        });
       }
     }
 
@@ -2169,13 +2211,16 @@
       / Est\.|estimated|fallback/i.test(ev.subtitle || '')
     ).length;
     const unresolvedEvents = events.filter(ev => ev.unresolved).length;
+    const legacyTariffEvents = events.filter(ev => ev.tariffStatus === 'LEGACY_UNVERIFIED').length;
 
     return {
       events,
       operatorSubtotals,
       totalTollCents,
       estimatedEvents,
-      unresolvedEvents
+      unresolvedEvents,
+      legacyTariffEvents,
+      registryScanOnly: true
     };
   }
 
@@ -2870,643 +2915,3 @@
         const pt = lineString.extractPoint(i);
         decodedPoints.push({ lat: pt.lat, lng: pt.lng });
       }
-      const line = new H.map.Polyline(lineString,{
-        style:{strokeColor: activeRoutingMode === 'notoll' ? '#2e7d32' : '#8e24aa', lineWidth:5}
-      });
-      routePolylines.push(line);
-      group.addObject(line);
-    });
-
-    const distanceKm = distanceMeters / 1000;
-    const durationMins = durationSeconds / 60;
-    if (!(distanceKm > 0) || !Number.isFinite(durationMins) || durationMins < 0) {
-      throw new Error('Invalid route summary.');
-    }
-
-    if (routePolylines.length) {
-      map.addObjects(routePolylines);
-      const bounds = group.getBoundingBox();
-      if (bounds) {
-        map.getViewModel().setLookAtData({bounds,padding:30});
-      }
-    }
-
-    const evaluatedTolls = evaluateRouteTolls(decodedPoints);
-    const rawTollCents = evaluatedTolls.totalTollCents;
-    const effectiveTollCents = manualTollOverrideCents !== null ? manualTollOverrideCents : rawTollCents;
-
-    const effectiveTollResult = {
-      ...evaluatedTolls,
-      totalTollCents: effectiveTollCents
-    };
-
-    const calculation = processCalculations({
-      distance:distanceKm,
-      duration:durationMins,
-      sectionsCount:sections.length,
-      alternativesCount:Math.max(0,routesReturnedCount - 1),
-      tollResult:effectiveTollResult,
-      rawTollTotal:fromCents(rawTollCents),
-      isManualToll:manualTollOverrideCents !== null
-    });
-
-    latestCalculation = calculation;
-    recordRecentRoute();
-    updatePinButtonState();
-
-    const modeLabel = activeRoutingMode === 'fast'
-      ? 'Normal / fastest (tolls allowed)'
-      : (activeRoutingMode === 'short' ? 'Shortest (tolls allowed)' : 'Shortest (avoid tolls)');
-    const tollLabel = effectiveTollCents > 0
-      ? `${moneyFromCents(effectiveTollCents)} toll${manualTollOverrideCents !== null ? ' (manual)' : ''}`
-      : 'Toll-free';
-    const confidenceNote = manualTollOverrideCents === null && evaluatedTolls.estimatedEvents > 0
-      ? ` · ${evaluatedTolls.estimatedEvents} provisional toll estimate(s) — verify`
-      : '';
-    const avoidanceNote = activeRoutingMode === 'notoll' && effectiveTollCents > 0
-      ? ' · toll plaza detected despite avoidance preference'
-      : '';
-    setRouteStatus(`Route calculated · ${modeLabel} · ${tollLabel}${confidenceNote}${avoidanceNote}`);
-  }
-
-  /* =========================================================
-     14. FARE & TOLL CALCULATION ENGINE (INTEGER-CENT ARITHMETIC)
-     ========================================================= */
-  function renderTollReceiptUI(tollResult, isManualToll=false, rawTollTotal=0) {
-    const container = $('toll-events-container');
-    const summaryEl = $('toll-receipt-summary');
-    const opSummaryEl = $('toll-operator-subtotals');
-    container.innerHTML = '';
-    opSummaryEl.innerHTML = '';
-
-    const count = tollResult.events.length;
-    const manualTag = isManualToll ? ' · Manual Override' : '';
-    summaryEl.textContent = `🛣️ Toll Receipt Breakdown (${count} event${count === 1 ? '' : 's'} · ${moneyFromCents(tollResult.totalTollCents)}${manualTag})`;
-
-    if (isManualToll) {
-      const manualCard = document.createElement('div');
-      manualCard.className = 'toll-event-item';
-      const topRow = document.createElement('div');
-      topRow.className = 'toll-event-top';
-      const titleWrap = document.createElement('span');
-      const badge = document.createElement('span');
-      badge.className = 'toll-badge manual';
-      badge.textContent = 'MANUAL';
-      titleWrap.appendChild(badge);
-      titleWrap.appendChild(document.createTextNode('Driver Manual Toll Override'));
-      const amt = document.createElement('span');
-      amt.textContent = moneyFromCents(tollResult.totalTollCents);
-      topRow.appendChild(titleWrap);
-      topRow.appendChild(amt);
-
-      const subRow = document.createElement('div');
-      subRow.className = 'toll-event-sub';
-      const subLeft = document.createElement('span');
-      subLeft.textContent = `Replaces auto-detected estimate (${money(rawTollTotal)})`;
-      const subRight = document.createElement('span');
-      subRight.textContent = 'Override';
-      subRow.appendChild(subLeft);
-      subRow.appendChild(subRight);
-
-      manualCard.appendChild(topRow);
-      manualCard.appendChild(subRow);
-      container.appendChild(manualCard);
-    }
-
-    if (!count && !isManualToll) {
-      const empty = document.createElement('div');
-      empty.className = 'detail-note';
-      empty.textContent = 'No tolled plazas or bridges detected along this route (RM 0.00).';
-      container.appendChild(empty);
-      return;
-    }
-
-    tollResult.events.forEach(ev => {
-      const item = document.createElement('div');
-      item.className = 'toll-event-item';
-
-      const badgeClass = ev.systemType === 'CLOSED'
-        ? 'closed'
-        : (ev.systemType === 'BRIDGE' ? 'bridge' : (ev.systemType === 'TOLL_FREE' ? 'free' : 'open'));
-      const badgeText = ev.systemType === 'CLOSED'
-        ? 'CLOSED MATRIX'
-        : (ev.systemType === 'BRIDGE' ? 'BRIDGE' : (ev.systemType === 'TOLL_FREE' ? 'TOLL-FREE' : 'OPEN'));
-
-      const topRow = document.createElement('div');
-      topRow.className = 'toll-event-top';
-      const titleWrap = document.createElement('span');
-      const badge = document.createElement('span');
-      badge.className = `toll-badge ${badgeClass}`;
-      badge.textContent = badgeText;
-      titleWrap.appendChild(badge);
-      titleWrap.appendChild(document.createTextNode(ev.title));
-      const amountSpan = document.createElement('span');
-      amountSpan.textContent = moneyFromCents(ev.amountCents);
-      topRow.appendChild(titleWrap);
-      topRow.appendChild(amountSpan);
-
-      const subRow = document.createElement('div');
-      subRow.className = 'toll-event-sub';
-      const subLeft = document.createElement('span');
-      subLeft.textContent = ev.subtitle;
-      const subRight = document.createElement('span');
-      subRight.textContent = `#${ev.seq}`;
-      subRow.appendChild(subLeft);
-      subRow.appendChild(subRight);
-
-      item.appendChild(topRow);
-      item.appendChild(subRow);
-      container.appendChild(item);
-    });
-
-    const opEntries = Object.entries(tollResult.operatorSubtotals);
-    if (opEntries.length && !isManualToll) {
-      opEntries.forEach(([opName, cents]) => {
-        const row = document.createElement('div');
-        row.className = 'detail-row';
-        row.style.marginBottom = '3px';
-        const left = document.createElement('span');
-        left.textContent = opName;
-        const right = document.createElement('span');
-        right.textContent = moneyFromCents(cents);
-        row.appendChild(left);
-        row.appendChild(right);
-        opSummaryEl.appendChild(row);
-      });
-    }
-  }
-
-  function processCalculations(routeData) {
-    const distanceFareCents = toCents(routeData.distance * settings.ratePerKm);
-
-    const urban = getUrbanAssessment(pickupCoords,dropoffCoords,pickupItem,dropoffItem);
-    const urbanSurchargeCents = urban.applies ? toCents(settings.urbanSurcharge) : 0;
-
-    const highlandZone = getHighlandZone(pickupCoords,dropoffCoords);
-    const hillSurchargeCents = highlandZone ? toCents(settings.hillSurcharge) : 0;
-
-    const longHaulApplies = settings.longHaulTriggerKm > 0 && routeData.distance >= settings.longHaulTriggerKm;
-    const longHaulCapCents = toCents(settings.longHaulCap);
-    const longHaulIncentiveCents = longHaulApplies
-      ? Math.min(longHaulCapCents,Math.round(distanceFareCents * settings.longHaulPercent / 100))
-      : 0;
-
-    const transportSubtotalCents = distanceFareCents + urbanSurchargeCents + hillSurchargeCents + longHaulIncentiveCents;
-    const minimumFareCents = toCents(settings.minimumFare);
-    const transportFareCents = Math.max(minimumFareCents,transportSubtotalCents);
-
-    const tollCents = routeData.tollResult.totalTollCents;
-    const rawTollTotal = routeData.rawTollTotal ?? fromCents(tollCents);
-    const isManualToll = Boolean(routeData.isManualToll);
-    const exactGrandTotalCents = transportFareCents + tollCents;
-
-    const customerFareOnlyCents = roundCentsToUnit(transportFareCents,settings.roundingUnit);
-    const customerTotalInclTollsCents = settings.tollQuoteMode === 'include'
-      ? roundCentsToUnit(exactGrandTotalCents,settings.roundingUnit)
-      : customerFareOnlyCents + tollCents;
-
-    const headlineDisplayCents = settings.tollQuoteMode === 'include'
-      ? customerTotalInclTollsCents
-      : customerFareOnlyCents;
-
-    const adminThresholdCents = toCents(settings.adminFlatThreshold);
-    const usesFlatCommission = transportFareCents < adminThresholdCents;
-
-    const proposedAdminCents = usesFlatCommission
-      ? toCents(settings.adminMinimum)
-      : Math.round(transportFareCents * settings.adminPercent / 100);
-    const adminDeductionCents = Math.min(transportFareCents,proposedAdminCents);
-
-    const driverFareEarningsCents = Math.max(0,transportFareCents - adminDeductionCents);
-    const driverAmountAfterDeductionCents = Math.max(0,customerTotalInclTollsCents - adminDeductionCents);
-    const roundingAdjustmentCents = customerTotalInclTollsCents - exactGrandTotalCents;
-
-    $('urban-surcharge-row').style.display = urbanSurchargeCents > 0 ? 'flex' : 'none';
-    $('urban-surcharge-label').textContent = urban.label ? `Urban / POI surcharge (${urban.label})` : 'Urban / POI surcharge';
-    $('hill-surcharge-row').style.display = hillSurchargeCents > 0 ? 'flex' : 'none';
-    $('hill-surcharge-label').textContent = highlandZone ? `Highland surcharge (${highlandZone.name})` : 'Highland surcharge';
-    $('long-haul-incentive-row').style.display = longHaulIncentiveCents > 0 ? 'flex' : 'none';
-    $('admin-deduction-row').style.display = adminDeductionCents > 0 ? 'flex' : 'none';
-
-    $('total-fare').textContent = settings.tollQuoteMode === 'include'
-      ? moneyFromCents(headlineDisplayCents)
-      : `${moneyFromCents(headlineDisplayCents)} + ${moneyFromCents(tollCents)} toll`;
-    $('fare-distance').textContent = `${routeData.distance.toFixed(1)} km`;
-    $('fare-duration').textContent = formatDuration(routeData.duration);
-    $('calc-distance-fare').textContent = moneyFromCents(distanceFareCents);
-    $('calc-urban-surcharge').textContent = moneyFromCents(urbanSurchargeCents);
-    $('calc-hill-surcharge').textContent = moneyFromCents(hillSurchargeCents);
-    $('calc-long-haul-incentive').textContent = moneyFromCents(longHaulIncentiveCents);
-    $('calc-transport-fare').textContent = moneyFromCents(transportFareCents);
-    $('calc-toll-total').textContent = moneyFromCents(tollCents);
-    $('calc-grand').textContent = moneyFromCents(exactGrandTotalCents);
-    $('calc-customer-fare-only').textContent = moneyFromCents(customerFareOnlyCents);
-    $('calc-customer-total').textContent = moneyFromCents(customerTotalInclTollsCents);
-    $('calc-deduction').textContent = `-${moneyFromCents(adminDeductionCents)}`;
-    $('driver-fare-net').textContent = moneyFromCents(driverFareEarningsCents);
-    $('driver-net-fare').textContent = moneyFromCents(driverAmountAfterDeductionCents);
-
-    renderTollReceiptUI(routeData.tollResult, isManualToll, rawTollTotal);
-
-    const manualNote = isManualToll ? ` Manual toll override active (auto: ${money(rawTollTotal)}).` : '';
-    $('fare-policy-note').textContent =
-      `Minimum transport fare: ${money(settings.minimumFare)}. ` +
-      `Admin commission: ${settings.adminPercent}% of transport fare (tolls excluded from commission), ` +
-      `or ${money(settings.adminMinimum)} below ${money(settings.adminFlatThreshold)}. ` +
-      `Rounding adjustment: ${moneyFromCents(roundingAdjustmentCents)}.${manualNote}`;
-
-    $('result-card').style.display = 'block';
-
-    return {
-      version:APP_VERSION,
-      pickup:$('pickup').value.trim(),
-      dropoff:$('dropoff').value.trim(),
-      distance:routeData.distance,
-      duration:routeData.duration,
-      distanceFare:fromCents(distanceFareCents),
-      urbanSurcharge:fromCents(urbanSurchargeCents),
-      urbanLabel:urban.label,
-      hillSurcharge:fromCents(hillSurchargeCents),
-      highlandZone:highlandZone ? highlandZone.name : '',
-      longHaulIncentive:fromCents(longHaulIncentiveCents),
-      transportSubtotal:fromCents(transportSubtotalCents),
-      transportFare:fromCents(transportFareCents),
-      tollTotal:fromCents(tollCents),
-      rawTollTotal,
-      isManualToll,
-      tollEvents:routeData.tollResult.events.map(ev => ({
-        ...ev,
-        amount:fromCents(ev.amountCents)
-      })),
-      operatorSubtotals:Object.fromEntries(
-        Object.entries(routeData.tollResult.operatorSubtotals).map(([k,v]) => [k,fromCents(v)])
-      ),
-      exactTotal:fromCents(exactGrandTotalCents),
-      customerFareOnly:fromCents(customerFareOnlyCents),
-      customerTotal:fromCents(customerTotalInclTollsCents),
-      roundingAdjustment:fromCents(roundingAdjustmentCents),
-      adminDeduction:fromCents(adminDeductionCents),
-      adminPercent:settings.adminPercent,
-      adminFlatBelowThreshold:settings.adminMinimum,
-      adminFlatThreshold:settings.adminFlatThreshold,
-      usesFlatCommission,
-      driverFareEarnings:fromCents(driverFareEarningsCents),
-      driverAmountAfterDeduction:fromCents(driverAmountAfterDeductionCents),
-      routingMode:activeRoutingMode,
-      corridorSequence:(FORCED_CORRIDOR_SEQUENCES[activeCorridorSequence] || FORCED_CORRIDOR_SEQUENCES.AUTO).label,
-      settingsSnapshot:{...settings},
-      calculatedAt:new Date().toISOString()
-    };
-  }
-
-  function applyTollOverrideToLatest() {
-    if (!latestCalculation) return;
-    const baseTollCents = manualTollOverrideCents !== null
-      ? manualTollOverrideCents
-      : toCents(latestCalculation.rawTollTotal ?? latestCalculation.tollTotal);
-
-    const updatedTollResult = {
-      events: latestCalculation.tollEvents.map(ev => ({
-        ...ev,
-        amountCents: toCents(ev.amount)
-      })),
-      operatorSubtotals: Object.fromEntries(
-        Object.entries(latestCalculation.operatorSubtotals).map(([k, v]) => [k, toCents(v)])
-      ),
-      totalTollCents: baseTollCents
-    };
-
-    const rawTollTotal = latestCalculation.rawTollTotal ?? latestCalculation.tollTotal;
-    latestCalculation = processCalculations({
-      distance: latestCalculation.distance,
-      duration: latestCalculation.duration,
-      sectionsCount: 1,
-      alternativesCount: 0,
-      tollResult: updatedTollResult,
-      rawTollTotal,
-      isManualToll: manualTollOverrideCents !== null
-    });
-  }
-
-  /* =========================================================
-     15. DURATION FORMATTING
-     ========================================================= */
-  function formatDuration(minutes) {
-    const totalMinutes = Math.max(0,Math.round(Number(minutes) || 0));
-    if (totalMinutes < 60) return `${totalMinutes} mins`;
-    const hours = Math.floor(totalMinutes / 60);
-    const mins = totalMinutes % 60;
-    return `${hours} hr ${mins} mins`;
-  }
-
-  /* =========================================================
-     16. CUSTOMER QUOTE & DRIVER RECEIPT GENERATION
-     ========================================================= */
-  function customerQuoteText(data) {
-    const tollSummary = data.tollTotal > 0
-      ? (data.settingsSnapshot.tollQuoteMode === 'include'
-          ? `Est. Tolls (Class 1): ${money(data.tollTotal)} (included)`
-          : `Est. Tolls (Class 1): +${money(data.tollTotal)} (actual toll pass-through)`)
-      : 'Tolls: RM 0.00 (Toll-free route)';
-
-    const totalLine = data.settingsSnapshot.tollQuoteMode === 'include'
-      ? `*Total Fare (incl. tolls): ${money(data.customerTotal)}*`
-      : `*Fare: ${money(data.customerFareOnly)}* + *Est. Tolls: ${money(data.tollTotal)}*`;
-
-    return [
-      '*TRIP FARE QUOTATION*',
-      `From: ${data.pickup}`,
-      `To: ${data.dropoff}`,
-      `Est. Distance: ${data.distance.toFixed(1)} km (~${formatDuration(data.duration)})`,
-      tollSummary,
-      totalLine,
-      '_Cashless (TnG eWallet / DuitNow QR) preferred._'
-    ].join('\n');
-  }
-
-  function receiptText(data) {
-    const modeLabel = data.routingMode === 'fast'
-      ? 'Normal / fastest (tolls allowed)'
-      : (data.routingMode === 'short' ? 'Shortest (tolls allowed)' : 'Shortest (avoid tolls)');
-
-    const tollLines = data.tollEvents.length
-      ? data.tollEvents.map(ev => `  #${ev.seq} [${ev.systemType}] ${ev.title} (${ev.operatorName}): ${money(ev.amount)}`)
-      : ['  None (RM 0.00)'];
-
-    const opLines = !data.isManualToll && Object.entries(data.operatorSubtotals).length
-      ? Object.entries(data.operatorSubtotals).map(([op, amt]) => `  - ${op}: ${money(amt)}`)
-      : [];
-
-    const manualLine = data.isManualToll
-      ? [`  [MANUAL OVERRIDE] Active toll: ${money(data.tollTotal)} (Auto estimate: ${money(data.rawTollTotal)})`]
-      : [];
-
-    return [
-      `DRIVER FARE & TOLL LOG — RIDESHARE MY v${APP_VERSION}`,
-      '------------------------------------------------',
-      `From: ${data.pickup}`,
-      `To: ${data.dropoff}`,
-      `Distance: ${data.distance.toFixed(1)} km`,
-      `Estimated duration: ${formatDuration(data.duration)}`,
-      `Route mode: ${modeLabel}`,
-      `Sequence: ${data.corridorSequence || 'Auto (Best Route)'}`,
-      '------------------------------------------------',
-      `Distance fare: ${money(data.distanceFare)}`,
-      `Urban / POI surcharge: ${money(data.urbanSurcharge)}`,
-      `Highland surcharge: ${money(data.hillSurcharge)}`,
-      `Highland zone: ${data.highlandZone || 'None'}`,
-      `Long-haul contribution: ${money(data.longHaulIncentive)}`,
-      `Minimum-adjusted transport fare: ${money(data.transportFare)}`,
-      '------------------------------------------------',
-      `TOLL EVENTS (CLASS 1): ${money(data.tollTotal)}${data.isManualToll ? ' (MANUAL OVERRIDE)' : ''}`,
-      ...manualLine,
-      ...tollLines,
-      ...(opLines.length ? ['Operator Subtotals:', ...opLines] : []),
-      '------------------------------------------------',
-      `Exact calculated total (incl. tolls): ${money(data.exactTotal)}`,
-      `Quotation rounding adjustment: ${money(data.roundingAdjustment)}`,
-      `CUSTOMER FARE ONLY: ${money(data.customerFareOnly)}`,
-      `CUSTOMER TOTAL (INCL. TOLLS): ${money(data.customerTotal)}`,
-      '------------------------------------------------',
-      `Admin commission (on fare): -${money(data.adminDeduction)}`,
-      `Commission method: ${data.usesFlatCommission ? 'Flat commission' : 'Percentage commission'}`,
-      `Driver transport earnings: ${money(data.driverFareEarnings)}`,
-      `Driver collection after commission: ${money(data.driverAmountAfterDeduction)}`,
-      '------------------------------------------------',
-      `Generated by Rideshare MY v${APP_VERSION}`
-    ].join('\n');
-  }
-
-  /* =========================================================
-     17. CLIPBOARD & WHATSAPP DISPATCH
-     ========================================================= */
-  async function copyText(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      try {
-        await navigator.clipboard.writeText(text);
-        return;
-      } catch(error) {
-        console.warn('Modern clipboard failed; trying fallback.',error);
-      }
-    }
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly','');
-    area.style.position = 'fixed';
-    area.style.left = '-9999px';
-    area.style.top = '0';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.focus();
-    area.select();
-    area.setSelectionRange(0,area.value.length);
-    let copied = false;
-    try {
-      copied = document.execCommand('copy');
-    } finally {
-      area.remove();
-    }
-    if (!copied) {
-      throw new Error('Clipboard access was blocked by the browser.');
-    }
-  }
-
-  async function copyFormatted(buttonId, formatter, successLabel) {
-    if (!latestCalculation) return;
-    const button = $(buttonId);
-    const original = button.textContent;
-    try {
-      await copyText(formatter(latestCalculation));
-      button.textContent = successLabel;
-      setTimeout(() => { button.textContent = original; },1800);
-    } catch(error) {
-      showError(`Unable to copy: ${error.message}`);
-    }
-  }
-
-  function sendCustomerWhatsApp() {
-    if (!latestCalculation) return;
-    const text = encodeURIComponent(customerQuoteText(latestCalculation));
-    window.open(`https://wa.me/?text=${text}`,'_blank','noopener');
-  }
-
-  /* =========================================================
-     18. MAP INITIALISATION
-     ========================================================= */
-  function initMap() {
-    try {
-      if (!window.H || !H.service || !H.Map) {
-        showError('HERE Maps scripts did not load. Check internet connection or content blockers.');
-        return false;
-      }
-      if (!isApiKeyConfigured()) {
-        setRouteStatus('Setup required: configure your HERE API key to enable map services.');
-      }
-      platform = new H.service.Platform({apikey:HERE_API_KEY});
-      const layers = platform.createDefaultLayers();
-      map = new H.Map(
-        $('map'),
-        layers.vector.normal.map,
-        {
-          zoom:11,
-          center:{lat:3.1390,lng:101.6869},
-          pixelRatio:window.devicePixelRatio || 1
-        }
-      );
-      window.addEventListener('resize',() => {
-        if (map) map.getViewPort().resize();
-      });
-      new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
-      ui = H.ui.UI.createDefault(map,layers);
-      router = platform.getRoutingService(null,8);
-      return true;
-    } catch(error) {
-      console.error('Map initialisation error:',error);
-      showError('Unable to initialise HERE Maps. Check API key, permissions and internet connection.');
-      return false;
-    }
-  }
-
-  /* =========================================================
-     19. EVENT BINDING
-     ========================================================= */
-  function bindEvents() {
-    setupAutocomplete('pickup');
-    setupAutocomplete('dropoff');
-    $('current-loc-btn').addEventListener('click',requestCurrentLocation);
-    $('swap-locations-btn').addEventListener('click',swapLocations);
-    $('btn-mode-fast').addEventListener('click',() => setRoutingMode('fast'));
-    $('btn-mode-short').addEventListener('click',() => setRoutingMode('short'));
-    $('btn-mode-notoll').addEventListener('click',() => setRoutingMode('notoll'));
-    $('corridor-sequence-select').addEventListener('change',event => {
-      activeCorridorSequence = event.target.value || 'AUTO';
-      if (pickupCoords && dropoffCoords) {
-        manualTollOverrideCents = null;
-        calculateRoute();
-      }
-    });
-    $('live-traffic-toggle').addEventListener('change',() => {
-      if (pickupCoords && dropoffCoords) calculateRoute();
-    });
-    $('retry-route-btn').addEventListener('click',calculateRoute);
-    $('pin-trip-btn').addEventListener('click',pinCurrentRoute);
-
-    $('edit-toll-btn').addEventListener('click',() => {
-      const bar = $('toll-override-bar');
-      const isOpen = bar.style.display === 'flex';
-      bar.style.display = isOpen ? 'none' : 'flex';
-      if (!isOpen && latestCalculation) {
-        $('toll-override-input').value = Number(latestCalculation.tollTotal).toFixed(2);
-        $('toll-override-input').focus();
-      }
-    });
-
-    $('apply-toll-override-btn').addEventListener('click',() => {
-      const raw = $('toll-override-input').value.trim();
-      const val = Number(raw);
-      if (raw === '' || !Number.isFinite(val) || val < 0) {
-        showError('Enter a valid non-negative toll amount in RM.');
-        return;
-      }
-      clearError();
-      manualTollOverrideCents = toCents(val);
-      $('toll-override-bar').style.display = 'none';
-      applyTollOverrideToLatest();
-      setRouteStatus(`Manual toll override set to ${moneyFromCents(manualTollOverrideCents)}.`);
-    });
-
-    $('toll-override-input').addEventListener('keydown',event => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        $('apply-toll-override-btn').click();
-      }
-    });
-
-    $('reset-toll-override-btn').addEventListener('click',() => {
-      manualTollOverrideCents = null;
-      $('toll-override-bar').style.display = 'none';
-      if (pickupCoords && dropoffCoords) {
-        calculateRoute();
-      }
-    });
-
-    $('copy-customer-btn').addEventListener('click',() =>
-      copyFormatted('copy-customer-btn',customerQuoteText,'✓ Quote Copied')
-    );
-    $('share-btn').addEventListener('click',() =>
-      copyFormatted('share-btn',receiptText,'✓ Log Copied')
-    );
-    $('whatsapp-customer-btn').addEventListener('click',sendCustomerWhatsApp);
-
-    $('save-settings-btn').addEventListener('click',() => {
-      try {
-        const next = readSettingsForm();
-        settings = sanitizeSettings(next);
-        if (!persistSettings()) return;
-        if (pickupCoords && dropoffCoords) {
-          if (manualTollOverrideCents !== null) {
-            applyTollOverrideToLatest();
-          } else {
-            calculateRoute();
-          }
-        }
-        setRouteStatus('Fare & toll settings saved successfully on this device.');
-        clearError();
-      } catch(error) {
-        showError(error.message);
-      }
-    });
-
-    $('reset-settings-btn').addEventListener('click',() => {
-      if (!confirm('Restore all default fare settings?')) return;
-      settings = {...DEFAULT_SETTINGS};
-      populateSettingsForm();
-      if (!persistSettings()) return;
-      if (pickupCoords && dropoffCoords) {
-        if (manualTollOverrideCents !== null) {
-          applyTollOverrideToLatest();
-        } else {
-          calculateRoute();
-        }
-      }
-      setRouteStatus('Default fare settings restored.');
-      clearError();
-    });
-
-    $('clear-history-btn').addEventListener('click',() => {
-      if (!confirm('Clear all pinned and recent routes on this device?')) return;
-      savedRoutes = {pinned:[],recent:[]};
-      persistSavedRoutes();
-      updatePinButtonState();
-      setRouteStatus('Saved routes cleared.');
-    });
-
-    document.addEventListener('pointerdown',event => {
-      ['pickup','dropoff'].forEach(type => {
-        const box = $(`${type}-suggestions`);
-        const input = $(type);
-        if (!box.contains(event.target) && !input.contains(event.target)) {
-          box.style.display = 'none';
-        }
-      });
-    });
-  }
-
-  /* =========================================================
-     20. APPLICATION STARTUP
-     ========================================================= */
-  function boot() {
-    populateSettingsForm();
-    renderQuickBar();
-    bindEvents();
-    initMap();
-    if (!isApiKeyConfigured()) {
-      setRouteStatus('Setup required: replace HERE_API_KEY with your valid key.');
-    }
-  }
-
-  boot();
-})();
-</script>
-</body>
-</html>
