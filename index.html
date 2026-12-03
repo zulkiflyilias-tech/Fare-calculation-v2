@@ -2137,7 +2137,6 @@
         url.searchParams.set('destination',`${destination.lat},${destination.lng}`);
         url.searchParams.set('departureTime',new Date().toISOString());
         url.searchParams.set('return','polyline,summary,actions,tolls');
-        url.searchParams.set('spans','tolls');
         url.searchParams.set('apiKey',HERE_API_KEY);
 
         Object.entries(vehicleParams).forEach(([k,v]) => {
@@ -2257,7 +2256,7 @@
     return hits.sort((a,b) => a.cumKm - b.cumKm);
   }
 
-  // Extracts distinct contiguous toll intervals from section.spans (spans=tolls)
+  // Extracts distinct contiguous toll intervals from section.spans when toll spans are present
   function extractContiguousTollIntervals(section, sectionPoints) {
     const spans = Array.isArray(section.spans) ? section.spans : [];
     if (!spans.length || !sectionPoints.length) return [];
