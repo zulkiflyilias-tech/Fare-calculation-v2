@@ -576,6 +576,10 @@
     color:#ffcc80;
     background:#e6510044;
   }
+  .toll-type-badge.hybrid {
+    color:#ce93d8;
+    background:#4a148c55;
+  }
   .toll-item-right {
     text-align:right;
     flex-shrink:0;
@@ -792,7 +796,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          LLM-aligned directional sequence from Origin → Destination (MYR, TnG/RFID). Open systems charge per plaza; closed systems (PLUS/NKVE/WCE/LPT) display Entry → Exit distance fare.
+          LLM-aligned directional sequence from Origin → Destination (MYR, Class 1 TnG). Open systems charge per plaza; closed systems (PLUS/NKVE/ELITE/WCE/LPT) display Entry → Exit distance fare.
         </p>
       </details>
 
@@ -914,7 +918,7 @@
         <label class="setting-field">
           Vehicle toll class
           <select class="setting-input" id="setting-vehicle-class">
-            <option value="car">Class 1 — Car / MPV</option>
+            <option value="car">Class 1 — Car / MPV (TnG)</option>
             <option value="taxi">Class 4 — Taxi (Car)</option>
             <option value="truck2">Class 2 — Lorry (2 Axles)</option>
             <option value="truck3">Class 3 — Heavy Truck (3+ Axles)</option>
@@ -946,7 +950,7 @@
   'use strict';
 
   /* =========================================================
-     1. CONFIGURATION, PRESETS & LLM TOLL REGISTRY
+     1. CONFIGURATION, PRESETS & CLASS 1 TNG TOLL REGISTRY
      ========================================================= */
   const APP_VERSION = '4.0.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
@@ -1004,70 +1008,179 @@
     }
   ];
 
-  // Comprehensive Malaysian Toll Plaza & Interchange Registry (LLM / Concessionaire verified)
-  // type: 'open' (flat plaza charge) | 'closed' (entry/exit interchange on closed-ticket expressway)
+  // Comprehensive Malaysian Toll Registry — Class 1 (Passenger Car) · Touch 'n Go Card
+  // type: 'open' (flat per plaza) | 'closed' (entry-to-exit distance/interchange) | 'hybrid'
+  // tngClass1: confirmed Class 1 Touch 'n Go rate in RM, or null when variable/unconfirmed
+  // lat/lng: confirmed plaza coordinates, or null when unconfirmed
   const KNOWN_MY_TOLL_PLAZAS = [
-    // LDP — Lebuhraya Damansara-Puchong (E11) — Open System (RM 2.10 Class 1)
-    {name:'Puchong Selatan Toll Plaza (LDP)',system:'LDP (E11)',type:'open',class1:2.10,lat:2.9926,lng:101.6225,radiusKm:1.8},
-    {name:'Puchong Barat Toll Plaza (LDP)',system:'LDP (E11)',type:'open',class1:2.10,lat:3.0335,lng:101.6033,radiusKm:1.8},
-    {name:'Petaling Jaya Selatan Toll Plaza (LDP)',system:'LDP (E11)',type:'open',class1:2.10,lat:3.0844,lng:101.6169,radiusKm:1.8},
-    {name:'Penchala Toll Plaza (LDP)',system:'LDP (E11)',type:'open',class1:2.10,lat:3.1648,lng:101.6186,radiusKm:1.8},
+    /* ==================== 1. PLUS — LEBUHRAYA UTARA-SELATAN (E1 / AH2) ==================== */
+    {id:'plus-bukit-kayu-hitam',name:'Bukit Kayu Hitam Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.2},
+    {id:'plus-juru',name:'Juru Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.2},
+    {id:'plus-ipoh-selatan',name:'Ipoh Selatan Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.2},
+    {id:'plus-sungai-buloh',name:'Sungai Buloh Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.2144,lng:101.5841,radiusKm:2.2},
+    {id:'plus-rawang-selatan',name:'Rawang Selatan Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.2981,lng:101.5582,radiusKm:2.2},
+    {id:'plus-sungai-besi',name:'Sungai Besi Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.2},
+    {id:'plus-ayer-keroh',name:'Ayer Keroh Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.2},
+    {id:'plus-skudai',name:'Skudai Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.2},
 
-    // KESAS — Shah Alam Expressway (E5) — Open System (RM 2.00 Class 1)
-    {name:'Kemuning Toll Plaza (KESAS)',system:'KESAS (E5)',type:'open',class1:2.00,lat:3.0055,lng:101.5332,radiusKm:1.8},
-    {name:'Sunway Toll Plaza (KESAS)',system:'KESAS (E5)',type:'open',class1:2.00,lat:3.0583,lng:101.6085,radiusKm:1.8},
-    {name:'Awan Besar Toll Plaza (KESAS)',system:'KESAS (E5)',type:'open',class1:2.00,lat:3.0632,lng:101.6669,radiusKm:1.8},
+    // NKVE (PLUS E1)
+    {id:'nkve-bukit-raja',name:'Bukit Raja Toll Plaza (NKVE)',system:'Lebuhraya Utara-Selatan (PLUS / NKVE E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.0766,lng:101.4647,radiusKm:2.0},
+    {id:'nkve-setia-alam',name:'Setia Alam Toll Plaza (NKVE)',system:'Lebuhraya Utara-Selatan (PLUS / NKVE E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.1046,lng:101.4744,radiusKm:2.0},
+    {id:'nkve-shah-alam',name:'Shah Alam Toll Plaza (NKVE)',system:'Lebuhraya Utara-Selatan (PLUS / NKVE E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.0847,lng:101.5542,radiusKm:2.0},
+    {id:'nkve-subang',name:'Subang Toll Plaza (NKVE)',system:'Lebuhraya Utara-Selatan (PLUS / NKVE E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.1128,lng:101.5833,radiusKm:2.0},
+    {id:'nkve-damansara',name:'Damansara Toll Plaza (NKVE)',system:'Lebuhraya Utara-Selatan (PLUS / NKVE E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.1462,lng:101.5947,radiusKm:2.0},
+    {id:'nkve-kota-damansara',name:'Kota Damansara Toll Plaza (NKVE)',system:'Lebuhraya Utara-Selatan (PLUS / NKVE E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.1643,lng:101.5905,radiusKm:2.0},
+    {id:'nkve-jalan-duta',name:'Jalan Duta Toll Plaza (NKVE)',system:'Lebuhraya Utara-Selatan (PLUS / NKVE E1)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.1738,lng:101.6675,radiusKm:2.2},
 
-    // PLUS / NKVE (E1) — Closed System
-    {name:'Bukit Raja Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.0766,lng:101.4647,radiusKm:2.0},
-    {name:'Setia Alam Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.1046,lng:101.4744,radiusKm:2.0},
-    {name:'Shah Alam Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.0847,lng:101.5542,radiusKm:2.0},
-    {name:'Subang Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.1128,lng:101.5833,radiusKm:2.0},
-    {name:'Damansara Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.1462,lng:101.5947,radiusKm:2.0},
-    {name:'Kota Damansara Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.1643,lng:101.5905,radiusKm:2.0},
-    {name:'Sungai Buloh Toll Plaza (PLUS)',system:'PLUS North-South (E1)',type:'closed',lat:3.2144,lng:101.5841,radiusKm:2.2},
-    {name:'Rawang Selatan Toll Plaza (PLUS)',system:'PLUS North-South (E1)',type:'closed',lat:3.2981,lng:101.5582,radiusKm:2.2},
-    {name:'Jalan Duta Toll Plaza (NKVE)',system:'PLUS / NKVE (E1)',type:'closed',lat:3.1738,lng:101.6675,radiusKm:2.2},
+    // ELITE (PLUS E6)
+    {id:'elite-usj',name:'USJ Toll Plaza (ELITE)',system:'Lebuhraya Utara-Selatan Hubungan Tengah (PLUS / ELITE E6)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.0338,lng:101.5818,radiusKm:2.0},
+    {id:'elite-seafield',name:'Seafield Toll Plaza (ELITE)',system:'Lebuhraya Utara-Selatan Hubungan Tengah (PLUS / ELITE E6)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.0631,lng:101.5648,radiusKm:2.0},
+    {id:'elite-ebor',name:'Ebor Toll Plaza (ELITE)',system:'Lebuhraya Utara-Selatan Hubungan Tengah (PLUS / ELITE E6)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.0772,lng:101.5579,radiusKm:2.0},
+    {id:'elite-saujana-putra',name:'Saujana Putra Toll Plaza (ELITE)',system:'Lebuhraya Utara-Selatan Hubungan Tengah (PLUS / ELITE E6)',type:'closed',payment:'tngCard',tngClass1:null,lat:2.9482,lng:101.5794,radiusKm:2.2},
+    {id:'elite-klia',name:'KLIA Toll Plaza (ELITE)',system:'Lebuhraya Utara-Selatan Hubungan Tengah (PLUS / ELITE E6)',type:'closed',payment:'tngCard',tngClass1:null,lat:2.8115,lng:101.6933,radiusKm:2.5},
 
-    // ELITE (E6) — Closed System
-    {name:'USJ Toll Plaza (ELITE)',system:'PLUS / ELITE (E6)',type:'closed',lat:3.0338,lng:101.5818,radiusKm:2.0},
-    {name:'Seafield Toll Plaza (ELITE)',system:'PLUS / ELITE (E6)',type:'closed',lat:3.0631,lng:101.5648,radiusKm:2.0},
-    {name:'Ebor Toll Plaza (ELITE)',system:'PLUS / ELITE (E6)',type:'closed',lat:3.0772,lng:101.5579,radiusKm:2.0},
-    {name:'Saujana Putra Toll Plaza (ELITE)',system:'PLUS / ELITE (E6)',type:'closed',lat:2.9482,lng:101.5794,radiusKm:2.2},
-    {name:'KLIA Toll Plaza (ELITE)',system:'PLUS / ELITE (E6)',type:'closed',lat:2.8115,lng:101.6933,radiusKm:2.5},
+    /* ==================== 2. BKE — LEBUHRAYA BUTTERWORTH-KULIM (E15) ==================== */
+    {id:'bke-kubang-semang',name:'Kubang Semang Toll Plaza (BKE)',system:'Lebuhraya Butterworth-Kulim (BKE / E15)',type:'open',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.0},
+    {id:'bke-lunas',name:'Lunas Toll Plaza (BKE)',system:'Lebuhraya Butterworth-Kulim (BKE / E15)',type:'open',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.0},
 
-    // GCE — Guthrie Corridor Expressway (E35) — Open System (RM 1.75 Class 1)
-    {name:'Bukit Jelutong Toll Plaza (GCE)',system:'Guthrie Corridor (E35)',type:'open',class1:1.75,lat:3.1112,lng:101.5348,radiusKm:2.0},
-    {name:'Elmina Toll Plaza (GCE)',system:'Guthrie Corridor (E35)',type:'open',class1:1.75,lat:3.1795,lng:101.5204,radiusKm:2.0},
-    {name:'Lagong Toll Plaza (GCE)',system:'Guthrie Corridor (E35)',type:'open',class1:1.75,lat:3.2584,lng:101.5162,radiusKm:2.0},
+    /* ==================== 3. SPRINT — LEBUHRAYA PENYURAIAN TRAFIK KL BARAT (E23) ==================== */
+    {id:'sprint-pantai',name:'Pantai Toll Plaza (SPRINT)',system:'Lebuhraya Penyuraian Trafik KL Barat (SPRINT / E23)',type:'open',payment:'tngCard',tngClass1:2.50,lat:null,lng:null,radiusKm:1.8},
+    {id:'sprint-bukit-kiara',name:'Bukit Kiara Toll Plaza (SPRINT)',system:'Lebuhraya Penyuraian Trafik KL Barat (SPRINT / E23)',type:'open',payment:'tngCard',tngClass1:2.00,lat:null,lng:null,radiusKm:1.8},
 
-    // DASH — Damansara-Shah Alam Elevated Expressway (E31) — Open System (RM 2.30 Class 1)
-    {name:'Denai Alam Toll Plaza (DASH)',system:'DASH (E31)',type:'open',class1:2.30,lat:3.1539,lng:101.5191,radiusKm:1.8},
-    {name:'RRIM / Kwasa Damansara Toll Plaza (DASH)',system:'DASH (E31)',type:'open',class1:2.30,lat:3.1682,lng:101.5612,radiusKm:1.8},
-    {name:'Kota Damansara Toll Plaza (DASH)',system:'DASH (E31)',type:'open',class1:2.30,lat:3.1598,lng:101.5961,radiusKm:1.8},
+    /* ==================== 4. LINKEDUA — LEBUHRAYA LINKEDUA (E2 / AH143) ==================== */
+    {id:'linkedua-bsi',name:'Bangunan Sultan Iskandar Toll Plaza (LINKEDUA)',system:'Lebuhraya LINKEDUA (E2)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.5},
+    {id:'linkedua-tanjung-kupang',name:'Tanjung Kupang Toll Plaza (LINKEDUA)',system:'Lebuhraya LINKEDUA (E2)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.5},
 
-    // LATAR — KL-Kuala Selangor Expressway (E25) — Open System
-    {name:'Taman Rimba Templer Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:2.50,lat:3.2974,lng:101.6152,radiusKm:2.0},
-    {name:'Kuang Timur Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:2.50,lat:3.2742,lng:101.5641,radiusKm:1.8},
-    {name:'Kuang Barat Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:2.50,lat:3.2715,lng:101.5478,radiusKm:1.8},
-    {name:'Kundang Timur Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:1.30,lat:3.2681,lng:101.5238,radiusKm:1.6},
-    {name:'Kundang Barat Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:1.30,lat:3.2692,lng:101.5091,radiusKm:1.6},
-    {name:'Eco Grandeur Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:1.15,lat:3.2719,lng:101.4648,radiusKm:1.8},
-    {name:'Ijok Toll Plaza (LATAR)',system:'LATAR (E25)',type:'open',class1:2.50,lat:3.3138,lng:101.4165,radiusKm:2.2},
+    /* ==================== 5. AKLEH — LEBUHRAYA BERTINGKAT AMPANG-KUALA LUMPUR (E12) ==================== */
+    {id:'akleh-datuk-keramat',name:'Jalan Datuk Keramat Toll Plaza (AKLEH)',system:'Lebuhraya Bertingkat Ampang-Kuala Lumpur (AKLEH / E12)',type:'open',payment:'tngCard',tngClass1:2.50,lat:null,lng:null,radiusKm:1.8},
 
-    // WCE — West Coast Expressway (E32) — Closed System
-    {name:'SAE / Kesas Toll Plaza (WCE)',system:'WCE (E32)',type:'closed',lat:2.9892,lng:101.4912,radiusKm:2.2},
-    {name:'Bandar Bukit Raja Selatan Toll Plaza (WCE)',system:'WCE (E32)',type:'closed',lat:3.0761,lng:101.4412,radiusKm:2.2},
-    {name:'Bandar Bukit Raja Utara Toll Plaza (WCE)',system:'WCE (E32)',type:'closed',lat:3.1492,lng:101.4138,radiusKm:2.2},
-    {name:'Assam Jawa Toll Plaza (WCE)',system:'WCE (E32)',type:'closed',lat:3.3189,lng:101.3672,radiusKm:2.5},
+    /* ==================== 6. GRANDSEPADU — LEBUHRAYA GRAND SEPADU / NNKSB (E30) ==================== */
+    {id:'grandsepadu-bukit-raja',name:'Bukit Raja Toll Plaza (GRANDSEPADU)',system:'Lebuhraya Grand Sepadu (GRANDSEPADU / E30)',type:'open',payment:'tngCard',tngClass1:0.60,lat:null,lng:null,radiusKm:1.8},
+    {id:'grandsepadu-kapar',name:'Kapar Toll Plaza (GRANDSEPADU)',system:'Lebuhraya Grand Sepadu (GRANDSEPADU / E30)',type:'open',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:1.8},
+    {id:'grandsepadu-kapar-timur',name:'Kapar Laluan Timur Toll Plaza (GRANDSEPADU)',system:'Lebuhraya Grand Sepadu (GRANDSEPADU / E30)',type:'open',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:1.8},
+    {id:'grandsepadu-kapar-barat',name:'Kapar Laluan Barat Toll Plaza (GRANDSEPADU)',system:'Lebuhraya Grand Sepadu (GRANDSEPADU / E30)',type:'open',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:1.8},
 
-    // DUKE (E33) & KL-Karak (E8) & Genting Private Toll
-    {name:'Batu Toll Plaza (DUKE)',system:'DUKE (E33)',type:'open',class1:2.50,lat:3.2073,lng:101.6788,radiusKm:1.8},
-    {name:'Sentul Pasar Toll Plaza (DUKE)',system:'DUKE (E33)',type:'open',class1:2.50,lat:3.2036,lng:101.6939,radiusKm:1.8},
-    {name:'Ayer Panas Toll Plaza (DUKE)',system:'DUKE (E33)',type:'open',class1:2.50,lat:3.1924,lng:101.7166,radiusKm:1.8},
-    {name:'Gombak Toll Plaza (KL-Karak)',system:'KL-Karak (E8)',type:'open',class1:6.00,lat:3.2498,lng:101.7248,radiusKm:2.5},
-    {name:'Bentong Toll Plaza (KL-Karak)',system:'KL-Karak (E8)',type:'open',class1:3.50,lat:3.4950,lng:101.8722,radiusKm:2.5},
-    {name:'Genting Sempah / Gohtong Private Toll',system:'Genting Highlands Private Road',type:'open',class1:3.00,lat:3.3765,lng:101.7712,radiusKm:2.8}
+    /* ==================== 7. NPE — LEBUHRAYA BARU PANTAI (E10) ==================== */
+    {id:'npe-pantai-dalam',name:'Pantai Dalam Toll Plaza Group (NPE)',system:'Lebuhraya Baru Pantai (NPE / E10)',type:'open',payment:'tngCard',tngClass1:2.30,lat:null,lng:null,radiusKm:1.8},
+    {id:'npe-pjs5',name:'PJS 5 Toll Plaza (NPE)',system:'Lebuhraya Baru Pantai (NPE / E10)',type:'open',payment:'tngCard',tngClass1:2.30,lat:null,lng:null,radiusKm:1.8},
+    {id:'npe-pjs2-west',name:'PJS 2 Toll Plaza — Westbound Only (NPE)',system:'Lebuhraya Baru Pantai (NPE / E10)',type:'open',payment:'tngCard',tngClass1:1.00,lat:null,lng:null,radiusKm:1.6},
+
+    /* ==================== 8. SILK — LEBUHRAYA LINGKARAN KAJANG (E18) ==================== */
+    {id:'silk-sungai-balak',name:'Sungai Balak Toll Plaza (SILK)',system:'Lebuhraya Lingkaran Kajang (SILK / E18)',type:'open',payment:'tngCard',tngClass1:1.66,lat:null,lng:null,radiusKm:1.8},
+    {id:'silk-sungai-ramal',name:'Sungai Ramal Toll Plaza (SILK)',system:'Lebuhraya Lingkaran Kajang (SILK / E18)',type:'open',payment:'tngCard',tngClass1:1.66,lat:null,lng:null,radiusKm:1.8},
+    {id:'silk-bukit-kajang',name:'Bukit Kajang Toll Plaza (SILK)',system:'Lebuhraya Lingkaran Kajang (SILK / E18)',type:'open',payment:'tngCard',tngClass1:1.66,lat:null,lng:null,radiusKm:1.8},
+    {id:'silk-sungai-long',name:'Sungai Long Toll Plaza (SILK)',system:'Lebuhraya Lingkaran Kajang (SILK / E18)',type:'open',payment:'tngCard',tngClass1:1.66,lat:null,lng:null,radiusKm:1.8},
+
+    /* ==================== 9. LPT1 & LPT2 — LEBUHRAYA PANTAI TIMUR (E8) ==================== */
+    {id:'lpt1-karak-jabor',name:'LPT1 Corridor (Karak → Jabor)',system:'Lebuhraya Pantai Timur Fasa 1 (LPT1 / E8)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.5},
+    {id:'lpt2-jabor-kt',name:'LPT2 Corridor (Jabor → Kuala Terengganu)',system:'Lebuhraya Pantai Timur Fasa 2 (LPT2 / E8)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.5},
+
+    /* ==================== 10. KESAS — LEBUHRAYA SHAH ALAM (E5) ==================== */
+    {id:'kesas-kemuning',name:'Kemuning Toll Plaza (KESAS)',system:'Lebuhraya Shah Alam (KESAS / E5)',type:'open',payment:'tngCard',tngClass1:2.00,lat:3.0055,lng:101.5332,radiusKm:1.8},
+    {id:'kesas-sunway',name:'Sunway Toll Plaza (KESAS)',system:'Lebuhraya Shah Alam (KESAS / E5)',type:'open',payment:'tngCard',tngClass1:2.00,lat:3.0583,lng:101.6085,radiusKm:1.8},
+    {id:'kesas-awan-besar',name:'Awan Besar Toll Plaza (KESAS)',system:'Lebuhraya Shah Alam (KESAS / E5)',type:'open',payment:'tngCard',tngClass1:2.00,lat:3.0632,lng:101.6669,radiusKm:1.8},
+
+    /* ==================== 11. GUTHRIE — LEBUHRAYA KORIDOR GUTHRIE (GCE / E35) ==================== */
+    {id:'gce-bukit-jelutong',name:'Bukit Jelutong Toll Plaza (GCE)',system:'Lebuhraya Koridor Guthrie (GUTHRIE / E35)',type:'open',payment:'tngCard',tngClass1:1.75,lat:3.1112,lng:101.5348,radiusKm:2.0},
+    {id:'gce-elmina',name:'Elmina Toll Plaza (GCE)',system:'Lebuhraya Koridor Guthrie (GUTHRIE / E35)',type:'open',payment:'tngCard',tngClass1:1.75,lat:3.1795,lng:101.5204,radiusKm:2.0},
+    {id:'gce-lagong',name:'Lagong Toll Plaza (GCE)',system:'Lebuhraya Koridor Guthrie (GUTHRIE / E35)',type:'open',payment:'tngCard',tngClass1:1.75,lat:3.2584,lng:101.5162,radiusKm:2.0},
+
+    /* ==================== 12. BORR — LEBUHRAYA LINGKARAN LUAR BUTTERWORTH (E17) ==================== */
+    {id:'borr-perai',name:'Perai Toll Plaza (BORR)',system:'Lebuhraya Lingkaran Luar Butterworth (BORR / E17)',type:'open',payment:'tngCard',tngClass1:1.50,lat:null,lng:null,radiusKm:1.8},
+    {id:'borr-bagan-ajam',name:'Bagan Ajam Toll Plaza (BORR)',system:'Lebuhraya Lingkaran Luar Butterworth (BORR / E17)',type:'open',payment:'tngCard',tngClass1:1.50,lat:null,lng:null,radiusKm:1.8},
+    {id:'borr-sungai-nyior',name:'Sungai Nyior Toll Plaza (BORR)',system:'Lebuhraya Lingkaran Luar Butterworth (BORR / E17)',type:'open',payment:'tngCard',tngClass1:1.20,lat:null,lng:null,radiusKm:1.8},
+
+    /* ==================== 13. SMART — LEBUHRAYA SMART (E38) ==================== */
+    {id:'tunnel-smart',name:'SMART Motorway Tunnel Toll Plaza',system:'Lebuhraya SMART (E38)',type:'open',payment:'tngCard',tngClass1:3.00,lat:null,lng:null,radiusKm:2.0},
+
+    /* ==================== 14. MEX — LEBUHRAYA KL-PUTRAJAYA (E20) ==================== */
+    {id:'mex-salak-selatan',name:'Salak Selatan Toll Plaza (MEX)',system:'Lebuhraya KL-Putrajaya (MEX / E20)',type:'open',payment:'tngCard',tngClass1:2.00,lat:null,lng:null,radiusKm:2.0},
+    {id:'mex-seri-kembangan',name:'Seri Kembangan Toll Plaza (MEX)',system:'Lebuhraya KL-Putrajaya (MEX / E20)',type:'open',payment:'tngCard',tngClass1:2.00,lat:null,lng:null,radiusKm:2.0},
+    {id:'mex-putrajaya',name:'Putrajaya Toll Plaza (MEX)',system:'Lebuhraya KL-Putrajaya (MEX / E20)',type:'open',payment:'tngCard',tngClass1:3.50,lat:null,lng:null,radiusKm:2.0},
+
+    /* ==================== 15. LEKAS — LEBUHRAYA KAJANG-SEREMBAN (E21) ==================== */
+    {id:'lekas-kajang-setul',name:'LEKAS Corridor (Kajang → Setul)',system:'Lebuhraya Kajang-Seremban (LEKAS / E21)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.2},
+
+    /* ==================== 16. DUKE — LEBUHRAYA DUTA-ULU KELANG (E33) ==================== */
+    {id:'duke-batu',name:'Batu Toll Plaza (DUKE)',system:'Lebuhraya Duta-Ulu Kelang (DUKE / E33)',type:'open',payment:'tngCard',tngClass1:2.50,lat:3.2073,lng:101.6788,radiusKm:1.8},
+    {id:'duke-sentul-pasar',name:'Sentul Pasar Toll Plaza (DUKE)',system:'Lebuhraya Duta-Ulu Kelang (DUKE / E33)',type:'open',payment:'tngCard',tngClass1:2.50,lat:3.2036,lng:101.6939,radiusKm:1.8},
+    {id:'duke-ayer-panas',name:'Ayer Panas Toll Plaza (DUKE)',system:'Lebuhraya Duta-Ulu Kelang (DUKE / E33)',type:'open',payment:'tngCard',tngClass1:2.50,lat:3.1924,lng:101.7166,radiusKm:1.8},
+
+    /* ==================== 17. SDE — LEBUHRAYA SENAI-DESARU (E22) ==================== */
+    {id:'sde-senai-desaru',name:'SDE Corridor (Senai → Desaru)',system:'Lebuhraya Senai-Desaru (SDE / E22)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.5},
+
+    /* ==================== 18. LKSA — LEBUHRAYA KEMUNING-SHAH ALAM (E13) ==================== */
+    {id:'lksa-seri-muda',name:'Seri Muda Toll Plaza (LKSA)',system:'Lebuhraya Kemuning-Shah Alam (LKSA / E13)',type:'open',payment:'tngCard',tngClass1:1.56,lat:null,lng:null,radiusKm:1.8},
+    {id:'lksa-alam-impian',name:'Alam Impian Toll Plaza (LKSA)',system:'Lebuhraya Kemuning-Shah Alam (LKSA / E13)',type:'open',payment:'tngCard',tngClass1:1.70,lat:null,lng:null,radiusKm:1.8},
+
+    /* ==================== 19. SKVE — LEBUHRAYA LEMBAH KLANG SELATAN (E26) ==================== */
+    {id:'skve-corridor',name:'SKVE Corridor (Kajang / Putrajaya / Pulau Indah)',system:'Lebuhraya Lembah Klang Selatan (SKVE / E26)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.2},
+
+    /* ==================== 20. LATAR — LEBUHRAYA KL-KUALA SELANGOR (E25) ==================== */
+    {id:'latar-templer',name:'Taman Rimba Templer Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',type:'open',payment:'tngCard',tngClass1:2.50,lat:3.2974,lng:101.6152,radiusKm:2.0},
+    {id:'latar-kuang-timur',name:'Kuang Timur Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',type:'open',payment:'tngCard',tngClass1:2.50,lat:3.2742,lng:101.5641,radiusKm:1.8},
+    {id:'latar-kuang-barat',name:'Kuang Barat Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',type:'open',payment:'tngCard',tngClass1:2.50,lat:3.2715,lng:101.5478,radiusKm:1.8},
+    {id:'latar-kundang-timur',name:'Kundang Timur Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',type:'open',payment:'tngCard',tngClass1:1.30,lat:3.2681,lng:101.5238,radiusKm:1.6},
+    {id:'latar-kundang-barat',name:'Kundang Barat Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',type:'open',payment:'tngCard',tngClass1:1.30,lat:3.2692,lng:101.5091,radiusKm:1.6},
+    {id:'latar-eco-grandeur',name:'Eco Grandeur Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',type:'open',payment:'tngCard',tngClass1:1.15,lat:3.2719,lng:101.4648,radiusKm:1.8},
+    {id:'latar-ijok',name:'Ijok Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',type:'open',payment:'tngCard',tngClass1:2.50,lat:3.3138,lng:101.4165,radiusKm:2.2},
+
+    /* ==================== 21. JK2PP — JAMBATAN SULTAN ABDUL HALIM MU'ADZAM SHAH (E28) ==================== */
+    {id:'bridge-penang-2nd',name:'Jambatan Sultan Abdul Halim Mu\'adzam Shah (Batu Kawan → Batu Maung)',system:'Jambatan Sultan Abdul Halim (JK2PP / E28)',type:'open',payment:'tngCard',tngClass1:5.74,lat:null,lng:null,radiusKm:3.0},
+
+    /* ==================== 22. WCE — LEBUHRAYA PANTAI BARAT (E32) ==================== */
+    {id:'wce-sae-kesas',name:'SAE / Kesas Toll Plaza (WCE)',system:'Lebuhraya Pantai Barat (WCE / E32)',type:'closed',payment:'tngCard',tngClass1:null,lat:2.9892,lng:101.4912,radiusKm:2.2},
+    {id:'wce-bukit-raja-selatan',name:'Bandar Bukit Raja Selatan Toll Plaza (WCE)',system:'Lebuhraya Pantai Barat (WCE / E32)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.0761,lng:101.4412,radiusKm:2.2},
+    {id:'wce-bukit-raja-utara',name:'Bandar Bukit Raja Utara Toll Plaza (WCE)',system:'Lebuhraya Pantai Barat (WCE / E32)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.1492,lng:101.4138,radiusKm:2.2},
+    {id:'wce-assam-jawa',name:'Assam Jawa Toll Plaza (WCE)',system:'Lebuhraya Pantai Barat (WCE / E32)',type:'closed',payment:'tngCard',tngClass1:null,lat:3.3189,lng:101.3672,radiusKm:2.5},
+    {id:'wce-banting-skve',name:'Banting / Tanjung Dua Belas Integrated Interchange (WCE + SKVE)',system:'Lebuhraya Pantai Barat + SKVE (WCE / E32)',type:'hybrid',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.5},
+
+    /* ==================== 23. SUKE — LEBUHRAYA SUNGAI BESI-ULU KELANG (E19) ==================== */
+    {id:'suke-alam-damai',name:'Alam Damai Toll Plaza (SUKE)',system:'Lebuhraya Sungai Besi-Ulu Kelang (SUKE / E19)',type:'open',payment:'tngCard',tngClass1:2.30,lat:null,lng:null,radiusKm:1.8},
+    {id:'suke-bukit-teratai',name:'Bukit Teratai Toll Plaza (SUKE)',system:'Lebuhraya Sungai Besi-Ulu Kelang (SUKE / E19)',type:'open',payment:'tngCard',tngClass1:2.30,lat:null,lng:null,radiusKm:1.8},
+    {id:'suke-ampang',name:'Ampang Toll Plaza (SUKE)',system:'Lebuhraya Sungai Besi-Ulu Kelang (SUKE / E19)',type:'open',payment:'tngCard',tngClass1:2.30,lat:null,lng:null,radiusKm:1.8},
+
+    /* ==================== 24. DASH — LEBUHRAYA BERTINGKAT DAMANSARA-SHAH ALAM (E31) ==================== */
+    {id:'dash-denai-alam',name:'Denai Alam Toll Plaza (DASH)',system:'Lebuhraya Bertingkat Damansara-Shah Alam (DASH / E31)',type:'open',payment:'tngCard',tngClass1:2.30,lat:3.1539,lng:101.5191,radiusKm:1.8},
+    {id:'dash-rrim',name:'RRIM / Kwasa Damansara Toll Plaza (DASH)',system:'Lebuhraya Bertingkat Damansara-Shah Alam (DASH / E31)',type:'open',payment:'tngCard',tngClass1:2.30,lat:3.1682,lng:101.5612,radiusKm:1.8},
+    {id:'dash-kota-damansara',name:'Kota Damansara Toll Plaza (DASH)',system:'Lebuhraya Bertingkat Damansara-Shah Alam (DASH / E31)',type:'open',payment:'tngCard',tngClass1:2.30,lat:3.1598,lng:101.5961,radiusKm:1.8},
+
+    /* ==================== 25. SPE — LEBUHRAYA SETIAWANGSA-PANTAI EXPRESSWAY (E39) ==================== */
+    {id:'spe-chan-sow-lin',name:'Chan Sow Lin Toll Plaza (SPE)',system:'Lebuhraya Setiawangsa-Pantai Expressway (SPE / E39)',type:'open',payment:'tngCard',tngClass1:3.50,lat:null,lng:null,radiusKm:1.8},
+    {id:'spe-ampang',name:'Ampang Toll Plaza (SPE)',system:'Lebuhraya Setiawangsa-Pantai Expressway (SPE / E39)',type:'open',payment:'tngCard',tngClass1:3.50,lat:null,lng:null,radiusKm:1.8},
+    {id:'spe-setiawangsa',name:'Setiawangsa Toll Plaza (SPE)',system:'Lebuhraya Setiawangsa-Pantai Expressway (SPE / E39)',type:'open',payment:'tngCard',tngClass1:3.50,lat:null,lng:null,radiusKm:1.8},
+    {id:'spe-wangsa-maju',name:'Wangsa Maju Toll Plaza (SPE)',system:'Lebuhraya Setiawangsa-Pantai Expressway (SPE / E39)',type:'open',payment:'tngCard',tngClass1:3.50,lat:null,lng:null,radiusKm:1.8},
+
+    /* ==================== 26. EKVE — LEBUHRAYA LEMBAH KLANG TIMUR (E27) ==================== */
+    {id:'ekve-corridor',name:'EKVE Corridor (Sungai Long → Ampang)',system:'Lebuhraya Lembah Klang Timur (EKVE / E27)',type:'closed',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.2},
+
+    /* ==================== 27. LDP — LEBUHRAYA DAMANSARA-PUCHONG (E11) ==================== */
+    {id:'ldp-puchong-selatan',name:'Puchong Selatan Toll Plaza (LDP)',system:'Lebuhraya Damansara-Puchong (LDP / E11)',type:'open',payment:'tngCard',tngClass1:2.10,lat:2.9926,lng:101.6225,radiusKm:1.8},
+    {id:'ldp-puchong-barat',name:'Puchong Barat Toll Plaza (LDP)',system:'Lebuhraya Damansara-Puchong (LDP / E11)',type:'open',payment:'tngCard',tngClass1:2.10,lat:3.0335,lng:101.6033,radiusKm:1.8},
+    {id:'ldp-pjs',name:'Petaling Jaya Selatan Toll Plaza (LDP)',system:'Lebuhraya Damansara-Puchong (LDP / E11)',type:'open',payment:'tngCard',tngClass1:2.10,lat:3.0844,lng:101.6169,radiusKm:1.8},
+    {id:'ldp-penchala',name:'Penchala Toll Plaza (LDP)',system:'Lebuhraya Damansara-Puchong (LDP / E11)',type:'open',payment:'tngCard',tngClass1:2.10,lat:3.1648,lng:101.6186,radiusKm:1.8},
+
+    /* ==================== 28. JPP — JAMBATAN PULAU PINANG (E36) ==================== */
+    {id:'bridge-penang-1st',name:'Jambatan Pulau Pinang (Prai → Pulau Pinang Only)',system:'Jambatan Pulau Pinang (JPP / E36)',type:'open',payment:'tngCard',tngClass1:5.74,lat:null,lng:null,radiusKm:3.0},
+
+    /* ==================== 29. SPDH — LEBUHRAYA SEREMBAN-PORT DICKSON (E29) ==================== */
+    {id:'spdh-mambau',name:'Mambau Toll Plaza (SPDH)',system:'Lebuhraya Seremban-Port Dickson (SPDH / E29)',type:'open',payment:'tngCard',tngClass1:3.20,lat:null,lng:null,radiusKm:2.0},
+    {id:'spdh-lukut',name:'Lukut Toll Plaza (SPDH)',system:'Lebuhraya Seremban-Port Dickson (SPDH / E29)',type:'open',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:2.0},
+
+    /* ==================== 30. KLK — LEBUHRAYA KL-KARAK (E8) ==================== */
+    {id:'karak-gombak',name:'Gombak Toll Plaza (KLK)',system:'Lebuhraya KL-Karak (KLK / E8)',type:'open',payment:'tngCard',tngClass1:6.00,lat:3.2498,lng:101.7248,radiusKm:2.5},
+    {id:'karak-bentong',name:'Bentong Toll Plaza (KLK)',system:'Lebuhraya KL-Karak (KLK / E8)',type:'open',payment:'tngCard',tngClass1:3.50,lat:3.4950,lng:101.8722,radiusKm:2.5},
+
+    /* ==================== 31. GRANDSAGA — LEBUHRAYA CHERAS-KAJANG (E7) ==================== */
+    {id:'grandsaga-batu-9',name:'Batu 9 Toll Plaza (GRANDSAGA)',system:'Lebuhraya Cheras-Kajang (GRANDSAGA / E7)',type:'open',payment:'tngCard',tngClass1:1.30,lat:null,lng:null,radiusKm:1.8},
+    {id:'grandsaga-batu-11',name:'Batu 11 Toll Plaza (GRANDSAGA)',system:'Lebuhraya Cheras-Kajang (GRANDSAGA / E7)',type:'open',payment:'tngCard',tngClass1:null,lat:null,lng:null,radiusKm:1.8},
+
+    /* ==================== 32. BESRAYA — LEBUHRAYA SUNGAI BESI (E9) ==================== */
+    {id:'besraya-loke-yew',name:'Loke Yew Toll Plaza (BESRAYA)',system:'Lebuhraya Sungai Besi (BESRAYA / E9)',type:'open',payment:'tngCard',tngClass1:1.85,lat:null,lng:null,radiusKm:1.8},
+    {id:'besraya-mines',name:'Mines Toll Plaza (BESRAYA)',system:'Lebuhraya Sungai Besi (BESRAYA / E9)',type:'open',payment:'tngCard',tngClass1:1.85,lat:null,lng:null,radiusKm:1.8},
+
+    /* ==================== 33. PRIVATE TOLL ROAD (GENTING HIGHLANDS) ==================== */
+    {id:'private-genting-sempah',name:'Genting Sempah / Gohtong Private Toll',system:'Genting Highlands Private Road',type:'open',payment:'tngCard',tngClass1:3.00,lat:3.3765,lng:101.7712,radiusKm:2.8}
   ];
 
   const HIGHLAND_ZONES = [
@@ -2237,11 +2350,12 @@
     return bestDist <= plaza.radiusKm ? {point:bestPt,distKm:bestDist} : null;
   }
 
-  // Scans the decoded route geometry in strict directional order and finds every LLM toll plaza intersected
+  // Scans decoded route geometry in strict directional order for Class 1 TnG plazas with valid coordinates
   function scanAllPlazasAlongPolyline(sectionPoints) {
     if (!sectionPoints.length) return [];
     const hits = [];
     for (const plaza of KNOWN_MY_TOLL_PLAZAS) {
+      if (plaza.payment !== 'tngCard' || !Number.isFinite(plaza.lat) || !Number.isFinite(plaza.lng)) continue;
       const proj = projectPlazaOntoPolyline(plaza,sectionPoints);
       if (proj) {
         hits.push({
@@ -2256,7 +2370,6 @@
     return hits.sort((a,b) => a.cumKm - b.cumKm);
   }
 
-  // Extracts distinct contiguous toll intervals from section.spans when toll spans are present
   function extractContiguousTollIntervals(section, sectionPoints) {
     const spans = Array.isArray(section.spans) ? section.spans : [];
     if (!spans.length || !sectionPoints.length) return [];
@@ -2315,7 +2428,6 @@
 
   async function enrichTollNamesWithRevGeocode(items) {
     if (!isApiKeyConfigured() || !Array.isArray(items) || !items.length) return;
-    // Deduplicate reverse-geocode lookups by rounded coordinate so distinct plazas never overwrite each other
     const cache = new Map();
     const tasks = items.map(async item => {
       if (!item.needsNearestLookup || !item.anchorPoint) return;
@@ -2381,10 +2493,9 @@
         ? sectionPoints[sectionPoints.length - 1].cumKm
         : (Number(section.summary && section.summary.length || 0) / 1000);
 
-      // Scan all LLM toll plazas along the decoded route polyline in strict travel direction
       const scannedPlazas = scanAllPlazasAlongPolyline(sectionPoints);
       const openPlazas = scannedPlazas.filter(p => p.type === 'open');
-      const closedPlazas = scannedPlazas.filter(p => p.type === 'closed');
+      const closedPlazas = scannedPlazas.filter(p => p.type === 'closed' || p.type === 'hybrid');
       const tollIntervals = extractContiguousTollIntervals(section,sectionPoints);
 
       sectionTolls.forEach((tollObj,tIdx) => {
@@ -2398,12 +2509,10 @@
         const amountRm = chosenFare ? Number(chosenFare.price.value || 0) : 0;
         const cents = toCents(amountRm);
 
-        // Determine if this HERE toll object is an Open-System plaza or a Closed-System Entry-Exit charge
-        // In Malaysia (Class 1), open-system plazas have fixed tariffs (e.g. RM 1.15, 1.30, 1.75, 2.00, 2.10, 2.30, 2.50, 3.00, 3.50, 6.00)
-        // Closed-system highways (PLUS/NKVE/ELITE/WCE/LPT) calculate variable distance rates (e.g. RM 1.48, RM 8.12)
-        const matchingOpenPlaza = settings.vehicleClass === 'car'
-          ? openPlazas.find(p => !p.consumed && Math.abs(toCents(p.class1) - cents) <= 2)
-          : openPlazas.find(p => !p.consumed);
+        const matchingOpenPlaza =
+          settings.vehicleClass === 'car' && typeof openPlazas[0]?.tngClass1 === 'number'
+            ? openPlazas.find(p => !p.consumed && typeof p.tngClass1 === 'number' && Math.abs(toCents(p.tngClass1) - cents) <= 2)
+            : openPlazas.find(p => !p.consumed);
 
         let resolvedPlazaName = '';
         let resolvedSystemName = !isGenericSystem(rawSystemName) ? rawSystemName : '';
@@ -2413,28 +2522,24 @@
         let needsNearestLookup = false;
 
         if (!isGenericSystem(rawFareName) && rawFareName.toLowerCase() !== rawSystemName.toLowerCase()) {
-          // HERE provided explicit plaza/pair name
           resolvedPlazaName = rawFareName;
           const interval = tollIntervals[Math.min(tIdx,tollIntervals.length - 1)];
           anchorPt = interval ? interval.startPt : null;
           sequenceKm = anchorPt ? (routeCumOffsetKm + anchorPt.cumKm) : (routeCumOffsetKm + tIdx);
         } else if (matchingOpenPlaza) {
-          // Matched an exact Open-System plaza along the route in travel direction
           matchingOpenPlaza.consumed = true;
           resolvedPlazaName = matchingOpenPlaza.name;
           resolvedSystemName = matchingOpenPlaza.system;
-          tollType = 'open';
+          tollType = matchingOpenPlaza.type;
           sequenceKm = routeCumOffsetKm + matchingOpenPlaza.cumKm;
           anchorPt = matchingOpenPlaza.point;
         } else {
-          // Closed-system Entry -> Exit pair along the same expressway network (e.g., WCE, NKVE, PLUS, ELITE)
           const unusedClosed = closedPlazas.filter(p => !p.consumed);
           let pairedEntry = null;
           let pairedExit = null;
 
           if (unusedClosed.length >= 2) {
             pairedEntry = unusedClosed[0];
-            // Find the furthest unconsumed closed plaza on the same expressway system
             for (let i = 1; i < unusedClosed.length; i++) {
               if (unusedClosed[i].system === pairedEntry.system) {
                 pairedExit = unusedClosed[i];
@@ -2447,7 +2552,6 @@
           if (pairedEntry && pairedExit) {
             pairedEntry.consumed = true;
             pairedExit.consumed = true;
-            // Mark any intermediate closed plazas on the same system between entry & exit as consumed
             unusedClosed.forEach(p => {
               if (p.system === pairedEntry.system && p.cumKm >= pairedEntry.cumKm && p.cumKm <= pairedExit.cumKm) {
                 p.consumed = true;
@@ -2455,7 +2559,7 @@
             });
             resolvedPlazaName = `${pairedEntry.name.replace(' Toll Plaza','')} → ${pairedExit.name}`;
             resolvedSystemName = pairedEntry.system;
-            tollType = 'closed';
+            tollType = pairedEntry.type === 'hybrid' || pairedExit.type === 'hybrid' ? 'hybrid' : 'closed';
             sequenceKm = routeCumOffsetKm + pairedEntry.cumKm;
             anchorPt = pairedEntry.point;
           } else if (unusedClosed.length === 1) {
@@ -2463,11 +2567,10 @@
             single.consumed = true;
             resolvedPlazaName = single.name;
             resolvedSystemName = single.system;
-            tollType = 'closed';
+            tollType = single.type;
             sequenceKm = routeCumOffsetKm + single.cumKm;
             anchorPt = single.point;
           } else {
-            // Fallback to distinct span interval or distributed polyline point (never fixed to index 0!)
             const interval = tollIntervals[tIdx];
             if (interval && interval.startPt) {
               anchorPt = interval.startPt;
@@ -2519,7 +2622,6 @@
       routeCumOffsetKm += sectionTotalKm;
     });
 
-    // Strict directional sorting from Pickup (0.0 km) -> Destination
     rawItems.sort((a,b) => a.sequenceKm - b.sequenceKm);
 
     let runningCents = 0;
@@ -2617,8 +2719,12 @@
       }
 
       const typeBadge = document.createElement('span');
-      typeBadge.className = item.tollType === 'closed' ? 'toll-type-badge closed' : 'toll-type-badge';
-      typeBadge.textContent = item.tollType === 'closed' ? 'Closed (Entry→Exit)' : 'Open Plaza';
+      typeBadge.className = item.tollType === 'closed'
+        ? 'toll-type-badge closed'
+        : (item.tollType === 'hybrid' ? 'toll-type-badge hybrid' : 'toll-type-badge');
+      typeBadge.textContent = item.tollType === 'closed'
+        ? 'Closed (Entry→Exit)'
+        : (item.tollType === 'hybrid' ? 'Hybrid Corridor' : 'Open Plaza');
       tagsRow.appendChild(typeBadge);
 
       left.appendChild(tagsRow);
