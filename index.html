@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#8e24aa">
-<meta name="description" content="Private Malaysian transport fare estimator">
-<title>Rideshare MY Personal Edition v3.7.0</title>
+<meta name="description" content="Private Malaysian transport fare estimator with HERE Routing v8 toll integration">
+<title>Rideshare MY Personal Edition v3.8.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -137,7 +137,8 @@
     display:flex;
     justify-content:center;
     align-items:center;
-    margin:-4px 0;
+    gap:8px;
+    margin:-3px 0;
     z-index:6;
   }
   .swap-btn {
@@ -151,6 +152,75 @@
     box-shadow:0 2px 6px #00000020;
     font-size:14px;
   }
+  .add-stop-btn {
+    background:#f5f3f7;
+    border:1px solid var(--border);
+    color:#4a148c;
+    border-radius:14px;
+    padding:3px 10px;
+    font-size:11px;
+    font-weight:650;
+    cursor:pointer;
+    box-shadow:0 1px 4px #00000012;
+  }
+  .add-stop-btn:hover {background:#ede7f6}
+  .via-list {
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+  }
+  .via-row {
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:4px;
+  }
+  .via-badge {
+    font-size:10px;
+    font-weight:750;
+    color:#4a148c;
+    background:#ede7f6;
+    padding:3px 6px;
+    border-radius:6px;
+    white-space:nowrap;
+    flex-shrink:0;
+  }
+  .via-input-wrap {
+    position:relative;
+    flex:1;
+    display:flex;
+    align-items:center;
+    min-width:0;
+  }
+  .via-input {
+    width:100%;
+    padding:8px 32px 8px 10px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    font-size:13px;
+    background:#f9f9f9;
+    min-width:0;
+  }
+  .via-input:focus {
+    outline:none;
+    border-color:var(--primary);
+    background:#fff;
+  }
+  .remove-via-btn {
+    border:1px solid var(--border);
+    background:#fff;
+    color:#c62828;
+    width:26px;
+    height:26px;
+    border-radius:6px;
+    font-size:15px;
+    cursor:pointer;
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .remove-via-btn:hover {background:#ffebee}
   .suggestions {
     position:absolute;
     top:100%;
@@ -377,6 +447,52 @@
     margin-bottom:9px;
     font-size:13px;
   }
+  .toll-list {
+    background:#262629;
+    border:1px solid #3a3a3c;
+    border-radius:8px;
+    padding:8px 10px;
+    margin:4px 0 8px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .toll-leg-title {
+    font-size:10px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.4px;
+    color:var(--primary-light);
+    margin-top:2px;
+  }
+  .toll-item {
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:8px;
+    font-size:11px;
+    color:#e5e5ea;
+    border-bottom:1px solid #ffffff12;
+    padding-bottom:4px;
+  }
+  .toll-item:last-child {
+    border-bottom:none;
+    padding-bottom:0;
+  }
+  .toll-item-sub {
+    display:block;
+    font-size:10px;
+    color:#9a9aa0;
+  }
+  .toll-item-price {
+    font-weight:700;
+    color:#ffd54f;
+    white-space:nowrap;
+  }
+  .toll-empty {
+    font-size:11px;
+    color:#9a9aa0;
+  }
   .detail-note {
     font-size:10px;
     color:#aeb0b5;
@@ -433,6 +549,18 @@
     font-size:13px;
     background:#fafafa;
   }
+  .setting-checkbox-row {
+    grid-column:1 / -1;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12px;
+    color:#333;
+    background:#f5f3f7;
+    padding:8px 10px;
+    border-radius:7px;
+    border:1px solid var(--border);
+  }
   .settings-actions {
     display:flex;
     gap:7px;
@@ -486,7 +614,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v3.7.0</span>
+      <span class="version">PERSONAL EDITION v3.8.0</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -503,8 +631,12 @@
         <div id="pickup-suggestions" class="suggestions" role="listbox"></div>
       </div>
 
+      <!-- INTERMEDIATE STOPS (VIA WAYPOINTS) -->
+      <div id="via-list" class="via-list"></div>
+
       <div class="swap-divider">
-        <button class="swap-btn" id="swap-locations-btn" title="Swap locations" aria-label="Swap locations">⇅</button>
+        <button class="swap-btn" id="swap-locations-btn" title="Swap pickup and drop-off" aria-label="Swap pickup and drop-off">⇅</button>
+        <button class="add-stop-btn" id="add-via-btn" type="button" title="Add intermediate stop">+ Add Stop</button>
       </div>
 
       <div class="input-container">
@@ -524,9 +656,12 @@
       <button class="mode-btn" id="btn-mode-short" type="button">
         📏 Shortest
       </button>
+      <button class="mode-btn" id="btn-avoid-tolls" type="button" title="Toggle toll-free routing">
+        🛣️ Tolls: ON
+      </button>
     </div>
 
-    <div id="loading-msg">Calculating route…</div>
+    <div id="loading-msg">Calculating route &amp; tolls…</div>
     <div id="error-msg" role="alert"></div>
     <div class="status-line" aria-live="polite">
       <span id="route-status"></span>
@@ -542,10 +677,11 @@
       <div class="fare-meta">
         <span id="fare-distance">0 km</span>
         <span id="fare-duration">0 mins</span>
+        <span id="fare-toll-badge">Tolls: RM 0.00</span>
       </div>
 
       <details open>
-        <summary>Detailed Fare Calculation</summary>
+        <summary>Detailed Fare &amp; Toll Breakdown</summary>
         <div class="detail-row">
           <span>Distance fare</span>
           <span id="calc-distance-fare">RM 0.00</span>
@@ -562,6 +698,14 @@
           <span>Long-haul / return contribution</span>
           <span id="calc-long-haul-incentive">RM 0.00</span>
         </div>
+        <div class="detail-row">
+          <span>Transport fare (commissionable)</span>
+          <span id="calc-transport-fare">RM 0.00</span>
+        </div>
+        <div class="detail-row" id="toll-summary-row">
+          <span id="toll-summary-label">Highway tolls (pass-through)</span>
+          <span id="calc-toll-total" style="color:#ffd54f">RM 0.00</span>
+        </div>
         <div class="detail-row total-bold">
           <span>Exact calculated total</span>
           <span id="calc-grand" style="color:var(--primary-light)">RM 0.00</span>
@@ -571,7 +715,7 @@
           <span id="calc-customer-total">RM 0.00</span>
         </div>
         <div class="detail-row" id="admin-deduction-row">
-          <span>Admin commission</span>
+          <span>Admin commission (on transport)</span>
           <span id="calc-deduction">RM 0.00</span>
         </div>
         <div class="detail-row">
@@ -583,6 +727,17 @@
           <span id="driver-net-fare">RM 0.00</span>
         </div>
         <p class="detail-note" id="fare-policy-note"></p>
+      </details>
+
+      <!-- TOLL PLAZA BREAKDOWN -->
+      <details id="toll-details-panel">
+        <summary id="toll-details-summary">🛣️ Toll Plaza Breakdown (0 plazas)</summary>
+        <div id="toll-breakdown-list" class="toll-list">
+          <div class="toll-empty">No tolls detected along this route.</div>
+        </div>
+        <p class="detail-note">
+          Toll rates are fetched via HERE Routing v8 (MYR, TnG/RFID). Closed-system highways (PLUS, LPT1/2) display entry–exit pairs.
+        </p>
       </details>
 
       <div class="share-actions">
@@ -651,6 +806,19 @@
             <option value="0.01">Exact sen</option>
           </select>
         </label>
+        <label class="setting-field">
+          Vehicle toll class
+          <select class="setting-input" id="setting-vehicle-class">
+            <option value="car">Class 1 — Car / MPV</option>
+            <option value="taxi">Class 4 — Taxi (Car)</option>
+            <option value="truck2">Class 2 — Lorry (2 Axles)</option>
+            <option value="truck3">Class 3 — Heavy Truck (3+ Axles)</option>
+          </select>
+        </label>
+        <label class="setting-checkbox-row">
+          <input id="setting-include-tolls" type="checkbox">
+          <span>Include highway tolls in customer quotation (recommended)</span>
+        </label>
       </div>
       <div class="settings-actions">
         <button id="save-settings-btn" type="button">Save settings</button>
@@ -658,12 +826,12 @@
         <button id="clear-history-btn" type="button">Clear saved routes</button>
       </div>
       <p class="small-muted">
-        Settings and saved routes are stored locally on this device only. Commission applies to transport fare.
+        Settings and saved routes are stored locally on this device only. Commission applies to transport fare only (tolls are 100% pass-through to driver).
       </p>
     </details>
 
     <p class="small-muted">
-      Estimates are indicative. Final fares depend on actual traffic, routing, and agreed trip terms.
+      Estimates are indicative. Final fares and toll charges depend on actual traffic, routing, and gantry rates.
     </p>
   </main>
 </div>
@@ -675,7 +843,7 @@
   /* =========================================================
      1. CONFIGURATION & ZONES
      ========================================================= */
-  const APP_VERSION = '3.7.0';
+  const APP_VERSION = '3.8.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -689,18 +857,22 @@
     adminPercent:15,
     adminFlatThreshold:8.00,
     adminMinimum:1.50,
-    roundingUnit:1
+    roundingUnit:1,
+    includeTollsInQuote:true,
+    vehicleClass:'car'
   });
 
-  const SETTINGS_KEY = 'rideshareMY.personal.v3.6.settings';
+  const SETTINGS_KEY = 'rideshareMY.personal.v3.8.settings';
   const LEGACY_SETTINGS_KEYS = [
+    'rideshareMY.personal.v3.6.settings',
     'rideshareMY.personal.v3.5.settings',
     'rideshareMY.personal.v3.1.settings',
     'rideshareMY.personal.v3.0.settings'
   ];
-  const ROUTES_STORAGE_KEY = 'rideshareMY.personal.v3.6.routes';
+  const ROUTES_STORAGE_KEY = 'rideshareMY.personal.v3.8.routes';
   const MAX_PINNED_ROUTES = 6;
   const MAX_RECENT_ROUTES = 5;
+  const MAX_VIA_STOPS = 5;
 
   const HIGHLAND_ZONES = [
     {lat:3.4241,lng:101.7933,radiusKm:8.5,name:'Genting Highlands & Gohtong'},
@@ -748,11 +920,16 @@
   let pickupItem = null;
   let dropoffItem = null;
 
+  // Array of intermediate waypoints: [{ id, label, coords:{lat,lng}, item, marker }]
+  let viaStops = [];
+  let viaCounter = 0;
+
   let pickupMarker = null;
   let dropoffMarker = null;
   let routePolylines = [];
 
   let activeRoutingMode = 'fast';
+  let avoidTolls = false;
   let routeRequestId = 0;
   let routeDebounce = null;
   let latestCalculation = null;
@@ -770,6 +947,14 @@
   function sanitizeSettings(saved) {
     const merged = {...DEFAULT_SETTINGS,...saved};
     Object.keys(DEFAULT_SETTINGS).forEach(key => {
+      if (typeof DEFAULT_SETTINGS[key] === 'boolean') {
+        merged[key] = Boolean(merged[key]);
+        return;
+      }
+      if (typeof DEFAULT_SETTINGS[key] === 'string') {
+        merged[key] = String(merged[key] || DEFAULT_SETTINGS[key]);
+        return;
+      }
       if (!Number.isFinite(Number(merged[key])) || Number(merged[key]) < 0) {
         merged[key] = DEFAULT_SETTINGS[key];
       } else {
@@ -779,6 +964,7 @@
     if (merged.longHaulPercent > 100) merged.longHaulPercent = DEFAULT_SETTINGS.longHaulPercent;
     if (merged.adminPercent > 100) merged.adminPercent = DEFAULT_SETTINGS.adminPercent;
     if (![1,0.5,0.1,0.01].includes(merged.roundingUnit)) merged.roundingUnit = DEFAULT_SETTINGS.roundingUnit;
+    if (!['car','taxi','truck2','truck3'].includes(merged.vehicleClass)) merged.vehicleClass = 'car';
     return merged;
   }
 
@@ -838,22 +1024,38 @@
     const clean = String(label || '').trim();
     if (!clean) return 'Unknown';
     const firstPart = clean.split(',')[0].trim();
-    return firstPart.length > 22 ? firstPart.slice(0,21) + '…' : firstPart;
+    return firstPart.length > 20 ? firstPart.slice(0,19) + '…' : firstPart;
+  }
+
+  function buildRouteSignature() {
+    if (!pickupCoords || !dropoffCoords) return '';
+    const validVias = viaStops.filter(v => v.coords);
+    const viaPart = validVias.map(v => `${v.coords.lat.toFixed(4)},${v.coords.lng.toFixed(4)}`).join('->');
+    return viaPart
+      ? `${pickupCoords.lat.toFixed(4)},${pickupCoords.lng.toFixed(4)}->${viaPart}->${dropoffCoords.lat.toFixed(4)},${dropoffCoords.lng.toFixed(4)}`
+      : `${pickupCoords.lat.toFixed(4)},${pickupCoords.lng.toFixed(4)}->${dropoffCoords.lat.toFixed(4)},${dropoffCoords.lng.toFixed(4)}`;
   }
 
   function makeRouteRecord(labelOverride) {
     if (!pickupCoords || !dropoffCoords) return null;
     const pLabel = $('pickup').value.trim();
     const dLabel = $('dropoff').value.trim();
+    const validVias = viaStops.filter(v => v.coords).map(v => ({
+      label:v.label,
+      coords:{...v.coords},
+      categories:v.item && Array.isArray(v.item.categories) ? v.item.categories : []
+    }));
+    const stopSuffix = validVias.length ? ` (+${validVias.length} stop${validVias.length > 1 ? 's' : ''})` : '';
     return {
-      id:`${pickupCoords.lat.toFixed(4)},${pickupCoords.lng.toFixed(4)}->${dropoffCoords.lat.toFixed(4)},${dropoffCoords.lng.toFixed(4)}`,
-      tag:labelOverride || `${shortPlaceName(pLabel)} → ${shortPlaceName(dLabel)}`,
+      id:buildRouteSignature(),
+      tag:labelOverride || `${shortPlaceName(pLabel)} → ${shortPlaceName(dLabel)}${stopSuffix}`,
       pickupLabel:pLabel,
       dropoffLabel:dLabel,
       pickupCoords:{...pickupCoords},
       dropoffCoords:{...dropoffCoords},
       pickupCategories:pickupItem && Array.isArray(pickupItem.categories) ? pickupItem.categories : [],
-      dropoffCategories:dropoffItem && Array.isArray(dropoffItem.categories) ? dropoffItem.categories : []
+      dropoffCategories:dropoffItem && Array.isArray(dropoffItem.categories) ? dropoffItem.categories : [],
+      viaStops:validVias
     };
   }
 
@@ -892,7 +1094,7 @@
   function updatePinButtonState() {
     const btn = $('pin-trip-btn');
     if (!btn || !pickupCoords || !dropoffCoords) return;
-    const id = `${pickupCoords.lat.toFixed(4)},${pickupCoords.lng.toFixed(4)}->${dropoffCoords.lat.toFixed(4)},${dropoffCoords.lng.toFixed(4)}`;
+    const id = buildRouteSignature();
     const isPinned = savedRoutes.pinned.some(r => r.id === id);
     btn.textContent = isPinned ? '★ Pinned' : '📌 Pin Route';
   }
@@ -901,6 +1103,8 @@
     if (!rec || !rec.pickupCoords || !rec.dropoffCoords) return;
     cancelGpsRequest();
     invalidateRoute(true);
+    clearAllViaStops();
+
     pickupCoords = {...rec.pickupCoords};
     dropoffCoords = {...rec.dropoffCoords};
     pickupItem = {address:{label:rec.pickupLabel},categories:rec.pickupCategories || []};
@@ -913,6 +1117,17 @@
     updateInputClearButton('dropoff');
     updateMarker('pickup',pickupCoords);
     updateMarker('dropoff',dropoffCoords);
+
+    if (Array.isArray(rec.viaStops)) {
+      rec.viaStops.forEach((v,idx) => {
+        addViaStop({
+          label:v.label || '',
+          coords:v.coords ? {...v.coords} : null,
+          item:{address:{label:v.label || ''},categories:v.categories || []}
+        },idx);
+      });
+    }
+
     clearError();
     calculateRoute();
   }
@@ -934,7 +1149,10 @@
       btn.type = 'button';
       btn.className = item.isPinned ? 'chip-btn' : 'chip-btn recent';
       btn.textContent = `${item.isPinned ? '★' : '🕒'} ${item.tag}`;
-      btn.title = `${item.pickupLabel} → ${item.dropoffLabel}`;
+      const viaNames = Array.isArray(item.viaStops) && item.viaStops.length
+        ? ` → ${item.viaStops.map(v => v.label).join(' → ')}`
+        : '';
+      btn.title = `${item.pickupLabel}${viaNames} → ${item.dropoffLabel}`;
       btn.addEventListener('click',() => applySavedRoute(item));
       bar.appendChild(btn);
     });
@@ -969,6 +1187,8 @@
     if (![1,0.5,0.1,0.01].includes(next.roundingUnit)) {
       throw new Error('Invalid rounding selection.');
     }
+    next.vehicleClass = $('setting-vehicle-class').value;
+    next.includeTollsInQuote = $('setting-include-tolls').checked;
     return next;
   }
 
@@ -984,6 +1204,8 @@
     $('setting-admin-threshold').value = settings.adminFlatThreshold;
     $('setting-admin-min').value = settings.adminMinimum;
     $('setting-rounding').value = String(settings.roundingUnit);
+    $('setting-vehicle-class').value = settings.vehicleClass || 'car';
+    $('setting-include-tolls').checked = Boolean(settings.includeTollsInQuote);
   }
 
   /* =========================================================
@@ -1033,8 +1255,16 @@
     return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
   }
 
-  function getHighlandZone(pickup,dropoff) {
-    const points = [pickup,dropoff].filter(Boolean);
+  function getAllRouteWaypoints() {
+    return [
+      pickupCoords,
+      ...viaStops.map(v => v.coords),
+      dropoffCoords
+    ].filter(Boolean);
+  }
+
+  function getHighlandZone() {
+    const points = getAllRouteWaypoints();
     for (const point of points) {
       for (const zone of HIGHLAND_ZONES) {
         if (calculateHaversineDistance(point.lat,point.lng,zone.lat,zone.lng) <= zone.radiusKm) {
@@ -1045,8 +1275,8 @@
     return null;
   }
 
-  function getUrbanZone(pickup,dropoff) {
-    const points = [pickup,dropoff].filter(Boolean);
+  function getUrbanZone() {
+    const points = getAllRouteWaypoints();
     for (const point of points) {
       for (const zone of URBAN_POI_ZONES) {
         if (calculateHaversineDistance(point.lat,point.lng,zone.lat,zone.lng) <= zone.radiusKm) {
@@ -1065,10 +1295,11 @@
     return /airport|shopping.?mall|shopping.?centre|shopping.?center|railway.?station|train.?station|bus.?station|convention.?centre|convention.?center|stadium|terminal|hospital|university/.test(`${text} ${label}`);
   }
 
-  function getUrbanAssessment(pickup,dropoff,itemP,itemD) {
-    const zone = getUrbanZone(pickup,dropoff);
+  function getUrbanAssessment() {
+    const zone = getUrbanZone();
     if (zone) return {applies:true,label:`Urban zone: ${zone.name}`};
-    if (isRelevantPoi(itemP) || isRelevantPoi(itemD)) return {applies:true,label:'Major transport / destination POI'};
+    const allItems = [pickupItem,...viaStops.map(v => v.item),dropoffItem];
+    if (allItems.some(isRelevantPoi)) return {applies:true,label:'Major transport / destination POI'};
     return {applies:false,label:''};
   }
 
@@ -1095,17 +1326,39 @@
     }
   }
 
+  function createPinIcon(fillColor, labelText='') {
+    const inner = labelText
+      ? `<text x="16" y="20" text-anchor="middle" fill="white" font-family="sans-serif" font-size="12" font-weight="bold">${labelText}</text>`
+      : '<circle cx="16" cy="16" r="6" fill="white"/>';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42"><path fill="${fillColor}" stroke="white" stroke-width="2" d="M16 1C7.7 1 1 7.7 1 16c0 11 15 25 15 25s15-14 15-25C31 7.7 24.3 1 16 1z"/>${inner}</svg>`;
+    return new H.map.Icon('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+  }
+
   function updateMarker(type,coords) {
     if (!map) return;
     clearMarker(type);
-    const svg = type === 'pickup'
-      ? '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42"><path fill="#2e7d32" stroke="white" stroke-width="2" d="M16 1C7.7 1 1 7.7 1 16c0 11 15 25 15 25s15-14 15-25C31 7.7 24.3 1 16 1z"/><circle cx="16" cy="16" r="6" fill="white"/></svg>'
-      : '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42"><path fill="#c62828" stroke="white" stroke-width="2" d="M16 1C7.7 1 1 7.7 1 16c0 11 15 25 15 25s15-14 15-25C31 7.7 24.3 1 16 1z"/><circle cx="16" cy="16" r="6" fill="white"/></svg>';
-    const icon = new H.map.Icon('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+    const icon = type === 'pickup'
+      ? createPinIcon('#2e7d32')
+      : createPinIcon('#c62828');
     const marker = new H.map.Marker({lat:coords.lat,lng:coords.lng},{icon});
     map.addObject(marker);
     if (type === 'pickup') pickupMarker = marker;
     else dropoffMarker = marker;
+  }
+
+  function refreshViaMarkers() {
+    if (!map) return;
+    viaStops.forEach((stop,idx) => {
+      if (stop.marker) {
+        try { map.removeObject(stop.marker); } catch (_) {}
+        stop.marker = null;
+      }
+      if (stop.coords) {
+        const icon = createPinIcon('#f57c00',String(idx + 1));
+        stop.marker = new H.map.Marker({lat:stop.coords.lat,lng:stop.coords.lng},{icon});
+        map.addObject(stop.marker);
+      }
+    });
   }
 
   function invalidateRoute(clearResults=true) {
@@ -1139,7 +1392,135 @@
   }
 
   /* =========================================================
-     7. LOCATION SELECTION
+     7. INTERMEDIATE STOPS (VIA WAYPOINTS) MANAGEMENT
+     ========================================================= */
+  function clearAllViaStops() {
+    viaStops.forEach(stop => {
+      if (stop.timer) clearTimeout(stop.timer);
+      if (stop.controller) stop.controller.abort();
+      if (stop.marker && map) {
+        try { map.removeObject(stop.marker); } catch (_) {}
+      }
+    });
+    viaStops = [];
+    renderViaList();
+  }
+
+  function addViaStop(preset=null) {
+    if (viaStops.length >= MAX_VIA_STOPS) {
+      showError(`Maximum ${MAX_VIA_STOPS} intermediate stops allowed.`);
+      return;
+    }
+    const id = ++viaCounter;
+    const stopObj = {
+      id,
+      label:preset && preset.label ? preset.label : '',
+      coords:preset && preset.coords ? {...preset.coords} : null,
+      item:preset && preset.item ? preset.item : null,
+      marker:null,
+      controller:null,
+      sequence:0,
+      timer:null
+    };
+    viaStops.push(stopObj);
+    renderViaList();
+    refreshViaMarkers();
+    updateAddStopButton();
+  }
+
+  function removeViaStop(id) {
+    const idx = viaStops.findIndex(s => s.id === id);
+    if (idx < 0) return;
+    const [removed] = viaStops.splice(idx,1);
+    if (removed.timer) clearTimeout(removed.timer);
+    if (removed.controller) removed.controller.abort();
+    if (removed.marker && map) {
+      try { map.removeObject(removed.marker); } catch (_) {}
+    }
+    renderViaList();
+    refreshViaMarkers();
+    updateAddStopButton();
+    invalidateRoute(true);
+    if (pickupCoords && dropoffCoords) {
+      calculateRoute();
+    }
+  }
+
+  function updateAddStopButton() {
+    const btn = $('add-via-btn');
+    if (!btn) return;
+    btn.disabled = viaStops.length >= MAX_VIA_STOPS;
+    btn.textContent = viaStops.length >= MAX_VIA_STOPS
+      ? `Max ${MAX_VIA_STOPS} Stops`
+      : `+ Add Stop (${viaStops.length}/${MAX_VIA_STOPS})`;
+  }
+
+  function renderViaList() {
+    const container = $('via-list');
+    container.innerHTML = '';
+    viaStops.forEach((stop,idx) => {
+      const row = document.createElement('div');
+      row.className = 'via-row';
+
+      const badge = document.createElement('span');
+      badge.className = 'via-badge';
+      badge.textContent = `Stop ${idx + 1}`;
+
+      const inputWrap = document.createElement('div');
+      inputWrap.className = 'via-input-wrap';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'via-input';
+      input.placeholder = `Enter Stop ${idx + 1} (optional)...`;
+      input.autocomplete = 'off';
+      input.value = stop.label;
+
+      const box = document.createElement('div');
+      box.className = 'suggestions';
+      box.setAttribute('role','listbox');
+
+      bindAutosuggestToField(input,box,stop,item => {
+        const coords = item && item.position;
+        if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return;
+        stop.coords = {lat:coords.lat,lng:coords.lng};
+        stop.item = item;
+        stop.label = (item.address && item.address.label) || item.title || '';
+        input.value = stop.label;
+        box.style.display = 'none';
+        box.innerHTML = '';
+        refreshViaMarkers();
+        invalidateRoute(true);
+        clearError();
+        if (pickupCoords && dropoffCoords) calculateRoute();
+      },() => {
+        stop.coords = null;
+        stop.item = null;
+        stop.label = input.value;
+        refreshViaMarkers();
+        invalidateRoute(true);
+      });
+
+      inputWrap.appendChild(input);
+      inputWrap.appendChild(box);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'remove-via-btn';
+      removeBtn.title = 'Remove stop';
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click',() => removeViaStop(stop.id));
+
+      row.appendChild(badge);
+      row.appendChild(inputWrap);
+      row.appendChild(removeBtn);
+      container.appendChild(row);
+    });
+    updateAddStopButton();
+  }
+
+  /* =========================================================
+     8. LOCATION SELECTION & MALAYSIA AUTOCOMPLETE
      ========================================================= */
   function setSelectedLocation(type,item) {
     const coords = item && item.position;
@@ -1185,9 +1566,6 @@
     clearError();
   }
 
-  /* =========================================================
-     8. MALAYSIA AUTOCOMPLETE
-     ========================================================= */
   function getSearchCenter() {
     if (map) {
       const center = map.getCenter();
@@ -1198,25 +1576,10 @@
     return '3.1390,101.6869';
   }
 
-  function setupAutocomplete(type) {
-    const input = $(type);
-    const box = $(`${type}-suggestions`);
-    const state = autocompleteState[type];
-
+  function bindAutosuggestToField(input,box,state,onSelect,onInvalidate) {
     input.addEventListener('input',() => {
       const query = input.value.trim();
-      updateInputClearButton(type);
-      if (type === 'pickup') {
-        cancelGpsRequest();
-        pickupCoords = null;
-        pickupItem = null;
-        clearMarker('pickup');
-      } else {
-        dropoffCoords = null;
-        dropoffItem = null;
-        clearMarker('dropoff');
-      }
-      invalidateRoute(true);
+      onInvalidate();
       clearError();
 
       if (state.timer) {
@@ -1284,11 +1647,11 @@
             div.textContent = (item.address && item.address.label) || item.title || 'Unnamed location';
             div.setAttribute('role','option');
             div.tabIndex = 0;
-            div.addEventListener('click',() => setSelectedLocation(type,item));
+            div.addEventListener('click',() => onSelect(item));
             div.addEventListener('keydown',event => {
               if (event.key === 'Enter') {
                 event.preventDefault();
-                setSelectedLocation(type,item);
+                onSelect(item);
               }
             });
             box.appendChild(div);
@@ -1304,21 +1667,6 @@
           }
         }
       },320);
-    });
-
-    $(`clear-${type}`).addEventListener('click',() => {
-      if (state.controller) {
-        state.controller.abort();
-        state.controller = null;
-      }
-      if (state.timer) {
-        clearTimeout(state.timer);
-        state.timer = null;
-      }
-      state.sequence++;
-      box.innerHTML = '';
-      box.style.display = 'none';
-      clearLocation(type);
     });
 
     input.addEventListener('keydown',event => {
@@ -1341,6 +1689,48 @@
           first.click();
         }
       }
+    });
+
+    document.addEventListener('click',event => {
+      if (!box.contains(event.target) && !input.contains(event.target)) {
+        box.style.display = 'none';
+      }
+    });
+  }
+
+  function setupAutocomplete(type) {
+    const input = $(type);
+    const box = $(`${type}-suggestions`);
+    const state = autocompleteState[type];
+
+    bindAutosuggestToField(input,box,state,item => setSelectedLocation(type,item),() => {
+      updateInputClearButton(type);
+      if (type === 'pickup') {
+        cancelGpsRequest();
+        pickupCoords = null;
+        pickupItem = null;
+        clearMarker('pickup');
+      } else {
+        dropoffCoords = null;
+        dropoffItem = null;
+        clearMarker('dropoff');
+      }
+      invalidateRoute(true);
+    });
+
+    $(`clear-${type}`).addEventListener('click',() => {
+      if (state.controller) {
+        state.controller.abort();
+        state.controller = null;
+      }
+      if (state.timer) {
+        clearTimeout(state.timer);
+        state.timer = null;
+      }
+      state.sequence++;
+      box.innerHTML = '';
+      box.style.display = 'none';
+      clearLocation(type);
     });
   }
 
@@ -1441,6 +1831,11 @@
     $('dropoff').value = pText;
     [pickupCoords,dropoffCoords] = [dropoffCoords,pickupCoords];
     [pickupItem,dropoffItem] = [dropoffItem,pickupItem];
+    if (viaStops.length > 1) {
+      viaStops.reverse();
+      renderViaList();
+      refreshViaMarkers();
+    }
     updateInputClearButton('pickup');
     updateInputClearButton('dropoff');
     clearMarker('pickup');
@@ -1463,25 +1858,55 @@
     }
   }
 
+  function toggleAvoidTolls() {
+    avoidTolls = !avoidTolls;
+    const btn = $('btn-avoid-tolls');
+    btn.classList.toggle('active',avoidTolls);
+    btn.textContent = avoidTolls ? '🚫 Tolls: AVOID' : '🛣️ Tolls: ON';
+    if (pickupCoords && dropoffCoords) {
+      calculateRoute();
+    }
+  }
+
   /* =========================================================
-     11. ROUTE CALCULATION (HERE ROUTING API v8)
+     11. ROUTE & TOLL CALCULATION (HERE ROUTING API v8)
      ========================================================= */
+  function buildVehicleRoutingParams() {
+    const vClass = settings.vehicleClass || 'car';
+    if (vClass === 'truck2') {
+      return {
+        transportMode:'truck',
+        'vehicle[axleCount]':2,
+        'vehicle[grossWeight]':5000
+      };
+    }
+    if (vClass === 'truck3') {
+      return {
+        transportMode:'truck',
+        'vehicle[axleCount]':3,
+        'vehicle[grossWeight]':16000
+      };
+    }
+    return {
+      transportMode:'car'
+    };
+  }
+
   function calculateRoute() {
     if (!pickupCoords || !dropoffCoords) return;
 
-    const directDistance = calculateHaversineDistance(
-      pickupCoords.lat,
-      pickupCoords.lng,
-      dropoffCoords.lat,
-      dropoffCoords.lng
-    );
-    if (directDistance < 0.02) {
-      showError('Pickup and drop-off are almost the same location.');
-      return;
-    }
-    if (!router) {
-      showError('HERE routing service is unavailable.');
-      return;
+    const validVias = viaStops.filter(v => v.coords);
+    if (!validVias.length) {
+      const directDistance = calculateHaversineDistance(
+        pickupCoords.lat,
+        pickupCoords.lng,
+        dropoffCoords.lat,
+        dropoffCoords.lng
+      );
+      if (directDistance < 0.02) {
+        showError('Pickup and drop-off are almost the same location.');
+        return;
+      }
     }
     if (!isApiKeyConfigured()) {
       showError('Configure your HERE API key before calculating routes.');
@@ -1497,50 +1922,198 @@
 
     setLoading(true);
     clearError();
-    setRouteStatus('Requesting route…');
+    setRouteStatus('Requesting route & toll data…');
 
-    routeDebounce = setTimeout(() => {
+    routeDebounce = setTimeout(async () => {
       if (requestId !== routeRequestId) return;
-      const params = {
-        routingMode,
-        transportMode:'car',
-        origin:`${origin.lat},${origin.lng}`,
-        destination:`${destination.lat},${destination.lng}`,
-        departureTime:'any',
-        return:'polyline,summary,actions'
-      };
 
-      router.calculateRoute(
-        params,
-        result => {
-          if (requestId !== routeRequestId) return;
-          setLoading(false);
-          if (!result || !Array.isArray(result.routes) || !result.routes.length) {
-            showError('No route found for the selected locations.',true);
-            return;
-          }
-          try {
-            handleRouteResult(result.routes[0],result.routes.length,requestId);
-          } catch(error) {
-            console.error('Route processing error:',error);
-            showError('Route was returned, but its details could not be processed.',true);
-          }
-        },
-        error => {
-          if (requestId !== routeRequestId) return;
-          setLoading(false);
-          console.error('HERE routing error:',error);
-          const detail = (error && (error.message || error.title)) ? ` (${error.message || error.title})` : '';
-          showError(`Route calculation failed${detail}. Check connection and retry.`,true);
+      try {
+        const vehicleParams = buildVehicleRoutingParams();
+        const url = new URL('https://router.hereapi.com/v8/routes');
+        url.searchParams.set('routingMode',routingMode);
+        url.searchParams.set('origin',`${origin.lat},${origin.lng}`);
+        url.searchParams.set('destination',`${destination.lat},${destination.lng}`);
+        url.searchParams.set('departureTime',new Date().toISOString());
+        url.searchParams.set('return','polyline,summary,actions,tolls');
+        url.searchParams.set('currency','MYR');
+        url.searchParams.set('apiKey',HERE_API_KEY);
+
+        Object.entries(vehicleParams).forEach(([k,v]) => {
+          url.searchParams.set(k,String(v));
+        });
+
+        validVias.forEach(v => {
+          url.searchParams.append('via',`${v.coords.lat},${v.coords.lng}`);
+        });
+
+        if (avoidTolls) {
+          url.searchParams.set('avoid[features]','tollRoad');
         }
-      );
+
+        const response = await fetch(url.toString());
+        if (requestId !== routeRequestId) return;
+        setLoading(false);
+
+        if (!response.ok) {
+          const errJson = await response.json().catch(() => ({}));
+          const msg = errJson.title || errJson.cause || `HTTP ${response.status}`;
+          throw new Error(msg);
+        }
+
+        const result = await response.json();
+        if (!result || !Array.isArray(result.routes) || !result.routes.length) {
+          showError('No route found for the selected locations.',true);
+          return;
+        }
+
+        handleRouteResult(result.routes[0],result,requestId);
+      } catch(error) {
+        if (requestId !== routeRequestId) return;
+        setLoading(false);
+        console.error('HERE routing/toll error:',error);
+        const detail = error && error.message ? ` (${error.message})` : '';
+        showError(`Route calculation failed${detail}. Check connection and retry.`,true);
+      }
     },180);
   }
 
   /* =========================================================
-     12. ROUTE RESULT PROCESSING
+     12. TOLL PARSING & ROUTE RESULT PROCESSING
      ========================================================= */
-  function handleRouteResult(route,routesReturnedCount,requestId) {
+  function selectPreferredFare(fares) {
+    if (!Array.isArray(fares) || !fares.length) return null;
+    // Prefer Touch 'n Go / RFID / transponder rate in Malaysia, else first valid MYR fare
+    const transponder = fares.find(f =>
+      Array.isArray(f.paymentMethods) &&
+      f.paymentMethods.some(m => /transponder|pass|electronic/i.test(m)) &&
+      f.price && Number.isFinite(Number(f.price.value))
+    );
+    if (transponder) return transponder;
+    return fares.find(f => f.price && Number.isFinite(Number(f.price.value))) || null;
+  }
+
+  function extractTollsFromSections(sections, topTollSystems=[]) {
+    const systemLookup = new Map();
+    if (Array.isArray(topTollSystems)) {
+      topTollSystems.forEach(ts => {
+        if (ts && ts.id !== undefined) systemLookup.set(ts.id,ts.name);
+      });
+    }
+
+    const legLabels = [
+      shortPlaceName($('pickup').value),
+      ...viaStops.filter(v => v.coords).map(v => shortPlaceName(v.label)),
+      shortPlaceName($('dropoff').value)
+    ];
+
+    const items = [];
+    let totalTollCents = 0;
+    let unpricedCount = 0;
+
+    sections.forEach((section,secIdx) => {
+      const legTitle = `Leg ${secIdx + 1}: ${legLabels[secIdx] || 'Start'} → ${legLabels[secIdx + 1] || 'End'}`;
+      const sectionTolls = Array.isArray(section.tolls) ? section.tolls : [];
+
+      sectionTolls.forEach(tollObj => {
+        const systemName =
+          tollObj.tollSystem ||
+          (tollObj.tollSystemRef !== undefined ? systemLookup.get(tollObj.tollSystemRef) : '') ||
+          'Highway Toll';
+
+        const chosenFare = selectPreferredFare(tollObj.fares);
+        if (!chosenFare) {
+          unpricedCount++;
+          items.push({
+            legIndex:secIdx,
+            legTitle,
+            systemName,
+            plazaName:'Toll Plaza (rate unavailable)',
+            currency:'MYR',
+            amountCents:0,
+            priced:false
+          });
+          return;
+        }
+
+        const rawVal = Number(chosenFare.price.value || 0);
+        const cents = toCents(rawVal);
+        totalTollCents += cents;
+
+        items.push({
+          legIndex:secIdx,
+          legTitle,
+          systemName,
+          plazaName:chosenFare.name || systemName,
+          currency:chosenFare.price.currency || 'MYR',
+          amountCents:cents,
+          priced:true
+        });
+      });
+    });
+
+    return {
+      items,
+      totalTollCents,
+      plazaCount:items.length,
+      unpricedCount,
+      hasMultipleLegs:sections.length > 1
+    };
+  }
+
+  function renderTollBreakdown(tollSummary) {
+    const listEl = $('toll-breakdown-list');
+    const summaryTitle = $('toll-details-summary');
+    const badgeEl = $('fare-toll-badge');
+
+    badgeEl.textContent = `Tolls: ${moneyFromCents(tollSummary.totalTollCents)}`;
+    summaryTitle.textContent = `🛣️ Toll Plaza Breakdown (${tollSummary.plazaCount} ${tollSummary.plazaCount === 1 ? 'charge' : 'charges'} · ${moneyFromCents(tollSummary.totalTollCents)})`;
+
+    listEl.innerHTML = '';
+    if (!tollSummary.items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'toll-empty';
+      empty.textContent = avoidTolls
+        ? 'Toll-free routing active — 0 toll plazas.'
+        : 'No toll plazas detected along this route.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    let currentLeg = -1;
+    tollSummary.items.forEach(item => {
+      if (tollSummary.hasMultipleLegs && item.legIndex !== currentLeg) {
+        currentLeg = item.legIndex;
+        const legHeader = document.createElement('div');
+        legHeader.className = 'toll-leg-title';
+        legHeader.textContent = item.legTitle;
+        listEl.appendChild(legHeader);
+      }
+
+      const row = document.createElement('div');
+      row.className = 'toll-item';
+
+      const left = document.createElement('div');
+      const title = document.createElement('span');
+      title.textContent = item.plazaName;
+      const sub = document.createElement('span');
+      sub.className = 'toll-item-sub';
+      sub.textContent = item.systemName;
+      left.appendChild(title);
+      if (item.systemName && item.systemName !== item.plazaName) {
+        left.appendChild(sub);
+      }
+
+      const right = document.createElement('span');
+      right.className = 'toll-item-price';
+      right.textContent = item.priced ? moneyFromCents(item.amountCents) : 'N/A';
+
+      row.appendChild(left);
+      row.appendChild(right);
+      listEl.appendChild(row);
+    });
+  }
+
+  function handleRouteResult(route,rawResult,requestId) {
     if (requestId !== routeRequestId) return;
     const sections = Array.isArray(route.sections) ? route.sections : [];
     if (!sections.length) {
@@ -1580,18 +2153,25 @@
       }
     }
 
+    const tollSummary = extractTollsFromSections(sections,rawResult.tollSystems);
+    renderTollBreakdown(tollSummary);
+
     const calculation = processCalculations({
       distance:distanceKm,
       duration:durationMins,
       sectionsCount:sections.length,
-      alternativesCount:Math.max(0,routesReturnedCount - 1)
+      tollSummary
     });
 
     latestCalculation = calculation;
     recordRecentRoute();
     updatePinButtonState();
 
-    setRouteStatus(`Route calculated · ${sections.length} section(s) · ${activeRoutingMode === 'fast' ? 'Fastest' : 'Shortest'}`);
+    const noticesCount = Array.isArray(rawResult.notices) ? rawResult.notices.length : 0;
+    const noticeSuffix = noticesCount ? ` · ${noticesCount} routing notice` : '';
+    setRouteStatus(
+      `Route calculated · ${sections.length} leg(s) · ${tollSummary.plazaCount} toll(s) · ${activeRoutingMode === 'fast' ? 'Fastest' : 'Shortest'}${noticeSuffix}`
+    );
   }
 
   /* =========================================================
@@ -1600,10 +2180,10 @@
   function processCalculations(routeData) {
     const distanceFareCents = toCents(routeData.distance * settings.ratePerKm);
 
-    const urban = getUrbanAssessment(pickupCoords,dropoffCoords,pickupItem,dropoffItem);
+    const urban = getUrbanAssessment();
     const urbanSurchargeCents = urban.applies ? toCents(settings.urbanSurcharge) : 0;
 
-    const highlandZone = getHighlandZone(pickupCoords,dropoffCoords);
+    const highlandZone = getHighlandZone();
     const hillSurchargeCents = highlandZone ? toCents(settings.hillSurcharge) : 0;
 
     const longHaulApplies = settings.longHaulTriggerKm > 0 && routeData.distance >= settings.longHaulTriggerKm;
@@ -1616,9 +2196,13 @@
     const minimumFareCents = toCents(settings.minimumFare);
     const transportFareCents = Math.max(minimumFareCents,transportSubtotalCents);
 
-    const exactTotalCents = transportFareCents;
+    const tollCents = routeData.tollSummary ? routeData.tollSummary.totalTollCents : 0;
+    const includedTollCents = settings.includeTollsInQuote ? tollCents : 0;
+
+    const exactTotalCents = transportFareCents + includedTollCents;
     const customerTotalCents = roundCentsToUnit(exactTotalCents,settings.roundingUnit);
 
+    // Admin commission applies ONLY to transport fare (tolls are 100% pass-through)
     const adminThresholdCents = toCents(settings.adminFlatThreshold);
     const usesFlatCommission = transportFareCents < adminThresholdCents;
 
@@ -1638,6 +2222,10 @@
     $('long-haul-incentive-row').style.display = longHaulIncentiveCents > 0 ? 'flex' : 'none';
     $('admin-deduction-row').style.display = adminDeductionCents > 0 ? 'flex' : 'none';
 
+    $('toll-summary-label').textContent = settings.includeTollsInQuote
+      ? `Highway tolls (${routeData.tollSummary.plazaCount} plaza${routeData.tollSummary.plazaCount === 1 ? '' : 's'})`
+      : 'Highway tolls (excluded from quote)';
+
     $('total-fare').textContent = moneyFromCents(customerTotalCents);
     $('fare-distance').textContent = `${routeData.distance.toFixed(1)} km`;
     $('fare-duration').textContent = formatDuration(routeData.duration);
@@ -1645,6 +2233,10 @@
     $('calc-urban-surcharge').textContent = moneyFromCents(urbanSurchargeCents);
     $('calc-hill-surcharge').textContent = moneyFromCents(hillSurchargeCents);
     $('calc-long-haul-incentive').textContent = moneyFromCents(longHaulIncentiveCents);
+    $('calc-transport-fare').textContent = moneyFromCents(transportFareCents);
+    $('calc-toll-total').textContent = settings.includeTollsInQuote
+      ? moneyFromCents(tollCents)
+      : `${moneyFromCents(tollCents)} (not billed)`;
     $('calc-grand').textContent = moneyFromCents(exactTotalCents);
     $('calc-customer-total').textContent = moneyFromCents(customerTotalCents);
     $('calc-deduction').textContent = `-${moneyFromCents(adminDeductionCents)}`;
@@ -1653,16 +2245,16 @@
 
     $('fare-policy-note').textContent =
       `Minimum transport fare: ${money(settings.minimumFare)}. ` +
-      `Admin commission: ${settings.adminPercent}% of transport fare, ` +
-      `or ${money(settings.adminMinimum)} when the final transport fare ` +
-      `is below ${money(settings.adminFlatThreshold)}. ` +
-      `Quotation rounding adjustment: ${moneyFromCents(roundingAdjustmentCents)}.`;
+      `Admin commission: ${settings.adminPercent}% of transport fare (tolls excluded), ` +
+      `or ${money(settings.adminMinimum)} below ${money(settings.adminFlatThreshold)}. ` +
+      `Rounding adjustment: ${moneyFromCents(roundingAdjustmentCents)}.`;
 
     $('result-card').style.display = 'block';
 
     return {
       version:APP_VERSION,
       pickup:$('pickup').value.trim(),
+      viaLabels:viaStops.filter(v => v.coords).map(v => v.label),
       dropoff:$('dropoff').value.trim(),
       distance:routeData.distance,
       duration:routeData.duration,
@@ -1674,6 +2266,9 @@
       longHaulIncentive:fromCents(longHaulIncentiveCents),
       transportSubtotal:fromCents(transportSubtotalCents),
       transportFare:fromCents(transportFareCents),
+      tollTotal:fromCents(tollCents),
+      tollIncludedInQuote:settings.includeTollsInQuote,
+      tollItems:routeData.tollSummary ? routeData.tollSummary.items : [],
       exactTotal:fromCents(exactTotalCents),
       customerTotal:fromCents(customerTotalCents),
       roundingAdjustment:fromCents(roundingAdjustmentCents),
@@ -1685,6 +2280,7 @@
       driverFareEarnings:fromCents(driverFareEarningsCents),
       driverAmountAfterDeduction:fromCents(driverAmountAfterDeductionCents),
       routingMode:activeRoutingMode,
+      avoidTolls,
       settingsSnapshot:{...settings},
       calculatedAt:new Date().toISOString()
     };
@@ -1705,25 +2301,39 @@
      15. CUSTOMER QUOTE & DRIVER RECEIPT GENERATION
      ========================================================= */
   function customerQuoteText(data) {
-    return [
+    const lines = [
       '*TRIP FARE QUOTATION*',
-      `From: ${data.pickup}`,
-      `To: ${data.dropoff}`,
-      `Est. Distance: ${data.distance.toFixed(1)} km (~${formatDuration(data.duration)})`,
-      `*Total Fare: ${money(data.customerTotal)}*`,
-      '_Cashless (TnG eWallet / DuitNow QR) preferred._'
-    ].join('\n');
+      `From: ${data.pickup}`
+    ];
+    if (data.viaLabels && data.viaLabels.length) {
+      data.viaLabels.forEach((v,i) => lines.push(`Stop ${i + 1}: ${v}`));
+    }
+    lines.push(`To: ${data.dropoff}`);
+    lines.push(`Est. Distance: ${data.distance.toFixed(1)} km (~${formatDuration(data.duration)})`);
+    if (data.tollIncludedInQuote) {
+      lines.push(`Est. Highway Tolls: ${money(data.tollTotal)} (${data.tollItems.length} plaza${data.tollItems.length === 1 ? '' : 's'})`);
+    } else if (data.tollTotal > 0) {
+      lines.push(`Est. Highway Tolls: ${money(data.tollTotal)} (billed separately as incurred)`);
+    }
+    lines.push(`*Total Fare: ${money(data.customerTotal)}*`);
+    lines.push('_Cashless (TnG eWallet / DuitNow QR) preferred._');
+    return lines.join('\n');
   }
 
   function receiptText(data) {
-    return [
+    const lines = [
       `DRIVER FARE LOG — RIDESHARE v${APP_VERSION}`,
       '------------------------------------------------',
-      `From: ${data.pickup}`,
+      `From: ${data.pickup}`
+    ];
+    if (data.viaLabels && data.viaLabels.length) {
+      data.viaLabels.forEach((v,i) => lines.push(`Via ${i + 1}: ${v}`));
+    }
+    lines.push(
       `To: ${data.dropoff}`,
       `Distance: ${data.distance.toFixed(1)} km`,
       `Estimated duration: ${formatDuration(data.duration)}`,
-      `Route: ${data.routingMode === 'fast' ? 'Fastest' : 'Shortest'}`,
+      `Route mode: ${data.routingMode === 'fast' ? 'Fastest' : 'Shortest'}${data.avoidTolls ? ' (Avoid Tolls)' : ''}`,
       '------------------------------------------------',
       `Distance fare: ${money(data.distanceFare)}`,
       `Urban / POI surcharge: ${money(data.urbanSurcharge)}`,
@@ -1733,17 +2343,30 @@
       `Transport subtotal: ${money(data.transportSubtotal)}`,
       `Minimum-adjusted transport fare: ${money(data.transportFare)}`,
       '------------------------------------------------',
+      `Highway tolls (${data.tollItems.length} charges): ${money(data.tollTotal)} (${data.tollIncludedInQuote ? 'Included in quote' : 'Excluded'})`
+    );
+
+    if (data.tollItems.length) {
+      data.tollItems.forEach(t => {
+        const amt = t.priced ? money(fromCents(t.amountCents)) : 'N/A';
+        lines.push(`  • ${t.plazaName} [${t.systemName}]: ${amt}`);
+      });
+    }
+
+    lines.push(
+      '------------------------------------------------',
       `Exact calculated total: ${money(data.exactTotal)}`,
       `Quotation rounding adjustment: ${money(data.roundingAdjustment)}`,
       `CUSTOMER QUOTATION: ${money(data.customerTotal)}`,
       '------------------------------------------------',
-      `Admin commission: -${money(data.adminDeduction)}`,
+      `Admin commission (on transport): -${money(data.adminDeduction)}`,
       `Commission method: ${data.usesFlatCommission ? 'Flat commission' : 'Percentage commission'}`,
       `Driver transport earnings: ${money(data.driverFareEarnings)}`,
       `Driver collection after commission: ${money(data.driverAmountAfterDeduction)}`,
       '------------------------------------------------',
       `Generated by Rideshare v${APP_VERSION}`
-    ].join('\n');
+    );
+    return lines.join('\n');
   }
 
   /* =========================================================
@@ -1844,8 +2467,10 @@
     setupAutocomplete('dropoff');
     $('current-loc-btn').addEventListener('click',requestCurrentLocation);
     $('swap-locations-btn').addEventListener('click',swapLocations);
+    $('add-via-btn').addEventListener('click',() => addViaStop());
     $('btn-mode-fast').addEventListener('click',() => setRoutingMode('fast'));
     $('btn-mode-short').addEventListener('click',() => setRoutingMode('short'));
+    $('btn-avoid-tolls').addEventListener('click',toggleAvoidTolls);
     $('retry-route-btn').addEventListener('click',calculateRoute);
     $('pin-trip-btn').addEventListener('click',pinCurrentRoute);
 
@@ -1887,16 +2512,6 @@
       updatePinButtonState();
       setRouteStatus('Saved routes cleared.');
     });
-
-    document.addEventListener('click',event => {
-      ['pickup','dropoff'].forEach(type => {
-        const box = $(`${type}-suggestions`);
-        const input = $(type);
-        if (!box.contains(event.target) && !input.contains(event.target)) {
-          box.style.display = 'none';
-        }
-      });
-    });
   }
 
   /* =========================================================
@@ -1905,6 +2520,7 @@
   function boot() {
     populateSettingsForm();
     renderQuickBar();
+    updateAddStopButton();
     bindEvents();
     initMap();
     if (!isApiKeyConfigured()) {
