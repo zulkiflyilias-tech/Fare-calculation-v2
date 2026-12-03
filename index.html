@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian transport fare and toll estimator">
-<title>Rideshare MY Personal Edition v3.8.9 Audit Patch</title>
+<title>Rideshare MY Personal Edition v3.9.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -613,7 +613,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v3.8.8</span>
+      <span class="version">PERSONAL EDITION v3.9.0</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -675,7 +675,7 @@
         <input type="checkbox" id="live-traffic-toggle" checked>
         <span>🚦 Live traffic ETA</span>
       </label>
-      <span id="provider-badge" style="font-size:10px;color:#888">HERE + Photon fallback</span>
+      <span id="provider-badge" style="font-size:10px;color:#888">HERE + Photon search</span>
     </div>
 
     <div id="loading-msg">Calculating route…</div>
@@ -731,7 +731,7 @@
           <button id="reset-toll-override-btn" class="toll-override-reset" type="button">Auto</button>
         </div>
         <div class="detail-row total-bold">
-          <span>Exact calculated total (incl. tolls)</span>
+          <span>Known subtotal (matched tolls only)</span>
           <span id="calc-grand" style="color:var(--primary-light)">RM 0.00</span>
         </div>
         <div class="detail-row">
@@ -739,7 +739,7 @@
           <span id="calc-customer-fare-only">RM 0.00</span>
         </div>
         <div class="detail-row">
-          <span>Customer total (incl. tolls)</span>
+          <span>Known customer total (incl. matched tolls)</span>
           <span id="calc-customer-total">RM 0.00</span>
         </div>
         <div class="detail-row" id="admin-deduction-row">
@@ -849,7 +849,7 @@
     </details>
 
     <p class="small-muted">
-      Estimates are indicative. Toll calculations use Class 1 LAPAN-mirrored operator matrices, open/bridge tariffs, and LPT2 closed matrices across Peninsular Malaysia, Sabah &amp; Sarawak.
+      Estimates are indicative. Class 1 toll events are matched against the local registry. Unverified tariffs and unresolved entry/exit pairs are shown separately and excluded from the known subtotal.
     </p>
   </main>
 </div>
@@ -861,7 +861,7 @@
   /* =========================================================
      1. CONFIGURATION & ZONES
      ========================================================= */
-  const APP_VERSION = '3.8.9-AUDIT';
+  const APP_VERSION = '3.9.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -879,18 +879,8 @@
     roundingUnit:1
   });
 
-  const SETTINGS_KEY = 'rideshareMY.personal.v3.8.8.settings';
-  const LEGACY_SETTINGS_KEYS = [
-    'rideshareMY.personal.v3.8.7.settings',
-    'rideshareMY.personal.v3.8.6.settings',
-    'rideshareMY.personal.v3.8.5.settings',
-    'rideshareMY.personal.v3.8.settings',
-    'rideshareMY.personal.v3.6.settings',
-    'rideshareMY.personal.v3.5.settings',
-    'rideshareMY.personal.v3.1.settings',
-    'rideshareMY.personal.v3.0.settings'
-  ];
-  const ROUTES_STORAGE_KEY = 'rideshareMY.personal.v3.8.routes';
+  const SETTINGS_KEY = 'rideshareMY.personal.v3.9.0.settings';
+  const ROUTES_STORAGE_KEY = 'rideshareMY.personal.v3.9.0.routes';
   const MAX_PINNED_ROUTES = 6;
   const MAX_RECENT_ROUTES = 5;
 
@@ -1433,6 +1423,12 @@
     return map;
   })();
 
+  // Row-level matrix verification is separate from plaza tariff verification.
+  // Populate only after the exact directed Class 1 row has been checked against
+  // an authoritative, dated operator/LLM source. Existing matrix values remain
+  // available for audit but are not automatically promoted to verified fares.
+  const CLOSED_MATRIX_VERIFICATION = Object.freeze({});
+
   const CLOSED_FARE_MAP = (() => {
     const map = new Map();
     // Reverse-direction lookup is enabled only for a network whose official
@@ -1466,7 +1462,6 @@
   let savedRoutes = loadSavedRoutes();
   let map = null;
   let platform = null;
-  let router = null;
   let ui = null;
 
   let pickupCoords = null;
@@ -1552,13 +1547,7 @@
 
   function loadSettings() {
     try {
-      let raw = localStorage.getItem(SETTINGS_KEY);
-      if (!raw) {
-        for (const legacyKey of LEGACY_SETTINGS_KEYS) {
-          raw = localStorage.getItem(legacyKey);
-          if (raw) break;
-        }
-      }
+      const raw = localStorage.getItem(SETTINGS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -1583,7 +1572,7 @@
 
   function loadSavedRoutes() {
     try {
-      const raw = localStorage.getItem(ROUTES_STORAGE_KEY) || localStorage.getItem('rideshareMY.personal.v3.6.routes');
+      const raw = localStorage.getItem(ROUTES_STORAGE_KEY);
       if (!raw) return {pinned:[],recent:[]};
       const parsed = JSON.parse(raw);
       return {
@@ -1788,6 +1777,7 @@
       HERE_API_KEY &&
       !HERE_API_KEY.includes('PASTE_') &&
       !HERE_API_KEY.includes('YOUR_') &&
+      !HERE_API_KEY.includes('REPLACE_') &&
       HERE_API_KEY.length > 15
     );
   }
@@ -1895,6 +1885,22 @@
     return (bearing >= 180 && bearing <= 350) ? 'MAINLAND_TO_ISLAND' : 'ISLAND_TO_MAINLAND';
   }
 
+  function getPlazaVerification(plaza) {
+    const tariffVerified = plaza.tariffVerified === true &&
+      typeof plaza.tariffSource === 'string' && plaza.tariffSource.trim().length > 0;
+    const geometryVerified = plaza.geometryVerified === true &&
+      typeof plaza.geometrySource === 'string' && plaza.geometrySource.trim().length > 0;
+    const directionVerified = plaza.directionVerified === true;
+    return {
+      tariffVerified,
+      tariffSource: tariffVerified ? plaza.tariffSource : '',
+      tariffEffectiveDate: plaza.tariffEffectiveDate || '',
+      geometryVerified,
+      geometrySource: geometryVerified ? plaza.geometrySource : '',
+      directionVerified
+    };
+  }
+
   function snapHitToCorridorChain(hit) {
     const net = hit.plaza.net;
     const chain = net ? CLOSED_CORRIDOR_CHAINS[net] : null;
@@ -1915,7 +1921,7 @@
   }
 
   function evaluateRouteTolls(rawRoutePoints) {
-    const routePoints = densifyRoutePoints(rawRoutePoints, 0.30);
+    const routePoints = densifyRoutePoints(rawRoutePoints, 0.10);
     const cumDistances = [0];
     for (let i = 1; i < routePoints.length; i++) {
       cumDistances.push(
@@ -1936,12 +1942,13 @@
       let nearestDist = Infinity;
 
       for (const plaza of TOLL_PLAZAS) {
-        const degMargin = (plaza.radiusKm / 111) + 0.006;
+        const captureRadiusKm = Math.max(0.30, Math.min(Number(plaza.radiusKm) || 0.40, 0.55));
+        const degMargin = (captureRadiusKm / 111) + 0.002;
         if (Math.abs(pt.lat - plaza.lat) > degMargin || Math.abs(pt.lng - plaza.lng) > degMargin) {
           continue;
         }
         const dist = calculateHaversineDistance(pt.lat, pt.lng, plaza.lat, plaza.lng);
-        if (dist <= plaza.radiusKm && dist < nearestDist) {
+        if (dist <= captureRadiusKm && dist < nearestDist) {
           nearestPlaza = plaza;
           nearestDist = dist;
         }
@@ -1950,7 +1957,7 @@
       if (!nearestPlaza) continue;
 
       const lastHit = candidateHits[candidateHits.length - 1];
-      if (lastHit && lastHit.plaza.id === nearestPlaza.id && Math.abs(kmAtPt - lastHit.kmAtHit) < 6.0) {
+      if (lastHit && lastHit.plaza.id === nearestPlaza.id && Math.abs(kmAtPt - lastHit.kmAtHit) < 0.80) {
         if (nearestDist < lastHit.minDist) {
           lastHit.minDist = nearestDist;
           lastHit.kmAtHit = kmAtPt;
@@ -1958,7 +1965,7 @@
         }
       } else {
         const recentSame = candidateHits.find(
-          h => h.plaza.id === nearestPlaza.id && Math.abs(kmAtPt - h.kmAtHit) < 6.0
+          h => h.plaza.id === nearestPlaza.id && Math.abs(kmAtPt - h.kmAtHit) < 0.80
         );
         if (recentSame) {
           if (nearestDist < recentSame.minDist) {
@@ -2086,8 +2093,9 @@
         if (p.type === 'BRIDGE') {
           const bridgeDir = determineBridgeDirection(routePoints, cumDistances, hit.kmAtHit);
           const isTolledLeg = bridgeDir === p.dir;
-          const fareCents = isTolledLeg && p.tariffVerified ? p.rateCents : 0;
-          const bridgeUnverified = isTolledLeg && !p.tariffVerified;
+          const verification = getPlazaVerification(p);
+          const fareCents = isTolledLeg && verification.tariffVerified && verification.directionVerified ? p.rateCents : 0;
+          const bridgeUnverified = isTolledLeg && !(verification.tariffVerified && verification.directionVerified);
           events.push({
             seq: seq++,
             systemType: bridgeUnverified ? 'UNVERIFIED' : 'BRIDGE',
@@ -2100,13 +2108,17 @@
               : `${opInfo.short} · ${isTolledLeg ? 'Verified Class 1 bridge charge' : 'Free return direction (RM 0.00)'}`,
             amountCents: fareCents,
             unresolved: bridgeUnverified,
-            tariffStatus: bridgeUnverified ? 'LEGACY_UNVERIFIED' : (p.tariffVerified ? 'OFFICIAL_GAZETTE' : 'UNVERIFIED_DIRECTIONAL_RULE')
+            tariffStatus: bridgeUnverified ? 'UNVERIFIED' : 'SOURCE_TAGGED',
+            tariffSource: verification.tariffSource,
+            tariffEffectiveDate: verification.tariffEffectiveDate,
+            geometryStatus: verification.geometryVerified ? 'VERIFIED' : 'UNVERIFIED_LEGACY_COORDINATE'
           });
           continue;
         }
 
         if (p.type === 'OPEN') {
-          if (!p.tariffVerified) {
+          const verification = getPlazaVerification(p);
+          if (!verification.tariffVerified) {
             events.push({
               seq: seq++,
               systemType: 'UNVERIFIED',
@@ -2129,8 +2141,10 @@
               title: p.name,
               subtitle: `${opInfo.short} · official tariff; gantry coordinate still requires field verification`,
               amountCents: p.rateCents,
-              tariffStatus: 'OFFICIAL_GAZETTE',
-              geometryStatus: 'UNVERIFIED_LEGACY_COORDINATE'
+              tariffStatus: 'SOURCE_TAGGED',
+              tariffSource: verification.tariffSource,
+              tariffEffectiveDate: verification.tariffEffectiveDate,
+              geometryStatus: verification.geometryVerified ? 'VERIFIED' : 'UNVERIFIED_LEGACY_COORDINATE'
             });
           }
         }
@@ -2150,14 +2164,19 @@
       if (sortedCluster.length >= 2 && pEntry.id !== pExit.id) {
         const matrixKey = `${netId}|${pEntry.id}|${pExit.id}`;
         const fareCents = CLOSED_FARE_MAP.get(matrixKey);
-        const tariffVerified = Boolean(pEntry.tariffVerified && pExit.tariffVerified);
+        const entryVerification = getPlazaVerification(pEntry);
+        const exitVerification = getPlazaVerification(pExit);
+        const matrixVerification = CLOSED_MATRIX_VERIFICATION[matrixKey];
+        const tariffVerified = Boolean(entryVerification.tariffVerified && exitVerification.tariffVerified && matrixVerification && matrixVerification.verified === true && matrixVerification.source);
         const viaCount = Math.max(0, sortedCluster.length - 2);
         const viaNote = viaCount > 0 ? ` · ${viaCount} intermediate gantry hit(s)` : '';
 
         if (fareCents === undefined || !tariffVerified) {
           const reason = fareCents === undefined
             ? 'NO EXACT CLASS 1 MATRIX ROW'
-            : 'LEGACY MATRIX ROW NOT RE-VERIFIED AGAINST CURRENT OFFICIAL TARIFF';
+            : (!matrixVerification || matrixVerification.verified !== true
+                ? 'MATRIX ROW HAS NO ROW-LEVEL SOURCE VERIFICATION'
+                : 'ENTRY/EXIT TARIFF NOT VERIFIED');
           events.push({
             seq: seq++,
             systemType: 'UNVERIFIED',
@@ -2168,7 +2187,7 @@
             subtitle: `${opInfo.short} · ${reason} — amount excluded; enter a manual verified toll`,
             amountCents: 0,
             unresolved: true,
-            tariffStatus: fareCents === undefined ? 'MISSING_MATRIX' : 'LEGACY_UNVERIFIED'
+            tariffStatus: fareCents === undefined ? 'MISSING_MATRIX' : 'MATRIX_UNVERIFIED'
           });
         } else {
           events.push({
@@ -2178,9 +2197,11 @@
             operatorName: opInfo.short,
             routeCode: pEntry.code === pExit.code ? pEntry.code : `${pEntry.code}/${pExit.code}`,
             title: `${pEntry.name} → ${pExit.name}`,
-            subtitle: `${opInfo.short} · Official Gazette Class 1 tariff; gantry coordinate still requires field verification${viaNote}`,
+            subtitle: `${opInfo.short} · Row-verified Class 1 matrix tariff; physical gantry geometry remains unverified${viaNote}`,
             amountCents: fareCents,
-            tariffStatus: 'OFFICIAL_GAZETTE',
+            tariffStatus: 'VERIFIED',
+            tariffSource: matrixVerification.source,
+            tariffEffectiveDate: matrixVerification.effectiveDate || '',
             geometryStatus: 'UNVERIFIED_LEGACY_COORDINATE'
           });
         }
@@ -2808,83 +2829,118 @@
   /* =========================================================
      12. ROUTE CALCULATION (HERE ROUTING API v8)
      ========================================================= */
-  function calculateRoute() {
+  async function requestHereRoute(origin, destination, options = {}) {
+    const { mode = 'fast', liveTraffic = true, avoidTolls = false, via = [] } = options;
+    const validPoint = point => point &&
+      Number.isFinite(Number(point.lat)) && Number.isFinite(Number(point.lng)) &&
+      Math.abs(Number(point.lat)) <= 90 && Math.abs(Number(point.lng)) <= 180;
+
+    if (!validPoint(origin) || !validPoint(destination)) {
+      throw new Error('Invalid pickup or destination coordinates.');
+    }
+    if (!['fast','short'].includes(mode)) {
+      throw new Error('Invalid HERE routing mode.');
+    }
+    if (!Array.isArray(via) || via.some(point => !validPoint(point))) {
+      throw new Error('One or more forced corridor waypoints are invalid.');
+    }
+
+    const params = new URLSearchParams();
+    params.set('apiKey', HERE_API_KEY);
+    params.set('transportMode', 'car');
+    params.set('routingMode', mode);
+    params.set('origin', `${Number(origin.lat)},${Number(origin.lng)}`);
+    params.set('destination', `${Number(destination.lat)},${Number(destination.lng)}`);
+    params.set('return', 'polyline,summary');
+    if (liveTraffic) params.set('departureTime', 'now');
+    if (avoidTolls) params.set('avoid[features]', 'tollRoad');
+    for (const point of via) {
+      params.append('via', `${Number(point.lat)},${Number(point.lng)}!passThrough=true`);
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 25000);
+    try {
+      const response = await fetch(`https://router.hereapi.com/v8/routes?${params.toString()}`, {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+        signal: controller.signal
+      });
+      const responseText = await response.text();
+      let body = null;
+      try { body = responseText ? JSON.parse(responseText) : null; } catch (_) {}
+
+      if (!response.ok) {
+        const apiTitle = body && (body.title || body.error_description || body.error || body.cause);
+        const apiDetail = body && (body.cause || body.detail || body.message);
+        const message = [apiTitle, apiDetail].filter(Boolean).join(' — ') || responseText.slice(0, 350) || response.statusText;
+        throw new Error(`HERE Routing HTTP ${response.status}: ${message}`);
+      }
+      if (!body || !Array.isArray(body.routes) || !body.routes.length) {
+        const notice = body && Array.isArray(body.notices)
+          ? body.notices.map(item => item.title || item.code).filter(Boolean).join('; ')
+          : '';
+        throw new Error(notice || 'HERE returned no route for these locations and options.');
+      }
+      return body;
+    } catch (error) {
+      if (error && error.name === 'AbortError') {
+        throw new Error('HERE Routing request timed out after 25 seconds.');
+      }
+      if (error instanceof TypeError) {
+        throw new Error(`Network/CORS failure contacting HERE Routing: ${error.message}`);
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  async function calculateRoute() {
     if (!pickupCoords || !dropoffCoords) return;
 
     const directDistance = calculateHaversineDistance(
-      pickupCoords.lat,
-      pickupCoords.lng,
-      dropoffCoords.lat,
-      dropoffCoords.lng
+      pickupCoords.lat, pickupCoords.lng,
+      dropoffCoords.lat, dropoffCoords.lng
     );
     if (directDistance < 0.02) {
       showError('Pickup and drop-off are almost the same location.');
       return;
     }
-    if (!router) {
-      showError('HERE routing service is unavailable.');
-      return;
-    }
     if (!isApiKeyConfigured()) {
-      showError('Configure your HERE API key before calculating routes.');
+      showError('Set a valid domain-restricted HERE API key in HERE_API_KEY before calculating routes.');
       return;
     }
 
-    const hadPreviousCard = $('result-card').style.display === 'block';
-    invalidateRoute(!hadPreviousCard);
+    invalidateRoute(true);
     const requestId = routeRequestId;
     const origin = {...pickupCoords};
     const destination = {...dropoffCoords};
     const routingMode = activeRoutingMode;
     const useLiveTraffic = $('live-traffic-toggle').checked;
+    const seqConfig = FORCED_CORRIDOR_SEQUENCES[activeCorridorSequence] || FORCED_CORRIDOR_SEQUENCES.AUTO;
 
     setLoading(true);
     clearError();
-    setRouteStatus('Requesting route & evaluating toll events…');
+    setRouteStatus('Requesting HERE route and evaluating Malaysian Class 1 toll events…');
 
-    routeDebounce = setTimeout(() => {
+    try {
+      const result = await requestHereRoute(origin, destination, {
+        mode: routingMode === 'fast' ? 'fast' : 'short',
+        liveTraffic: useLiveTraffic,
+        avoidTolls: routingMode === 'notoll',
+        via: seqConfig.via
+      });
       if (requestId !== routeRequestId) return;
-      const seqConfig = FORCED_CORRIDOR_SEQUENCES[activeCorridorSequence] || FORCED_CORRIDOR_SEQUENCES.AUTO;
-      const params = {
-        routingMode: (routingMode === 'short' || routingMode === 'notoll') ? 'short' : 'fast',
-        transportMode:'car',
-        origin:`${origin.lat},${origin.lng}`,
-        destination:`${destination.lat},${destination.lng}`,
-        departureTime: useLiveTraffic ? 'now' : 'any',
-        return:'polyline,summary'
-      };
-      if (seqConfig.via.length) {
-        params.via = seqConfig.via.map(pt => `${pt.lat},${pt.lng}!passThrough=true`);
-      }
-      if (routingMode === 'notoll') {
-        params['avoid[features]'] = 'tollRoad';
-      }
-
-      router.calculateRoute(
-        params,
-        result => {
-          if (requestId !== routeRequestId) return;
-          setLoading(false);
-          if (!result || !Array.isArray(result.routes) || !result.routes.length) {
-            showError('No route found for the selected locations.',true);
-            return;
-          }
-          try {
-            handleRouteResult(result.routes[0],result.routes.length,requestId);
-          } catch(error) {
-            console.error('Route processing error:',error);
-            showError('Route was returned, but its details could not be processed.',true);
-          }
-        },
-        error => {
-          if (requestId !== routeRequestId) return;
-          setLoading(false);
-          console.error('HERE routing error:',error);
-          const detail = (error && (error.message || error.title)) ? ` (${error.message || error.title})` : '';
-          showError(`Route calculation failed${detail}. Check connection and retry.`,true);
-        }
-      );
-    },180);
+      setLoading(false);
+      handleRouteResult(result.routes[0], result.routes.length, requestId);
+    } catch (error) {
+      if (requestId !== routeRequestId) return;
+      setLoading(false);
+      console.error('HERE Routing API v8 request failed:', error);
+      showError(`Route calculation failed: ${error.message || 'Unknown HERE error'}`, true);
+      setRouteStatus('Routing request was rejected or could not be completed. Check the detailed error above.');
+    }
   }
 
   /* =========================================================
@@ -3102,31 +3158,31 @@
     const minimumFareCents = toCents(settings.minimumFare);
     const transportFareCents = Math.max(minimumFareCents,transportSubtotalCents);
 
-    const tollCents = routeData.tollResult.totalTollCents;
+    const tollCents = Math.max(0, Math.round(routeData.tollResult.totalTollCents || 0));
     const rawTollTotal = routeData.rawTollTotal ?? fromCents(tollCents);
     const isManualToll = Boolean(routeData.isManualToll);
+    const unresolvedTollCount = isManualToll ? 0 : (routeData.tollResult.unresolvedEvents || 0);
     const exactGrandTotalCents = transportFareCents + tollCents;
 
-    const customerFareOnlyCents = roundCentsToUnit(transportFareCents,settings.roundingUnit);
-    const customerTotalInclTollsCents = settings.tollQuoteMode === 'include'
-      ? roundCentsToUnit(exactGrandTotalCents,settings.roundingUnit)
-      : customerFareOnlyCents + tollCents;
-
+    // Toll is a pass-through: rounding applies to transport fare only and never changes the toll amount.
+    const customerFareOnlyCents = roundCentsToUnit(transportFareCents, settings.roundingUnit);
+    const customerTotalInclTollsCents = customerFareOnlyCents + tollCents;
     const headlineDisplayCents = settings.tollQuoteMode === 'include'
       ? customerTotalInclTollsCents
       : customerFareOnlyCents;
 
+    // Commission is charged only on the quoted transport component, never on tolls.
+    const commissionBaseCents = customerFareOnlyCents;
     const adminThresholdCents = toCents(settings.adminFlatThreshold);
-    const usesFlatCommission = transportFareCents <= adminThresholdCents;
-
+    const usesFlatCommission = commissionBaseCents <= adminThresholdCents;
     const proposedAdminCents = usesFlatCommission
       ? toCents(settings.adminMinimum)
-      : Math.round(transportFareCents * settings.adminPercent / 100);
-    const adminDeductionCents = Math.min(transportFareCents,proposedAdminCents);
+      : Math.round(commissionBaseCents * settings.adminPercent / 100);
+    const adminDeductionCents = Math.min(commissionBaseCents, proposedAdminCents);
 
-    const driverFareEarningsCents = Math.max(0,transportFareCents - adminDeductionCents);
-    const driverAmountAfterDeductionCents = Math.max(0,customerTotalInclTollsCents - adminDeductionCents);
-    const roundingAdjustmentCents = customerTotalInclTollsCents - exactGrandTotalCents;
+    const driverFareEarningsCents = Math.max(0, commissionBaseCents - adminDeductionCents);
+    const driverAmountAfterDeductionCents = driverFareEarningsCents + tollCents;
+    const roundingAdjustmentCents = customerFareOnlyCents - transportFareCents;
 
     $('urban-surcharge-row').style.display = urbanSurchargeCents > 0 ? 'flex' : 'none';
     $('urban-surcharge-label').textContent = urban.label ? `Urban / POI surcharge (${urban.label})` : 'Urban / POI surcharge';
@@ -3147,9 +3203,9 @@
     $('calc-transport-fare').textContent = moneyFromCents(transportFareCents);
     $('calc-toll-total').textContent = moneyFromCents(tollCents) +
       ((routeData.tollResult.unresolvedEvents || 0) && !isManualToll ? ' + unverified' : '');
-    $('calc-grand').textContent = moneyFromCents(exactGrandTotalCents);
+    $('calc-grand').textContent = moneyFromCents(exactGrandTotalCents) + (unresolvedTollCount ? ' + unresolved' : '');
     $('calc-customer-fare-only').textContent = moneyFromCents(customerFareOnlyCents);
-    $('calc-customer-total').textContent = moneyFromCents(customerTotalInclTollsCents);
+    $('calc-customer-total').textContent = moneyFromCents(customerTotalInclTollsCents) + (unresolvedTollCount ? ' + unresolved' : '');
     $('calc-deduction').textContent = `-${moneyFromCents(adminDeductionCents)}`;
     $('driver-fare-net').textContent = moneyFromCents(driverFareEarningsCents);
     $('driver-net-fare').textContent = moneyFromCents(driverAmountAfterDeductionCents);
@@ -3161,13 +3217,12 @@
     const tollQualityNote = unresolvedCount
       ? ` TOLL NOT FULLY RESOLVED: ${unresolvedCount} toll candidate(s) have no verified current Class 1 tariff; these amounts are excluded.`
       : ' Toll result is a provisional geometric registry match; plaza coordinates/radii are not field-survey verified, and unregistered plazas or unverified tariffs may be missing.';
-    const knownCoverageGaps = ' Known registry gaps: Tanjakan Bestari Perdana (SDE), Lanchang, Chenor, Sri Jaya and Pelabuhan Kuantan; their current physical gantry records are not fully represented/verified here.';
-    const onlineRoutingNote = ' Routing/geocoding still requires internet and HERE Maps; this file is not a fully offline navigation/routing app.';
     $('fare-policy-note').textContent =
       `Minimum transport fare: ${money(settings.minimumFare)}. ` +
-      `Admin commission: ${settings.adminPercent}% of transport fare (tolls excluded from commission), ` +
+      `Admin commission: ${settings.adminPercent}% of rounded transport fare only (tolls excluded), ` +
       `or ${money(settings.adminMinimum)} at or below ${money(settings.adminFlatThreshold)}. ` +
-      `Rounding adjustment: ${moneyFromCents(roundingAdjustmentCents)}.${manualNote}${tollQualityNote}`;
+      `Tolls are passed through at the detected/entered amount without fare rounding. ` +
+      `Transport rounding adjustment: ${moneyFromCents(roundingAdjustmentCents)}.${manualNote}${tollQualityNote}`;
 
     $('result-card').style.display = 'block';
 
@@ -3187,6 +3242,7 @@
       transportFare:fromCents(transportFareCents),
       tollTotal:fromCents(tollCents),
       rawTollTotal,
+      unresolvedTollCount,
       isManualToll,
       tollEvents:routeData.tollResult.events.map(ev => ({
         ...ev,
@@ -3258,27 +3314,29 @@
      ========================================================= */
   function customerQuoteText(data) {
     const tollSummary = data.isManualToll
-      ? `Tolls (driver-entered): ${money(data.tollTotal)}`
+      ? `Tolls (driver-entered pass-through): ${money(data.tollTotal)}`
       : (data.tollTotal > 0
-          ? `Matched Class 1 tolls (registry): ${money(data.tollTotal)} — verify against actual TNG transaction`
-          : 'No toll plaza matched in local registry — this does NOT confirm a toll-free route');
-    const tollWarning = data.unresolvedTollCount > 0
-      ? `UNVERIFIED TOLL: ${data.unresolvedTollCount} candidate(s) lack an exact Class 1 entry/exit tariff. Toll amount excluded from total.`
-      : 'Registry coverage, physical gantry coordinates/capture radii and legacy tariff dates are not field-verified; actual toll may differ.';
+          ? `Verified/eligible registry toll subtotal: ${money(data.tollTotal)}`
+          : 'Known registry toll subtotal: RM 0.00 (no verified charge matched; this is not proof of a toll-free route)');
+    const unresolvedLine = data.unresolvedTollCount > 0
+      ? `WARNING: ${data.unresolvedTollCount} toll event(s) remain unverified. Their charges are excluded; actual total may be higher.`
+      : 'Toll amount is subject to actual operator/TNG transaction and registry coverage.';
     const totalLine = data.settingsSnapshot.tollQuoteMode === 'include'
-      ? `*Transport + matched toll subtotal: ${money(data.customerTotal)}* (unresolved tolls excluded)`
-      : `*Transport fare: ${money(data.customerFareOnly)}* + *Matched toll subtotal: ${money(data.tollTotal)}*`;
-
+      ? `*Known customer total (transport + toll pass-through): ${money(data.customerTotal)}*`
+      : `Transport fare: ${money(data.customerFareOnly)}
+Toll pass-through: ${money(data.tollTotal)}
+*Known customer total: ${money(data.customerTotal)}*`;
     return [
       '*TRIP FARE QUOTATION*',
       `From: ${data.pickup}`,
       `To: ${data.dropoff}`,
-      `Est. Distance: ${data.distance.toFixed(1)} km (~${formatDuration(data.duration)})`,
+      `Estimated distance: ${data.distance.toFixed(1)} km (~${formatDuration(data.duration)})`,
+      `Transport fare: ${money(data.customerFareOnly)}`,
       tollSummary,
-      tollWarning,
-      'Known database gaps: some 2026 SDE/LPT1 plazas are not fully mapped. Physical gantry coordinates/capture radii also need field survey. Confirm actual tolls using the current LLM schedule/TNG transaction.',
+      unresolvedLine,
       totalLine,
-      '_Cashless (TnG eWallet / DuitNow QR) preferred._'
+      '_Commission is not added to tolls. Tolls are passed through separately from transport fare._',
+      '_Cashless (TNG eWallet / DuitNow QR) preferred._'
     ].join('\n');
   }
 
@@ -3326,12 +3384,14 @@
       'Known gaps: Tanjakan Bestari Perdana (SDE), Lanchang, Chenor, Sri Jaya and Pelabuhan Kuantan are not fully mapped/verified. All legacy gantry coordinates/radii require field survey.',
       ...(opLines.length ? ['Operator Subtotals:', ...opLines] : []),
       '------------------------------------------------',
-      `Exact calculated total (incl. tolls): ${money(data.exactTotal)}`,
-      `Quotation rounding adjustment: ${money(data.roundingAdjustment)}`,
-      `CUSTOMER FARE ONLY: ${money(data.customerFareOnly)}`,
-      `CUSTOMER TOTAL (INCL. TOLLS): ${money(data.customerTotal)}`,
+      `Unrounded transport + toll subtotal: ${money(data.exactTotal)}`,
+      `Transport fare rounding adjustment: ${money(data.roundingAdjustment)}`,
+      `Commission base (rounded transport fare only): ${money(data.customerFareOnly)}`,
+      `Toll pass-through (commission-exempt): ${money(data.tollTotal)}`,
+      `CUSTOMER TRANSPORT FARE: ${money(data.customerFareOnly)}`,
+      `KNOWN CUSTOMER TOTAL (MATCHED TOLLS ONLY): ${money(data.customerTotal)}${data.unresolvedTollCount ? ' + UNRESOLVED TOLLS' : ''}`,
       '------------------------------------------------',
-      `Admin commission (on fare): -${money(data.adminDeduction)}`,
+      `Admin commission (transport fare only): -${money(data.adminDeduction)}`, 
       `Commission method: ${data.usesFlatCommission ? 'Flat commission' : 'Percentage commission'}`,
       `Driver transport earnings: ${money(data.driverFareEarnings)}`,
       `Driver collection after commission: ${money(data.driverAmountAfterDeduction)}`,
@@ -3403,7 +3463,7 @@
         return false;
       }
       if (!isApiKeyConfigured()) {
-        setRouteStatus('Setup required: set YOUR_RESTRICTED_HERE_API_KEY to a valid domain-restricted key for online map services.');
+        setRouteStatus('Setup required: replace HERE_API_KEY with a valid domain-restricted HERE API key.');
         return false;
       }
       platform = new H.service.Platform({apikey:HERE_API_KEY});
@@ -3422,7 +3482,6 @@
       });
       new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
       ui = H.ui.UI.createDefault(map,layers);
-      router = platform.getRoutingService(null,8);
       return true;
     } catch(error) {
       console.error('Map initialisation error:',error);
@@ -3565,7 +3624,7 @@
     bindEvents();
     initMap();
     if (!isApiKeyConfigured()) {
-      setRouteStatus('Setup required: set YOUR_RESTRICTED_HERE_API_KEY to your domain-restricted HERE key.');
+      setRouteStatus('Setup required: replace HERE_API_KEY with your domain-restricted HERE key.');
     }
   }
 
