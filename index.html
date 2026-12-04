@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with gantry-anchored toll sequencing">
-<title>Rideshare MY Personal Edition v6.0.0</title>
+<title>Rideshare MY Personal Edition v6.1.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -476,6 +476,17 @@
     margin-bottom:8px;
     line-height:1.35;
   }
+  .toll-warning-banner {
+    font-size:10px;
+    font-weight:600;
+    color:#ffcc80;
+    background:#3e2723;
+    border:1px solid #8d6e63;
+    border-radius:6px;
+    padding:5px 8px;
+    margin-bottom:8px;
+    line-height:1.35;
+  }
   .toll-leg-title {
     font-size:10px;
     font-weight:700;
@@ -727,7 +738,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.0.0</span>
+      <span class="version">PERSONAL EDITION v6.1.0</span>
     </div>
 
     <!-- QUICK PINS, PRESETS & RECENT ROUTES -->
@@ -763,18 +774,18 @@
 
     <!-- ROUTING CONTROLS -->
     <div class="route-controls">
-      <button class="mode-btn active" id="btn-mode-fast" type="button">
-        ⚡ Fastest
+      <button class="mode-btn active" id="btn-mode-fast" type="button" title="Select highest-speed expressway corridor (km/h)">
+        ⚡ Fastest (km/h)
       </button>
-      <button class="mode-btn" id="btn-mode-short" type="button">
-        📏 Shortest
+      <button class="mode-btn" id="btn-mode-short" type="button" title="Select minimum-distance route (km)">
+        📏 Shortest (km)
       </button>
       <button class="mode-btn" id="btn-avoid-tolls" type="button" title="Toggle toll-free routing">
         🛣️ Tolls: ON
       </button>
     </div>
 
-    <div id="loading-msg">Calculating car route &amp; Class 1 tolls…</div>
+    <div id="loading-msg">Comparing car routes by km &amp; Class 1 tolls…</div>
     <div id="error-msg" role="alert"></div>
     <div class="status-line" aria-live="polite">
       <span id="route-status"></span>
@@ -788,8 +799,8 @@
         <button class="pin-trip-btn" id="pin-trip-btn" type="button" title="Pin this route for quick reuse">📌 Pin Route</button>
       </div>
       <div class="fare-meta">
-        <span id="fare-distance">0 km</span>
-        <span id="fare-duration">0 mins</span>
+        <span id="fare-distance">0.0 km</span>
+        <span id="fare-speed">0 km/h</span>
         <span id="fare-toll-badge">Tolls: RM 0.00</span>
       </div>
 
@@ -800,7 +811,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 Car (TnG / SmartTAG) gantry-anchored sequence from Origin → Destination (MYR). Closed networks (PLUS, NKVE, ELITE, WCE, SKVE, LEKAS, LPT) are consolidated into single entry-to-exit ticket charges without double-counting intermediate gantries.
+          Class 1 Car (TnG / SmartTAG) gantry-anchored sequence from Origin → Destination (MYR). Highway-code validated matching prevents adjacent ramps from mis-triggering; unverified HERE toll estimates are flagged for driver review.
         </p>
       </details>
 
@@ -935,7 +946,7 @@
     </details>
 
     <p class="small-muted">
-      Estimates are indicative. Final fares and toll charges depend on actual traffic, routing, and gantry rates.
+      Estimates are indicative. Final fares and toll charges depend on actual route selection and gantry rates.
     </p>
   </main>
 </div>
@@ -947,7 +958,7 @@
   /* =========================================================
      1. CONFIGURATION, PRESETS & VERIFIED CLASS 1 CAR TOLL DATA
      ========================================================= */
-  const APP_VERSION = '6.0.0';
+  const APP_VERSION = '6.1.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -972,6 +983,17 @@
   const MAX_VIA_STOPS = 5;
 
   const PRESET_CORRIDORS = [
+    {
+      id:'preset-setia-klcc',
+      tag:'Setia City → KLCC',
+      pickupLabel:'Setia City Residences, 40170 Shah Alam, Selangor, Malaysia',
+      dropoffLabel:'Kuala Lumpur City Centre (KLCC), 50088 Kuala Lumpur, Malaysia',
+      pickupCoords:{lat:3.111774,lng:101.458580},
+      dropoffCoords:{lat:3.146642,lng:101.695845},
+      pickupCategories:[],
+      dropoffCategories:[{name:'Shopping Centre'}],
+      viaStops:[]
+    },
     {
       id:'preset-puchong-kselangor',
       tag:'Puchong → IPD Kuala Selangor',
@@ -2086,8 +2108,47 @@
   }
 
   /* =========================================================
-     11. ROUTE & TOLL CALCULATION (HERE ROUTING API v8 · CAR ONLY)
+     11. ROUTE & TOLL CALCULATION (KM & SPEED RANKED · CAR ONLY)
      ========================================================= */
+  function getRouteMetrics(route) {
+    const sections = Array.isArray(route && route.sections) ? route.sections : [];
+    let meters = 0;
+    let seconds = 0;
+    for (const sec of sections) {
+      meters += Number(sec.summary && sec.summary.length || 0);
+      seconds += Number(sec.summary && sec.summary.duration || 0);
+    }
+    const km = meters / 1000;
+    const hours = seconds / 3600;
+    const avgKmh = km > 0 && hours > 0 ? km / hours : 0;
+    return { meters, seconds, km, avgKmh, valid: sections.length > 0 && km > 0 };
+  }
+
+  function pickRouteByKmAndSpeed(routes, mode) {
+    const candidates = (Array.isArray(routes) ? routes : [])
+      .map(route => ({ route, metrics: getRouteMetrics(route) }))
+      .filter(entry => entry.metrics.valid);
+
+    if (!candidates.length) return null;
+
+    // Sort deterministically by distance (km) ascending first
+    candidates.sort((a, b) => a.metrics.km - b.metrics.km);
+
+    if (mode === 'short') {
+      return candidates[0].route;
+    }
+
+    // 'Fastest' (km/h & expressway-favoring): pick highest average speed (km/h);
+    // if within 1 km/h, prefer the higher-speed expressway corridor (larger km)
+    return candidates.reduce((best, curr) => {
+      const speedDiff = curr.metrics.avgKmh - best.metrics.avgKmh;
+      if (Math.abs(speedDiff) < 1.0) {
+        return curr.metrics.km > best.metrics.km ? curr : best;
+      }
+      return speedDiff > 0 ? curr : best;
+    }, candidates[0]).route;
+  }
+
   function calculateRoute() {
     if (!pickupCoords || !dropoffCoords) return;
 
@@ -2118,7 +2179,11 @@
 
     setLoading(true);
     clearError();
-    setRouteStatus('Requesting car route & Class 1 gantry tolls…');
+    setRouteStatus(
+      routingMode === 'short'
+        ? 'Comparing candidate routes by distance (min km)…'
+        : 'Comparing candidate routes by speed (highest km/h)…'
+    );
 
     routeDebounce = setTimeout(async () => {
       if (requestId !== routeRequestId) return;
@@ -2126,7 +2191,8 @@
       try {
         const url = new URL('https://router.hereapi.com/v8/routes');
         url.searchParams.set('transportMode','car');
-        url.searchParams.set('routingMode',routingMode);
+        url.searchParams.set('routingMode',routingMode === 'short' ? 'short' : 'fast');
+        url.searchParams.set('alternatives','3');
         url.searchParams.set('origin',`${origin.lat.toFixed(6)},${origin.lng.toFixed(6)}`);
         url.searchParams.set('destination',`${destination.lat.toFixed(6)},${destination.lng.toFixed(6)}`);
         url.searchParams.set('departureTime',new Date().toISOString());
@@ -2159,7 +2225,8 @@
           return;
         }
 
-        handleRouteResult(result.routes[0],result,requestId);
+        const chosenRoute = pickRouteByKmAndSpeed(result.routes, routingMode) || result.routes[0];
+        handleRouteResult(chosenRoute, result, requestId, result.routes.length);
       } catch(error) {
         if (requestId !== routeRequestId) return;
         setLoading(false);
@@ -2227,17 +2294,35 @@
     return bestPt ? {point:bestPt,distKm:bestDist} : null;
   }
 
-  function matchNearestKnownPlaza(point, consumedPlazaIds, maxRadiusKm = 0.85) {
+  function normalizeHighwayCode(raw) {
+    const s = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!s) return '';
+    const match = s.match(/\b(E\d+|AH\d+|GENTING)\b/);
+    return match ? match[1] : s;
+  }
+
+  function matchNearestKnownPlaza(point, consumedPlazaIds, maxRadiusKm = 0.85, allowedHighwayCodes = null) {
     if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return null;
+    const allowedSet = allowedHighwayCodes && allowedHighwayCodes.size
+      ? new Set(Array.from(allowedHighwayCodes).map(normalizeHighwayCode).filter(Boolean))
+      : null;
+
     let best = null;
-    let bestDist = Infinity;
+    let bestScore = Infinity;
+
     for (const plaza of KNOWN_MY_TOLL_PLAZAS) {
       if (consumedPlazaIds.has(plaza.id)) continue;
       if (!Number.isFinite(plaza.lat) || !Number.isFinite(plaza.lng)) continue;
       const d = calculateHaversineDistance(point.lat,point.lng,plaza.lat,plaza.lng);
       const limit = Math.max(maxRadiusKm, plaza.radiusKm || 0.75);
-      if (d <= limit && d < bestDist) {
-        bestDist = d;
+      if (d > limit) continue;
+
+      const plazaCode = normalizeHighwayCode(plaza.highwayCode);
+      const codeMismatch = allowedSet && plazaCode && !allowedSet.has(plazaCode);
+      const score = d + (codeMismatch ? 2.5 : 0);
+
+      if (score < bestScore) {
+        bestScore = score;
         best = plaza;
       }
     }
@@ -2337,14 +2422,22 @@
         const rawFareName = chosenFare && chosenFare.name ? chosenFare.name.trim() : '';
         const hereAmountRm = chosenFare ? Number(chosenFare.price.value || 0) : 0;
 
-        // 1. Extract exact gantry coordinates from HERE tollCollectionLocations if present
+        const interval = spanIntervalMap.get(tIdx) || null;
+        const spanHighwayCodes = new Set();
+        if (interval && interval.routeNumbers) {
+          interval.routeNumbers.forEach(r => {
+            const norm = normalizeHighwayCode(r);
+            if (norm) spanHighwayCodes.add(norm);
+          });
+        }
+
         const booths = Array.isArray(tollObj.tollCollectionLocations) ? tollObj.tollCollectionLocations : [];
         const boothHits = [];
         booths.forEach(b => {
           const loc = b && (b.location || b.position || b);
           if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
             const proj = projectPointOntoPolyline(loc, sectionPoints);
-            const matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 0.90);
+            const matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 0.90, spanHighwayCodes);
             boothHits.push({
               boothName:b.name || '',
               lat:loc.lat,
@@ -2356,8 +2449,6 @@
         });
         boothHits.sort((a, b) => (a.cumKm ?? 0) - (b.cumKm ?? 0));
 
-        // 2. Fallback to span spatial interval if tollCollectionLocations was omitted
-        const interval = spanIntervalMap.get(tIdx) || null;
         let localKm = null;
         if (boothHits.length && Number.isFinite(boothHits[boothHits.length - 1].cumKm)) {
           localKm = boothHits[boothHits.length - 1].cumKm;
@@ -2367,13 +2458,12 @@
           localKm = sectionTotalKm * ((tIdx + 0.5) / Math.max(1, sectionTolls.length));
         }
 
-        // If no boothHits matched a known plaza, check the polyline point at localKm
         let directPlaza = boothHits.find(h => h.matchedPlaza)?.matchedPlaza || null;
         if (!directPlaza && sectionPoints.length) {
           const nearestPolyPt = sectionPoints.reduce((best, pt) =>
             Math.abs(pt.cumKm - localKm) < Math.abs(best.cumKm - localKm) ? pt : best
           , sectionPoints[0]);
-          directPlaza = matchNearestKnownPlaza(nearestPolyPt, consumedPlazaIds, 0.85);
+          directPlaza = matchNearestKnownPlaza(nearestPolyPt, consumedPlazaIds, 0.85, spanHighwayCodes);
         }
 
         const routeTags = interval ? Array.from(interval.routeNumbers).join(' ') : '';
@@ -2385,7 +2475,7 @@
         let resolvedPlazaName = '';
         let resolvedSystemName = !isGenericSystem(rawSystemName)
           ? rawSystemName.trim()
-          : (directPlaza ? directPlaza.system : (routeTags ? `Highway ${routeTags}` : 'Highway Toll'));
+          : (directPlaza ? directPlaza.system : (routeTags ? `Highway ${routeTags}` : 'Expressway Segment'));
         let tollType = closedGroup ? 'closed' : (directPlaza ? directPlaza.type : 'open');
         let finalCents = toCents(hereAmountRm);
         let tariffVerified = false;
@@ -2407,7 +2497,6 @@
           resolvedPlazaName = directPlaza.name;
           resolvedSystemName = directPlaza.system;
           tollType = directPlaza.type;
-          // Use verified Class 1 TnG tariff when available for open plazas
           if (directPlaza.type === 'open' && Number.isFinite(directPlaza.tngClass1)) {
             finalCents = toCents(directPlaza.tngClass1);
             tariffVerified = true;
@@ -2442,9 +2531,6 @@
 
     rawItems.sort((a, b) => a.sequenceKm - b.sequenceKm);
 
-    // Consolidate consecutive closed-system segments on the same leg & network:
-    // In Malaysian closed networks (PLUS/NKVE/ELITE), HERE sometimes emits an entry-gantry event
-    // AND an exit-gantry event. Avoid double-counting by taking the ticketed exit charge when split.
     const consolidated = [];
     for (const item of rawItems) {
       const prev = consolidated[consolidated.length - 1];
@@ -2462,23 +2548,40 @@
         prev.plazaName = entryShort && exitShort && entryShort !== exitShort
           ? `${entryShort} → ${exitShort} (Closed Ticket)`
           : `${exitShort || entryShort} (Closed Ticket)`;
-        // If one segment is a small entry-ramp gate (<= RM 2.50) and the adjacent segment is the main closed-ticket fare,
-        // keep the main closed-ticket fare instead of double-charging entry + exit.
         if (prev.amountCents > 0 && item.amountCents > 0) {
           prev.amountCents = Math.max(prev.amountCents, item.amountCents);
         } else {
           prev.amountCents += item.amountCents;
         }
         prev.priced = prev.priced || item.priced;
-        prev.sequenceKm = item.sequenceKm;
+        prev.tariffVerified = prev.tariffVerified || item.tariffVerified;
+        prev.sequenceKm = Math.max(prev.sequenceKm, item.sequenceKm);
+      } else if (
+        prev &&
+        prev.legIndex === item.legIndex &&
+        Math.abs(item.sequenceKm - prev.sequenceKm) < 0.35
+      ) {
+        if (item.tariffVerified && !prev.tariffVerified) {
+          prev.plazaName = item.plazaName;
+          prev.systemName = item.systemName;
+          prev.tollType = item.tollType;
+          prev.tariffVerified = true;
+          prev.amountCents = item.amountCents;
+        } else if (item.amountCents > prev.amountCents && !prev.tariffVerified) {
+          prev.amountCents = item.amountCents;
+        }
+        prev.sequenceKm = Math.max(prev.sequenceKm, item.sequenceKm);
       } else {
-        consolidated.push({...item});
+        const adjustedKm = prev && item.sequenceKm < prev.sequenceKm ? prev.sequenceKm : item.sequenceKm;
+        consolidated.push({...item, sequenceKm:adjustedKm});
       }
     }
 
     let runningCents = 0;
+    let unverifiedCount = 0;
     const items = consolidated.map((item, idx) => {
       runningCents += item.amountCents;
+      if (item.priced && !item.tariffVerified) unverifiedCount++;
       return {
         ...item,
         stepNumber:idx + 1,
@@ -2491,6 +2594,7 @@
       totalTollCents:runningCents,
       plazaCount:items.length,
       unpricedCount,
+      unverifiedCount,
       hasMultipleLegs:sections.length > 1
     };
   }
@@ -2520,6 +2624,13 @@
     dirBanner.className = 'toll-direction-banner';
     dirBanner.textContent = `Direction: ${originShort} ➔ ${destShort} (Class 1 Car · TnG)`;
     listEl.appendChild(dirBanner);
+
+    if (tollSummary.unverifiedCount > 0) {
+      const warnBanner = document.createElement('div');
+      warnBanner.className = 'toll-warning-banner';
+      warnBanner.textContent = `⚠️ ${tollSummary.unverifiedCount} toll segment(s) use unverified HERE modeled rates. Verify against actual TnG/RFID gantry deductions.`;
+      listEl.appendChild(warnBanner);
+    }
 
     let currentLeg = -1;
     tollSummary.items.forEach(item => {
@@ -2576,15 +2687,15 @@
         : 'toll-type-badge';
       typeBadge.textContent = item.tollType === 'closed'
         ? 'Closed (Entry→Exit)'
-        : 'Open Plaza';
+        : 'Open / Segment';
       tagsRow.appendChild(typeBadge);
 
-      if (item.tariffVerified) {
-        const verBadge = document.createElement('span');
-        verBadge.className = 'toll-type-badge verified';
-        verBadge.textContent = 'Verified TnG';
-        tagsRow.appendChild(verBadge);
-      }
+      const statusBadge = document.createElement('span');
+      statusBadge.className = item.tariffVerified
+        ? 'toll-type-badge verified'
+        : 'toll-type-badge closed';
+      statusBadge.textContent = item.tariffVerified ? 'Verified TnG' : 'Unverified Est.';
+      tagsRow.appendChild(statusBadge);
 
       left.appendChild(tagsRow);
 
@@ -2610,23 +2721,16 @@
     });
   }
 
-  function handleRouteResult(route,rawResult,requestId) {
+  function handleRouteResult(route,rawResult,requestId,candidateCount=1) {
     if (requestId !== routeRequestId) return;
     const sections = Array.isArray(route.sections) ? route.sections : [];
     if (!sections.length) {
       throw new Error('Route contains no sections.');
     }
 
-    let distanceMeters = 0;
-    let durationSeconds = 0;
-    sections.forEach(section => {
-      distanceMeters += Number(section.summary && section.summary.length || 0);
-      durationSeconds += Number(section.summary && section.summary.duration || 0);
-    });
-
-    const distanceKm = distanceMeters / 1000;
+    const { km: distanceKm, seconds: durationSeconds, avgKmh, valid } = getRouteMetrics(route);
     const durationMins = durationSeconds / 60;
-    if (!(distanceKm > 0) || !Number.isFinite(durationMins) || durationMins < 0) {
+    if (!valid || !Number.isFinite(durationMins) || durationMins < 0) {
       throw new Error('Invalid route summary.');
     }
 
@@ -2656,6 +2760,7 @@
     const calculation = processCalculations({
       distance:distanceKm,
       duration:durationMins,
+      avgKmh,
       sectionsCount:sections.length,
       tollSummary
     });
@@ -2666,8 +2771,12 @@
 
     const noticesCount = Array.isArray(rawResult.notices) ? rawResult.notices.length : 0;
     const noticeSuffix = noticesCount ? ` · ${noticesCount} routing notice` : '';
+    const modeSummary = activeRoutingMode === 'short'
+      ? `Shortest (${distanceKm.toFixed(1)} km)`
+      : `Fastest (${avgKmh.toFixed(0)} km/h · ${distanceKm.toFixed(1)} km)`;
+
     setRouteStatus(
-      `Car route calculated · ${sections.length} leg(s) · ${tollSummary.plazaCount} toll(s) · ${activeRoutingMode === 'fast' ? 'Fastest' : 'Shortest'}${noticeSuffix}`
+      `${modeSummary} across ${candidateCount} route(s) · ${tollSummary.plazaCount} toll(s)${noticeSuffix}`
     );
   }
 
@@ -2724,7 +2833,7 @@
 
     $('total-fare').textContent = moneyFromCents(customerTotalCents);
     $('fare-distance').textContent = `${routeData.distance.toFixed(1)} km`;
-    $('fare-duration').textContent = formatDuration(routeData.duration);
+    $('fare-speed').textContent = `${(routeData.avgKmh || 0).toFixed(0)} km/h`;
     $('calc-distance-fare').textContent = moneyFromCents(distanceFareCents);
     $('calc-urban-surcharge').textContent = moneyFromCents(urbanSurchargeCents);
     $('calc-hill-surcharge').textContent = moneyFromCents(hillSurchargeCents);
@@ -2754,6 +2863,7 @@
       dropoff:$('dropoff').value.trim(),
       distance:routeData.distance,
       duration:routeData.duration,
+      avgKmh:routeData.avgKmh || 0,
       distanceFare:fromCents(distanceFareCents),
       urbanSurcharge:fromCents(urbanSurchargeCents),
       urbanLabel:urban.label,
@@ -2783,18 +2893,7 @@
   }
 
   /* =========================================================
-     14. DURATION FORMATTING
-     ========================================================= */
-  function formatDuration(minutes) {
-    const totalMinutes = Math.max(0,Math.round(Number(minutes) || 0));
-    if (totalMinutes < 60) return `${totalMinutes} mins`;
-    const hours = Math.floor(totalMinutes / 60);
-    const mins = totalMinutes % 60;
-    return `${hours} hr ${mins} mins`;
-  }
-
-  /* =========================================================
-     15. CUSTOMER QUOTE & DRIVER RECEIPT GENERATION
+     14. CUSTOMER QUOTE & DRIVER RECEIPT GENERATION
      ========================================================= */
   function customerQuoteText(data) {
     const lines = [
@@ -2805,7 +2904,7 @@
       data.viaLabels.forEach((v,i) => lines.push(`Stop ${i + 1}: ${v}`));
     }
     lines.push(`To: ${data.dropoff}`);
-    lines.push(`Est. Distance: ${data.distance.toFixed(1)} km (~${formatDuration(data.duration)})`);
+    lines.push(`Est. Distance: ${data.distance.toFixed(1)} km`);
     if (data.tollIncludedInQuote) {
       lines.push(`Est. Highway Tolls: ${money(data.tollTotal)} (${data.tollItems.length} charge${data.tollItems.length === 1 ? '' : 's'})`);
     } else if (data.tollTotal > 0) {
@@ -2831,9 +2930,8 @@
     }
     lines.push(
       `To: ${data.dropoff}`,
-      `Distance: ${data.distance.toFixed(1)} km`,
-      `Estimated duration: ${formatDuration(data.duration)}`,
-      `Route mode: ${data.routingMode === 'fast' ? 'Fastest' : 'Shortest'}${data.avoidTolls ? ' (Avoid Tolls)' : ''}`,
+      `Distance: ${data.distance.toFixed(1)} km (${data.avgKmh.toFixed(0)} km/h avg)`,
+      `Route mode: ${data.routingMode === 'fast' ? 'Fastest (km/h)' : 'Shortest (km)'}${data.avoidTolls ? ' (Avoid Tolls)' : ''}`,
       '------------------------------------------------',
       `Distance fare: ${money(data.distanceFare)}`,
       `Urban / POI surcharge: ${money(data.urbanSurcharge)}`,
@@ -2849,7 +2947,8 @@
     if (data.tollItems.length) {
       data.tollItems.forEach(t => {
         const amt = t.priced ? money(fromCents(t.amountCents)) : 'N/A';
-        lines.push(`  ${t.stepNumber}. ${t.plazaName} [${t.systemName} @ km ${t.sequenceKm.toFixed(1)}]: ${amt}`);
+        const tag = t.tariffVerified ? 'Verified' : 'Unverified Est.';
+        lines.push(`  ${t.stepNumber}. ${t.plazaName} [${t.systemName} @ km ${t.sequenceKm.toFixed(1)} · ${tag}]: ${amt}`);
       });
     }
 
@@ -2870,7 +2969,7 @@
   }
 
   /* =========================================================
-     16. CLIPBOARD & WHATSAPP DISPATCH
+     15. CLIPBOARD & WHATSAPP DISPATCH
      ========================================================= */
   async function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
@@ -2921,7 +3020,7 @@
   }
 
   /* =========================================================
-     17. MAP INITIALISATION
+     16. MAP INITIALISATION
      ========================================================= */
   function initMap() {
     try {
@@ -2956,7 +3055,7 @@
   }
 
   /* =========================================================
-     18. EVENT BINDING
+     17. EVENT BINDING
      ========================================================= */
   function bindEvents() {
     setupAutocomplete('pickup');
@@ -3021,7 +3120,7 @@
   }
 
   /* =========================================================
-     19. APPLICATION STARTUP
+     18. APPLICATION STARTUP
      ========================================================= */
   function boot() {
     populateSettingsForm();
