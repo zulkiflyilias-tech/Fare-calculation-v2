@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with gantry-anchored toll sequencing">
-<title>Rideshare MY Personal Edition v6.1.0</title>
+<title>Rideshare MY Personal Edition v6.2.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -378,6 +378,7 @@
     justify-content:space-between;
     align-items:center;
     margin-bottom:2px;
+    gap:8px;
   }
   .fare-header {
     font-size:27px;
@@ -395,6 +396,36 @@
     cursor:pointer;
   }
   .pin-trip-btn:hover {background:#3a3a3c}
+  .pin-inline-bar {
+    display:none;
+    gap:6px;
+    align-items:center;
+    margin:6px 0 8px;
+    background:#262629;
+    padding:6px 8px;
+    border-radius:8px;
+    border:1px solid #3a3a3c;
+  }
+  .pin-inline-bar input {
+    flex:1;
+    min-width:0;
+    background:#1c1c1e;
+    border:1px solid #48484a;
+    color:#fff;
+    border-radius:6px;
+    padding:5px 8px;
+    font-size:12px;
+  }
+  .pin-inline-bar button {
+    border:0;
+    border-radius:6px;
+    padding:5px 9px;
+    font-size:11px;
+    font-weight:650;
+    cursor:pointer;
+  }
+  .pin-inline-save {background:var(--primary);color:#fff}
+  .pin-inline-cancel {background:#3a3a3c;color:#e5e5ea}
   .fare-meta {
     font-size:12px;
     color:#e5e5ea;
@@ -451,8 +482,14 @@
     font-weight:750;
     border-top:1px solid #ffffff1a;
     padding-top:7px;
-    margin-bottom:9px;
+    margin-bottom:6px;
     font-size:13px;
+  }
+  .detail-row.driver-pocket-highlight {
+    color:#81d4fa;
+    font-weight:750;
+    margin-bottom:9px;
+    font-size:12.5px;
   }
   /* DIRECTIONAL TOLL SEQUENCE TIMELINE */
   .toll-list {
@@ -738,7 +775,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.1.0</span>
+      <span class="version">PERSONAL EDITION v6.2.0</span>
     </div>
 
     <!-- QUICK PINS, PRESETS & RECENT ROUTES -->
@@ -797,6 +834,11 @@
       <div class="fare-header-row">
         <div id="total-fare" class="fare-header">RM --</div>
         <button class="pin-trip-btn" id="pin-trip-btn" type="button" title="Pin this route for quick reuse">📌 Pin Route</button>
+      </div>
+      <div id="pin-inline-bar" class="pin-inline-bar">
+        <input type="text" id="pin-label-input" placeholder="Shortcut label..." maxlength="48">
+        <button type="button" id="pin-inline-save" class="pin-inline-save">Save</button>
+        <button type="button" id="pin-inline-cancel" class="pin-inline-cancel">Cancel</button>
       </div>
       <div class="fare-meta">
         <span id="fare-distance">0.0 km</span>
@@ -857,9 +899,17 @@
           <span>Driver fare earnings</span>
           <span id="driver-fare-net">RM 0.00</span>
         </div>
+        <div class="detail-row">
+          <span>Driver TnG / toll outlay</span>
+          <span id="driver-toll-outlay" style="color:#ffcc80">-RM 0.00</span>
+        </div>
         <div class="detail-row driver-net-highlight">
-          <span>Driver collection after commission</span>
+          <span>Driver gross collection (less comm.)</span>
           <span id="driver-net-fare">RM 0.00</span>
+        </div>
+        <div class="detail-row driver-pocket-highlight">
+          <span>Net in-hand after TnG tolls &amp; comm.</span>
+          <span id="driver-net-pocket">RM 0.00</span>
         </div>
         <p class="detail-note" id="fare-policy-note"></p>
       </details>
@@ -879,7 +929,7 @@
 
     <!-- SETTINGS -->
     <details id="settings-panel">
-      <summary>⚙️ Fare Settings</summary>
+      <summary>⚙️ Fare Settings &amp; Backup</summary>
       <div class="settings-grid">
         <label class="setting-field">
           Distance rate (RM/km)
@@ -939,6 +989,9 @@
         <button id="save-settings-btn" type="button">Save settings</button>
         <button id="reset-settings-btn" type="button">Restore defaults</button>
         <button id="clear-history-btn" type="button">Clear saved routes</button>
+        <button id="export-backup-btn" type="button">Export JSON</button>
+        <button id="import-backup-btn" type="button">Import JSON</button>
+        <input id="import-backup-file" type="file" accept=".json,application/json" style="display:none">
       </div>
       <p class="small-muted">
         Car-only mode (Class 1 TnG). Settings and saved routes are stored locally on this device. Commission applies to transport fare only (tolls are 100% pass-through).
@@ -958,7 +1011,7 @@
   /* =========================================================
      1. CONFIGURATION, PRESETS & VERIFIED CLASS 1 CAR TOLL DATA
      ========================================================= */
-  const APP_VERSION = '6.1.0';
+  const APP_VERSION = '6.2.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -1019,23 +1072,23 @@
   ];
 
   // Verified Malaysian Toll Plaza Registry (6-digit gantry coordinates & Class 1 TnG / SmartTAG rates)
-  const KNOWN_MY_TOLL_PLAZAS = [
+  const RAW_MY_TOLL_PLAZAS = [
     /* ==================== 1. PLUS / NKVE / ELITE CLOSED SYSTEM (E1 / E2 / E6) ==================== */
-    {id:'plus-sungai-buloh',name:'Sungai Buloh Toll Plaza (PLUS)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.214420,lng:101.584110,radiusKm:0.75},
-    {id:'plus-rawang-selatan',name:'Rawang Selatan Toll Plaza (PLUS)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.298140,lng:101.558230,radiusKm:0.75},
-    {id:'plus-sungai-besi',name:'Sungai Besi Toll Plaza (PLUS)',system:'PLUS / NKVE / ELITE (E1/E2)',highwayCode:'E2',type:'closed',tngClass1:null,lat:3.047510,lng:101.706140,radiusKm:0.75},
-    {id:'nkve-bukit-raja',name:'Bukit Raja Toll Plaza (NKVE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.076620,lng:101.464710,radiusKm:0.75},
-    {id:'nkve-setia-alam',name:'Setia Alam Toll Plaza (NKVE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.104630,lng:101.474420,radiusKm:0.75},
-    {id:'nkve-shah-alam',name:'Shah Alam Toll Plaza (NKVE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.084720,lng:101.554210,radiusKm:0.75},
-    {id:'nkve-subang',name:'Subang Toll Plaza (NKVE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.112810,lng:101.583340,radiusKm:0.75},
-    {id:'nkve-damansara',name:'Damansara Toll Plaza (NKVE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.146230,lng:101.594720,radiusKm:0.75},
-    {id:'nkve-kota-damansara',name:'Kota Damansara Toll Plaza (NKVE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.164320,lng:101.590510,radiusKm:0.75},
-    {id:'nkve-jalan-duta',name:'Jalan Duta Toll Plaza (NKVE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.173810,lng:101.667520,radiusKm:0.75},
-    {id:'elite-usj',name:'USJ Toll Plaza (ELITE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:3.033820,lng:101.581830,radiusKm:0.75},
-    {id:'elite-seafield',name:'Seafield Toll Plaza (ELITE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:3.063110,lng:101.564820,radiusKm:0.75},
-    {id:'elite-ebor',name:'Ebor Toll Plaza (ELITE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:3.077240,lng:101.557910,radiusKm:0.75},
-    {id:'elite-saujana-putra',name:'Saujana Putra Toll Plaza (ELITE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:2.948230,lng:101.579410,radiusKm:0.75},
-    {id:'elite-klia',name:'KLIA Toll Plaza (ELITE)',system:'PLUS / NKVE / ELITE (E1/E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:2.811520,lng:101.693340,radiusKm:0.75},
+    {id:'plus-sungai-buloh',name:'Sungai Buloh Toll Plaza (PLUS)',system:'PLUS / NKVE (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.214420,lng:101.584110,radiusKm:0.75},
+    {id:'plus-rawang-selatan',name:'Rawang Selatan Toll Plaza (PLUS)',system:'PLUS / NKVE (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.298140,lng:101.558230,radiusKm:0.75},
+    {id:'plus-sungai-besi',name:'Sungai Besi Toll Plaza (PLUS)',system:'PLUS NSE (E2)',highwayCode:'E2',type:'closed',tngClass1:null,lat:3.047510,lng:101.706140,radiusKm:0.75},
+    {id:'nkve-bukit-raja',name:'Bukit Raja Toll Plaza (NKVE)',system:'NKVE (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.076620,lng:101.464710,radiusKm:0.75},
+    {id:'nkve-setia-alam',name:'Setia Alam Toll Plaza (NKVE)',system:'NKVE (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.104630,lng:101.474420,radiusKm:0.75},
+    {id:'nkve-shah-alam',name:'Shah Alam Toll Plaza (NKVE)',system:'NKVE (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.084720,lng:101.554210,radiusKm:0.75},
+    {id:'nkve-subang',name:'Subang Toll Plaza (NKVE)',system:'NKVE (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.112810,lng:101.583340,radiusKm:0.75},
+    {id:'nkve-damansara',name:'Damansara Toll Plaza (NKVE)',system:'NKVE (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.146230,lng:101.594720,radiusKm:0.75},
+    {id:'nkve-kota-damansara',name:'Kota Damansara Toll Plaza (NKVE)',system:'NKVE (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.164320,lng:101.590510,radiusKm:0.75},
+    {id:'nkve-jalan-duta',name:'Jalan Duta Toll Plaza (NKVE)',system:'NKVE (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.173810,lng:101.667520,radiusKm:0.75},
+    {id:'elite-usj',name:'USJ Toll Plaza (ELITE)',system:'ELITE (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:3.033820,lng:101.581830,radiusKm:0.75},
+    {id:'elite-seafield',name:'Seafield Toll Plaza (ELITE)',system:'ELITE (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:3.063110,lng:101.564820,radiusKm:0.75},
+    {id:'elite-ebor',name:'Ebor Toll Plaza (ELITE)',system:'ELITE (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:3.077240,lng:101.557910,radiusKm:0.75},
+    {id:'elite-saujana-putra',name:'Saujana Putra Toll Plaza (ELITE)',system:'ELITE (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:2.948230,lng:101.579410,radiusKm:0.75},
+    {id:'elite-klia',name:'KLIA Toll Plaza (ELITE)',system:'ELITE (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:2.811520,lng:101.693340,radiusKm:0.75},
 
     /* ==================== 2. GUTHRIE CORRIDOR EXPRESSWAY (GCE / E35) ==================== */
     {id:'gce-bukit-jelutong',name:'Bukit Jelutong Toll Plaza (GCE)',system:'Lebuhraya Koridor Guthrie (GCE / E35)',highwayCode:'E35',type:'open',tngClass1:1.75,lat:3.128720,lng:101.547710,radiusKm:0.75},
@@ -1110,8 +1163,22 @@
     {id:'private-genting-sempah',name:'Genting Sempah / Gohtong Private Toll',system:'Genting Highlands Private Road',highwayCode:'GENTING',type:'open',tngClass1:3.00,lat:3.376520,lng:101.771210,radiusKm:0.85}
   ];
 
+  // Validate registry entries at startup so invalid entries cannot break routing
+  const KNOWN_MY_TOLL_PLAZAS = RAW_MY_TOLL_PLAZAS.filter(p =>
+    p &&
+    typeof p.id === 'string' &&
+    typeof p.name === 'string' &&
+    Number.isFinite(p.lat) &&
+    Number.isFinite(p.lng) &&
+    (p.tngClass1 === null || (Number.isFinite(p.tngClass1) && p.tngClass1 >= 0))
+  );
+
+  // Split E1 (NKVE/North), E2 (PLUS South), and E6 (ELITE) so distinct expressway legs don't over-collapse
   const CLOSED_CORRIDOR_PATTERNS = [
-    {key:'PLUS_NETWORK',label:'PLUS / NKVE / ELITE Closed System (Entry → Exit)',regex:/\b(plus|nkve|elite|utara[\s-]?selatan|e1|e2|e6)\b/i},
+    {key:'NKVE_E1_NETWORK',label:'NKVE / PLUS North Closed System (Entry → Exit)',regex:/\b(nkve|e1)\b/i},
+    {key:'PLUS_E2_NETWORK',label:'PLUS NSE South Closed System (Entry → Exit)',regex:/\b(e2|sungai besi)\b/i},
+    {key:'ELITE_E6_NETWORK',label:'ELITE Closed System (Entry → Exit)',regex:/\b(elite|e6)\b/i},
+    {key:'PLUS_GENERIC_NETWORK',label:'PLUS Closed System (Entry → Exit)',regex:/\b(plus|utara[\s-]?selatan)\b/i},
     {key:'WCE_NETWORK',label:'WCE Closed System (Entry → Exit)',regex:/\b(wce|pantai barat|e32)\b/i},
     {key:'SKVE_NETWORK',label:'SKVE Closed System (Entry → Exit)',regex:/\b(skve|lembah klang selatan|e26)\b/i},
     {key:'LEKAS_NETWORK',label:'LEKAS Closed System (Entry → Exit)',regex:/\b(lekas|kajang[\s-]?seremban|e21)\b/i},
@@ -1300,7 +1367,7 @@
     persistSavedRoutes();
   }
 
-  function pinCurrentRoute() {
+  function openPinInlineBar() {
     const rec = makeRouteRecord();
     if (!rec) return;
     const existingIdx = savedRoutes.pinned.findIndex(r => r.id === rec.id);
@@ -1308,16 +1375,26 @@
       savedRoutes.pinned.splice(existingIdx,1);
       persistSavedRoutes();
       updatePinButtonState();
+      $('pin-inline-bar').style.display = 'none';
       setRouteStatus('Removed route from pinned shortcuts.');
       return;
     }
-    const customTag = prompt('Shortcut label for this route:',rec.tag);
-    if (customTag === null) return;
-    rec.tag = customTag.trim() || rec.tag;
-    savedRoutes.pinned = [rec,...savedRoutes.pinned].slice(0,MAX_PINNED_ROUTES);
+    $('pin-label-input').value = rec.tag;
+    $('pin-inline-bar').style.display = 'flex';
+    $('pin-label-input').focus();
+    $('pin-label-input').select();
+  }
+
+  function confirmPinCurrentRoute() {
+    const rec = makeRouteRecord();
+    if (!rec) return;
+    const customTag = $('pin-label-input').value.trim();
+    rec.tag = customTag || rec.tag;
+    savedRoutes.pinned = [rec,...savedRoutes.pinned.filter(r => r.id !== rec.id)].slice(0,MAX_PINNED_ROUTES);
     savedRoutes.recent = savedRoutes.recent.filter(r => r.id !== rec.id);
     persistSavedRoutes();
     updatePinButtonState();
+    $('pin-inline-bar').style.display = 'none';
     setRouteStatus(`Pinned "${rec.tag}" to quick bar.`);
   }
 
@@ -1440,6 +1517,55 @@
     $('setting-admin-min').value = settings.adminMinimum;
     $('setting-rounding').value = String(settings.roundingUnit);
     $('setting-include-tolls').checked = Boolean(settings.includeTollsInQuote);
+  }
+
+  function exportBackupJson() {
+    const payload = {
+      app:'Rideshare MY Personal Edition',
+      version:APP_VERSION,
+      exportedAt:new Date().toISOString(),
+      settings,
+      savedRoutes
+    };
+    const blob = new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rideshare-my-backup-${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setRouteStatus('Exported settings & saved routes JSON.');
+  }
+
+  function importBackupJson(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (parsed.settings && typeof parsed.settings === 'object') {
+          settings = sanitizeSettings(parsed.settings);
+          persistSettings();
+          populateSettingsForm();
+        }
+        if (parsed.savedRoutes && typeof parsed.savedRoutes === 'object') {
+          savedRoutes = {
+            pinned:Array.isArray(parsed.savedRoutes.pinned) ? parsed.savedRoutes.pinned.slice(0,MAX_PINNED_ROUTES) : [],
+            recent:Array.isArray(parsed.savedRoutes.recent) ? parsed.savedRoutes.recent.slice(0,MAX_RECENT_ROUTES) : []
+          };
+          persistSavedRoutes();
+          updatePinButtonState();
+        }
+        if (pickupCoords && dropoffCoords) calculateRoute();
+        clearError();
+        setRouteStatus('Imported backup JSON successfully.');
+      } catch (_) {
+        showError('Invalid backup JSON file.');
+      }
+    };
+    reader.readAsText(file);
   }
 
   /* =========================================================
@@ -1605,6 +1731,7 @@
     if (clearResults) {
       clearRouteObjects();
       $('result-card').style.display = 'none';
+      $('pin-inline-bar').style.display = 'none';
       latestCalculation = null;
       setRouteStatus('');
     }
@@ -1709,6 +1836,7 @@
       input.placeholder = `Enter Stop ${idx + 1} (optional)...`;
       input.autocomplete = 'off';
       input.value = stop.label;
+      input.classList.toggle('unconfirmed', Boolean(!stop.coords && stop.label.trim()));
 
       const box = document.createElement('div');
       box.className = 'suggestions';
@@ -2070,7 +2198,7 @@
     [pickupItem,dropoffItem] = [dropoffItem,pickupItem];
     $('pickup').classList.toggle('unconfirmed',Boolean($('pickup').value.trim()) && !pickupCoords);
     $('dropoff').classList.toggle('unconfirmed',Boolean($('dropoff').value.trim()) && !dropoffCoords);
-    if (viaStops.length > 1) {
+    if (viaStops.length > 0) {
       viaStops.reverse();
       renderViaList();
       refreshViaMarkers();
@@ -2175,6 +2303,9 @@
     const requestId = routeRequestId;
     const origin = {...pickupCoords};
     const destination = {...dropoffCoords};
+    const pickupSnapshotLabel = $('pickup').value.trim();
+    const dropoffSnapshotLabel = $('dropoff').value.trim();
+    const viaSnapshotLabels = validVias.map(v => v.label);
     const routingMode = activeRoutingMode;
 
     setLoading(true);
@@ -2226,7 +2357,11 @@
         }
 
         const chosenRoute = pickRouteByKmAndSpeed(result.routes, routingMode) || result.routes[0];
-        handleRouteResult(chosenRoute, result, requestId, result.routes.length);
+        handleRouteResult(chosenRoute, result, requestId, result.routes.length, {
+          pickupLabel:pickupSnapshotLabel,
+          dropoffLabel:dropoffSnapshotLabel,
+          viaLabels:viaSnapshotLabels
+        });
       } catch(error) {
         if (requestId !== routeRequestId) return;
         setLoading(false);
@@ -2375,7 +2510,7 @@
     return null;
   }
 
-  function extractTollsFromSections(sections, topTollSystems=[]) {
+  function extractTollsFromSections(sections, topTollSystems=[], routeSnapshot={}) {
     const systemLookup = new Map();
     if (Array.isArray(topTollSystems)) {
       topTollSystems.forEach(ts => {
@@ -2386,9 +2521,11 @@
     }
 
     const legLabels = [
-      shortPlaceName($('pickup').value),
-      ...viaStops.filter(v => v.coords).map(v => shortPlaceName(v.label)),
-      shortPlaceName($('dropoff').value)
+      shortPlaceName(routeSnapshot.pickupLabel || $('pickup').value),
+      ...(Array.isArray(routeSnapshot.viaLabels)
+        ? routeSnapshot.viaLabels.map(shortPlaceName)
+        : viaStops.filter(v => v.coords).map(v => shortPlaceName(v.label))),
+      shortPlaceName(routeSnapshot.dropoffLabel || $('dropoff').value)
     ];
 
     const isGenericSystem = s =>
@@ -2599,13 +2736,15 @@
     };
   }
 
-  function renderTollBreakdown(tollSummary) {
+  function renderTollBreakdown(tollSummary, routeSnapshot={}) {
     const listEl = $('toll-breakdown-list');
     const summaryTitle = $('toll-details-summary');
     const badgeEl = $('fare-toll-badge');
+    const hasUnverified = tollSummary.unverifiedCount > 0 || tollSummary.unpricedCount > 0;
+    const tollPrefix = hasUnverified && tollSummary.totalTollCents > 0 ? '~' : '';
 
-    badgeEl.textContent = `Tolls: ${moneyFromCents(tollSummary.totalTollCents)}`;
-    summaryTitle.textContent = `🛣️ Toll Sequence (${tollSummary.plazaCount} ${tollSummary.plazaCount === 1 ? 'charge' : 'charges'} · ${moneyFromCents(tollSummary.totalTollCents)})`;
+    badgeEl.textContent = `Tolls: ${tollPrefix}${moneyFromCents(tollSummary.totalTollCents)}`;
+    summaryTitle.textContent = `🛣️ Toll Sequence (${tollSummary.plazaCount} ${tollSummary.plazaCount === 1 ? 'charge' : 'charges'} · ${tollPrefix}${moneyFromCents(tollSummary.totalTollCents)})`;
 
     listEl.innerHTML = '';
     if (!tollSummary.items.length) {
@@ -2618,17 +2757,18 @@
       return;
     }
 
-    const originShort = shortPlaceName($('pickup').value);
-    const destShort = shortPlaceName($('dropoff').value);
+    const originShort = shortPlaceName(routeSnapshot.pickupLabel || $('pickup').value);
+    const destShort = shortPlaceName(routeSnapshot.dropoffLabel || $('dropoff').value);
     const dirBanner = document.createElement('div');
     dirBanner.className = 'toll-direction-banner';
     dirBanner.textContent = `Direction: ${originShort} ➔ ${destShort} (Class 1 Car · TnG)`;
     listEl.appendChild(dirBanner);
 
-    if (tollSummary.unverifiedCount > 0) {
+    if (tollSummary.unverifiedCount > 0 || tollSummary.unpricedCount > 0) {
       const warnBanner = document.createElement('div');
       warnBanner.className = 'toll-warning-banner';
-      warnBanner.textContent = `⚠️ ${tollSummary.unverifiedCount} toll segment(s) use unverified HERE modeled rates. Verify against actual TnG/RFID gantry deductions.`;
+      const unv = tollSummary.unverifiedCount + tollSummary.unpricedCount;
+      warnBanner.textContent = `⚠️ ${unv} toll segment(s) use unverified HERE modeled/closed rates. Verify against actual TnG/RFID gantry deductions.`;
       listEl.appendChild(warnBanner);
     }
 
@@ -2721,7 +2861,7 @@
     });
   }
 
-  function handleRouteResult(route,rawResult,requestId,candidateCount=1) {
+  function handleRouteResult(route,rawResult,requestId,candidateCount=1,routeSnapshot={}) {
     if (requestId !== routeRequestId) return;
     const sections = Array.isArray(route.sections) ? route.sections : [];
     if (!sections.length) {
@@ -2754,15 +2894,16 @@
       }
     }
 
-    const tollSummary = extractTollsFromSections(sections,rawResult.tollSystems);
-    renderTollBreakdown(tollSummary);
+    const tollSummary = extractTollsFromSections(sections,rawResult.tollSystems,routeSnapshot);
+    renderTollBreakdown(tollSummary,routeSnapshot);
 
     const calculation = processCalculations({
       distance:distanceKm,
       duration:durationMins,
       avgKmh,
       sectionsCount:sections.length,
-      tollSummary
+      tollSummary,
+      routeSnapshot
     });
 
     latestCalculation = calculation;
@@ -2818,6 +2959,7 @@
 
     const driverFareEarningsCents = Math.max(0,transportFareCents - adminDeductionCents);
     const driverAmountAfterDeductionCents = Math.max(0,customerTotalCents - adminDeductionCents);
+    const driverNetPocketAfterTollsCents = Math.max(0,driverAmountAfterDeductionCents - tollCents);
     const roundingAdjustmentCents = customerTotalCents - exactTotalCents;
 
     $('urban-surcharge-row').style.display = urbanSurchargeCents > 0 ? 'flex' : 'none';
@@ -2846,7 +2988,9 @@
     $('calc-customer-total').textContent = moneyFromCents(customerTotalCents);
     $('calc-deduction').textContent = `-${moneyFromCents(adminDeductionCents)}`;
     $('driver-fare-net').textContent = moneyFromCents(driverFareEarningsCents);
+    $('driver-toll-outlay').textContent = `-${moneyFromCents(tollCents)}`;
     $('driver-net-fare').textContent = moneyFromCents(driverAmountAfterDeductionCents);
+    $('driver-net-pocket').textContent = moneyFromCents(driverNetPocketAfterTollsCents);
 
     $('fare-policy-note').textContent =
       `Minimum transport fare: ${money(settings.minimumFare)}. ` +
@@ -2856,11 +3000,12 @@
 
     $('result-card').style.display = 'block';
 
+    const snap = routeData.routeSnapshot || {};
     return {
       version:APP_VERSION,
-      pickup:$('pickup').value.trim(),
-      viaLabels:viaStops.filter(v => v.coords).map(v => v.label),
-      dropoff:$('dropoff').value.trim(),
+      pickup:snap.pickupLabel || $('pickup').value.trim(),
+      viaLabels:Array.isArray(snap.viaLabels) ? snap.viaLabels : viaStops.filter(v => v.coords).map(v => v.label),
+      dropoff:snap.dropoffLabel || $('dropoff').value.trim(),
       distance:routeData.distance,
       duration:routeData.duration,
       avgKmh:routeData.avgKmh || 0,
@@ -2885,6 +3030,7 @@
       usesFlatCommission,
       driverFareEarnings:fromCents(driverFareEarningsCents),
       driverAmountAfterDeduction:fromCents(driverAmountAfterDeductionCents),
+      driverNetPocketAfterTolls:fromCents(driverNetPocketAfterTollsCents),
       routingMode:activeRoutingMode,
       avoidTolls,
       settingsSnapshot:{...settings},
@@ -2961,7 +3107,9 @@
       `Admin commission (on transport): -${money(data.adminDeduction)}`,
       `Commission method: ${data.usesFlatCommission ? 'Flat commission' : 'Percentage commission'}`,
       `Driver transport earnings: ${money(data.driverFareEarnings)}`,
-      `Driver collection after commission: ${money(data.driverAmountAfterDeduction)}`,
+      `Driver TnG / toll outlay: -${money(data.tollTotal)}`,
+      `Driver gross collection (less comm.): ${money(data.driverAmountAfterDeduction)}`,
+      `Net in-hand after TnG tolls & comm.: ${money(data.driverNetPocketAfterTolls)}`,
       '------------------------------------------------',
       `Generated by Rideshare v${APP_VERSION}`
     );
@@ -3077,7 +3225,19 @@
     $('btn-mode-short').addEventListener('click',() => setRoutingMode('short'));
     $('btn-avoid-tolls').addEventListener('click',toggleAvoidTolls);
     $('retry-route-btn').addEventListener('click',calculateRoute);
-    $('pin-trip-btn').addEventListener('click',pinCurrentRoute);
+    $('pin-trip-btn').addEventListener('click',openPinInlineBar);
+    $('pin-inline-save').addEventListener('click',confirmPinCurrentRoute);
+    $('pin-inline-cancel').addEventListener('click',() => {
+      $('pin-inline-bar').style.display = 'none';
+    });
+    $('pin-label-input').addEventListener('keydown',event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        confirmPinCurrentRoute();
+      } else if (event.key === 'Escape') {
+        $('pin-inline-bar').style.display = 'none';
+      }
+    });
 
     $('copy-customer-btn').addEventListener('click',() =>
       copyFormatted('copy-customer-btn',customerQuoteText,'✓ Quote Copied')
@@ -3116,6 +3276,14 @@
       persistSavedRoutes();
       updatePinButtonState();
       setRouteStatus('Saved routes cleared.');
+    });
+
+    $('export-backup-btn').addEventListener('click',exportBackupJson);
+    $('import-backup-btn').addEventListener('click',() => $('import-backup-file').click());
+    $('import-backup-file').addEventListener('change',event => {
+      const file = event.target.files && event.target.files[0];
+      importBackupJson(file);
+      event.target.value = '';
     });
   }
 
