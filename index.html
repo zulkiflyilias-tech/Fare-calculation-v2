@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector and HERE toll data and local Class 1 tariff estimates">
-<title>Rideshare MY Personal Edition v6.5.2</title>
+<title>Rideshare MY Personal Edition v6.5.3</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -118,6 +118,7 @@
     background:#fffdf7;
   }
   .location-input:focus,
+  .via-input:focus,
   .setting-input:focus {
     outline:none;
     border-color:var(--primary);
@@ -222,11 +223,6 @@
     font-size:13px;
     background:#f9f9f9;
     min-width:0;
-  }
-  .via-input:focus {
-    outline:none;
-    border-color:var(--primary);
-    background:#fff;
   }
   .remove-via-btn {
     border:1px solid var(--border);
@@ -348,7 +344,6 @@
     border-color:var(--primary);
     color:var(--primary);
   }
-  /* SELECTABLE ROUTE ALTERNATIVES LIST */
   #route-selector-container {
     display:none;
     flex-direction:column;
@@ -461,6 +456,36 @@
     line-height:1.4;
     flex-shrink:0;
   }
+  .inline-confirm-bar {
+    display:none;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    background:#fff8e1;
+    color:#3e2723;
+    border:1px solid #ffb300;
+    border-radius:8px;
+    padding:8px 10px;
+    margin:6px 0;
+    font-size:11.5px;
+    line-height:1.35;
+    flex-shrink:0;
+  }
+  .inline-confirm-actions {
+    display:flex;
+    gap:6px;
+    flex-shrink:0;
+  }
+  .inline-confirm-actions button {
+    border:0;
+    border-radius:6px;
+    padding:5px 9px;
+    font-size:11px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .inline-confirm-yes {background:#e65100;color:#fff}
+  .inline-confirm-no {background:#e0e0e0;color:#212529}
   #result-card {
     background:var(--bg-dark);
     color:#fff;
@@ -617,9 +642,9 @@
     background:#3e2723;
     border:1px solid #8d6e63;
     border-radius:6px;
-    padding:5px 8px;
+    padding:6px 8px;
     margin-bottom:8px;
-    line-height:1.35;
+    line-height:1.4;
   }
   .toll-leg-title {
     font-size:10px;
@@ -869,12 +894,12 @@
 <body>
 <div id="container">
   <div id="map" aria-label="Route map">
-    <div class="map-hint-badge">Tap map to drop pin</div>
+    <div class="map-hint-badge">Tap map to set active/next pin</div>
   </div>
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.5.2</span>
+      <span class="version">PERSONAL EDITION v6.5.3</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -913,13 +938,20 @@
       <button class="mode-btn" id="btn-avoid-tolls" type="button" title="Toggle toll-free routing">
         🛣️ Tolls: ON
       </button>
-      <button class="mode-btn active" id="btn-genting-toll" type="button" title="Include RM5 Genting access charge only when route geometry crosses the mapped gate">
+      <button class="mode-btn active" id="btn-genting-toll" type="button" title="Include RM5 Genting access charge when route goes to/through Genting">
         ⛰️ Genting gate check: ON
       </button>
     </div>
 
     <div id="loading-msg">Fetching available routes &amp; HERE toll data + local Class 1 tariff estimates…</div>
     <div id="error-msg" role="alert"></div>
+    <div id="inline-confirm-bar" class="inline-confirm-bar" role="region" aria-label="Confirmation required">
+      <span id="inline-confirm-text"></span>
+      <div class="inline-confirm-actions">
+        <button type="button" id="inline-confirm-yes" class="inline-confirm-yes">Confirm</button>
+        <button type="button" id="inline-confirm-no" class="inline-confirm-no">Cancel</button>
+      </div>
+    </div>
     <div class="status-line" aria-live="polite">
       <span id="route-status"></span>
       <button id="retry-route-btn" class="retry-link" type="button" style="display:none">↻ Retry</button>
@@ -1112,8 +1144,15 @@
   /* =========================================================
      1. CONFIGURATION & LOCAL CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.5.2';
+  const APP_VERSION = '6.5.3';
+  // Replace with your HERE API key (or inject via build/proxy in production).
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
+
+  const TOLL_CONFIG = Object.freeze({
+    gentingGate: Object.freeze({lat:3.398210,lng:101.781420}),
+    gentingCentre: Object.freeze({lat:3.424100,lng:101.793300}),
+    gentingAccessCents: 500
+  });
 
   const DEFAULT_SETTINGS = Object.freeze({
     ratePerKm:1.25,
@@ -1135,7 +1174,6 @@
   const MAX_RECENT_ROUTES = 6;
   const MAX_VIA_STOPS = 5;
 
-  // Instant Malaysian Landmarks & Hubs for reliable zero-lag autocomplete matching alongside HERE Search
   const MY_QUICK_PLACES = [
     {title:'Setia Alam, 40170 Shah Alam, Selangor',lat:3.101850,lng:101.464820,cat:'Township'},
     {title:'Setia City Mall, Setia Alam, 40170 Shah Alam, Selangor',lat:3.109240,lng:101.460110,cat:'Shopping Mall'},
@@ -1161,9 +1199,7 @@
     {title:'Batu Caves, 68100 Batu Caves, Selangor',lat:3.237420,lng:101.683810,cat:'Landmark'}
   ];
 
-  // Locally Maintained Malaysian Toll Plaza Reference Registry (Class 1 Car TnG / RFID Rates)
   const RAW_MY_TOLL_PLAZAS = [
-    /* ==================== 1. PLUS / NKVE / ELITE CLOSED SYSTEM (E1 / E2 / E6) ==================== */
     {id:'nkve-bukit-raja',name:'Bukit Raja Toll Plaza (NKVE)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.076620,lng:101.464710,radiusKm:0.65},
     {id:'nkve-setia-alam',name:'Setia Alam Toll Plaza (NKVE)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.104630,lng:101.474420,radiusKm:0.65},
     {id:'nkve-shah-alam',name:'Shah Alam Toll Plaza (NKVE)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.084720,lng:101.554210,radiusKm:0.65},
@@ -1183,12 +1219,10 @@
     {id:'elite-saujana-putra',name:'Saujana Putra Toll Plaza (ELITE)',system:'ELITE Closed System (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:2.948230,lng:101.579410,radiusKm:0.65},
     {id:'elite-klia',name:'KLIA Toll Plaza (ELITE)',system:'ELITE Closed System (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:2.811520,lng:101.693340,radiusKm:0.65},
 
-    /* ==================== 2. GUTHRIE CORRIDOR EXPRESSWAY (GCE / E35) — RM 1.75 ==================== */
     {id:'gce-bukit-jelutong',name:'Bukit Jelutong Toll Plaza (GCE)',system:'Lebuhraya Koridor Guthrie (GCE / E35)',highwayCode:'E35',type:'open',tngClass1:1.75,lat:3.128720,lng:101.547710,radiusKm:0.65},
     {id:'gce-elmina',name:'Elmina Toll Plaza (GCE)',system:'Lebuhraya Koridor Guthrie (GCE / E35)',highwayCode:'E35',type:'open',tngClass1:1.75,lat:3.175340,lng:101.517720,radiusKm:0.65},
     {id:'gce-lagong',name:'Lagong Toll Plaza (GCE)',system:'Lebuhraya Koridor Guthrie (GCE / E35)',highwayCode:'E35',type:'open',tngClass1:1.75,lat:3.261120,lng:101.519430,radiusKm:0.65},
 
-    /* ==================== 3. LATAR — KL-KUALA SELANGOR EXPRESSWAY (E25) ==================== */
     {id:'latar-templer',name:'Taman Rimba Templer Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',highwayCode:'E25',type:'open',tngClass1:2.50,lat:3.297410,lng:101.615230,radiusKm:0.65},
     {id:'latar-kuang-timur',name:'Kuang Timur Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',highwayCode:'E25',type:'open',tngClass1:2.50,lat:3.274720,lng:101.563040,radiusKm:0.65},
     {id:'latar-kuang-barat',name:'Kuang Barat Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',highwayCode:'E25',type:'open',tngClass1:2.50,lat:3.272030,lng:101.546910,radiusKm:0.65},
@@ -1197,19 +1231,16 @@
     {id:'latar-eco-grandeur',name:'Eco Grandeur Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',highwayCode:'E25',type:'open',tngClass1:1.15,lat:3.271920,lng:101.464830,radiusKm:0.65},
     {id:'latar-ijok',name:'Ijok Toll Plaza (LATAR)',system:'Lebuhraya KL-Kuala Selangor (LATAR / E25)',highwayCode:'E25',type:'open',tngClass1:2.50,lat:3.314310,lng:101.416240,radiusKm:0.65},
 
-    /* ==================== 4. DASH — DAMANSARA-SHAH ALAM ELEVATED (E31) — RM 2.30 ==================== */
     {id:'dash-denai-alam',name:'Denai Alam Toll Plaza (DASH)',system:'Lebuhraya Bertingkat Damansara-Shah Alam (DASH / E31)',highwayCode:'E31',type:'open',tngClass1:2.30,lat:3.153920,lng:101.519110,radiusKm:0.65},
     {id:'dash-rrim',name:'RRIM / Kwasa Damansara Toll Plaza (DASH)',system:'Lebuhraya Bertingkat Damansara-Shah Alam (DASH / E31)',highwayCode:'E31',type:'open',tngClass1:2.30,lat:3.168240,lng:101.561220,radiusKm:0.65},
     {id:'dash-kota-damansara',name:'Kota Damansara Toll Plaza (DASH)',system:'Lebuhraya Bertingkat Damansara-Shah Alam (DASH / E31)',highwayCode:'E31',type:'open',tngClass1:2.30,lat:3.159810,lng:101.596130,radiusKm:0.65},
 
-    /* ==================== 5. DUKE & DUKE 2 (E33) — RM 2.50 ==================== */
     {id:'duke-batu',name:'Batu Toll Plaza (DUKE)',system:'Lebuhraya Duta-Ulu Kelang (DUKE / E33)',highwayCode:'E33',type:'open',tngClass1:2.50,lat:3.207320,lng:101.678810,radiusKm:0.65},
     {id:'duke-sentul-pasar',name:'Sentul Pasar Toll Plaza (DUKE)',system:'Lebuhraya Duta-Ulu Kelang (DUKE / E33)',highwayCode:'E33',type:'open',tngClass1:2.50,lat:3.203610,lng:101.693940,radiusKm:0.65},
     {id:'duke-ayer-panas',name:'Ayer Panas Toll Plaza (DUKE)',system:'Lebuhraya Duta-Ulu Kelang (DUKE / E33)',highwayCode:'E33',type:'open',tngClass1:2.50,lat:3.192430,lng:101.716620,radiusKm:0.65},
     {id:'duke2-segambut',name:'Segambut Toll Plaza (DUKE 2)',system:'Lebuhraya Duta-Ulu Kelang (DUKE / E33)',highwayCode:'E33',type:'open',tngClass1:2.50,lat:3.188620,lng:101.664410,radiusKm:0.65},
     {id:'duke2-sri-damansara',name:'Sri Damansara Toll Plaza (DUKE 2)',system:'Lebuhraya Duta-Ulu Kelang (DUKE / E33)',highwayCode:'E33',type:'open',tngClass1:2.50,lat:3.195120,lng:101.615210,radiusKm:0.65},
 
-    /* ==================== 6. LDP, KESAS, MEX, SILK, SKVE, GRANDSAGA, BESRAYA, AKLEH, SPRINT, NPE, SUKE, SPE ==================== */
     {id:'ldp-puchong-selatan',name:'Puchong Selatan Toll Plaza (LDP)',system:'Lebuhraya Damansara-Puchong (LDP / E11)',highwayCode:'E11',type:'open',tngClass1:2.10,lat:2.992620,lng:101.622510,radiusKm:0.65},
     {id:'ldp-puchong-barat',name:'Puchong Barat Toll Plaza (LDP)',system:'Lebuhraya Damansara-Puchong (LDP / E11)',highwayCode:'E11',type:'open',tngClass1:2.10,lat:3.033510,lng:101.603340,radiusKm:0.65},
     {id:'ldp-pjs',name:'Petaling Jaya Selatan Toll Plaza (LDP)',system:'Lebuhraya Damansara-Puchong (LDP / E11)',highwayCode:'E11',type:'open',tngClass1:2.10,lat:3.084430,lng:101.616920,radiusKm:0.65},
@@ -1243,12 +1274,10 @@
     {id:'spe-setiawangsa',name:'Setiawangsa Toll Plaza (SPE)',system:'Setiawangsa-Pantai Expressway (SPE / E39)',highwayCode:'E39',type:'open',tngClass1:3.50,lat:3.181410,lng:101.742230,radiusKm:0.65},
     {id:'spe-wangsa-maju',name:'Wangsa Maju Toll Plaza (SPE)',system:'Setiawangsa-Pantai Expressway (SPE / E39)',highwayCode:'E39',type:'open',tngClass1:3.50,lat:3.204620,lng:101.734810,radiusKm:0.65},
 
-    /* ==================== 7. KLK (E8) & GENTING PRIVATE TOLL ==================== */
     {id:'karak-gombak',name:'Gombak Toll Plaza (KLK)',system:'Lebuhraya KL-Karak (KLK / E8)',highwayCode:'E8',type:'open',tngClass1:6.00,lat:3.249820,lng:101.724810,radiusKm:0.65},
     {id:'karak-bentong',name:'Bentong Toll Plaza (KLK)',system:'Lebuhraya KL-Karak (KLK / E8)',highwayCode:'E8',type:'open',tngClass1:3.50,lat:3.495010,lng:101.872230,radiusKm:0.65}
   ];
 
-  // Locally Maintained NKVE / PLUS Closed-System Matrix (Class 1 Car RM)
   const CLOSED_PAIR_TARIFFS = {
     'nkve-setia-alam|plus-rawang-selatan':4.62,
     'plus-rawang-selatan|nkve-setia-alam':4.62,
@@ -1285,7 +1314,7 @@
   ];
 
   const HIGHLAND_ZONES = [
-    {lat:3.424100,lng:101.793300,radiusKm:8.5,name:'Genting Highlands & Gohtong',isGenting:true},
+    {lat:TOLL_CONFIG.gentingCentre.lat,lng:TOLL_CONFIG.gentingCentre.lng,radiusKm:8.5,name:'Genting Highlands & Gohtong',isGenting:true},
     {lat:4.471500,lng:101.378700,radiusKm:22,name:'Cameron Highlands',isGenting:false},
     {lat:3.715500,lng:101.743200,radiusKm:6,name:"Fraser's Hill",isGenting:false},
     {lat:3.353300,lng:101.838500,radiusKm:7.5,name:'Bukit Tinggi & Colmar Tropicale',isGenting:false}
@@ -1328,6 +1357,10 @@
   let pickupItem = null;
   let dropoffItem = null;
 
+  // Tracks last focused location target ('pickup', 'dropoff', or via stop numeric id) for map taps
+  let activeLocationTarget = null;
+  let mapTapRequestId = 0;
+
   let viaStops = [];
   let viaCounter = 0;
 
@@ -1348,6 +1381,7 @@
   let candidateRoutesCache = [];
   let selectedCandidateIndex = 0;
   let currentRouteSnapshot = {};
+  let pendingConfirmCallback = null;
 
   let autocompleteState = {
     pickup:{controller:null,sequence:0,timer:null},
@@ -1714,7 +1748,7 @@
   }
 
   /* =========================================================
-     4. STATUS AND ERROR HANDLING
+     4. STATUS, ERROR & INLINE CONFIRMATION HANDLING
      ========================================================= */
   function showError(message, showRetry=false) {
     $('error-msg').textContent = message;
@@ -1729,6 +1763,18 @@
     $('retry-route-btn').style.display = 'none';
   }
 
+  function hideInlineConfirm() {
+    pendingConfirmCallback = null;
+    $('inline-confirm-bar').style.display = 'none';
+    $('inline-confirm-text').textContent = '';
+  }
+
+  function requestInlineConfirm(message, onConfirm) {
+    pendingConfirmCallback = onConfirm;
+    $('inline-confirm-text').textContent = message;
+    $('inline-confirm-bar').style.display = 'flex';
+  }
+
   function setLoading(active) {
     $('loading-msg').style.display = active ? 'block' : 'none';
   }
@@ -1738,10 +1784,10 @@
   }
 
   function isApiKeyConfigured() {
-    return (
+    return Boolean(
       HERE_API_KEY &&
       !HERE_API_KEY.includes('PASTE_') &&
-      HERE_API_KEY.length > 15
+      HERE_API_KEY.trim().length >= 16
     );
   }
 
@@ -1769,8 +1815,6 @@
   }
 
   function getHighlandZone() {
-    // Assess destination first, then via-stops, and only then pickup.
-    // A pickup near another highland zone must not mask a Genting destination.
     const points = [
       dropoffCoords,
       ...viaStops.map(v => v.coords),
@@ -1903,7 +1947,10 @@
 
   function invalidateRoute(clearResults=true) {
     routeRequestId++;
-    if (activeRouteController) { activeRouteController.abort(); activeRouteController = null; }
+    if (activeRouteController) {
+      activeRouteController.abort();
+      activeRouteController = null;
+    }
     if (routeDebounce) {
       clearTimeout(routeDebounce);
       routeDebounce = null;
@@ -1915,6 +1962,7 @@
       $('route-options-list').innerHTML = '';
       $('result-card').style.display = 'none';
       $('pin-inline-bar').style.display = 'none';
+      hideInlineConfirm();
       candidateRoutesCache = [];
       latestCalculation = null;
       setRouteStatus('');
@@ -1948,6 +1996,9 @@
       }
     });
     viaStops = [];
+    if (typeof activeLocationTarget === 'number') {
+      activeLocationTarget = null;
+    }
     renderViaList();
   }
 
@@ -1968,6 +2019,7 @@
       timer:null
     };
     viaStops.push(stopObj);
+    activeLocationTarget = id;
     renderViaList();
     refreshViaMarkers();
     updateAddStopButton();
@@ -1982,10 +2034,12 @@
     if (removed.marker && map) {
       try { map.removeObject(removed.marker); } catch (_) {}
     }
+    if (activeLocationTarget === id) activeLocationTarget = null;
     renderViaList();
     refreshViaMarkers();
     updateAddStopButton();
     invalidateRoute(true);
+    clearError();
     if (pickupCoords && dropoffCoords) {
       calculateRoute();
     }
@@ -2025,6 +2079,10 @@
       const box = document.createElement('div');
       box.className = 'suggestions';
       box.setAttribute('role','listbox');
+
+      input.addEventListener('focus',() => {
+        activeLocationTarget = stop.id;
+      });
 
       bindAutosuggestToField(input,box,stop,item => {
         const coords = item && item.position;
@@ -2092,6 +2150,22 @@
     $(`${type}-suggestions`).innerHTML = '';
     updateInputClearButton(type);
     updateMarker(type,point);
+    clearError();
+    if (pickupCoords && dropoffCoords) {
+      calculateRoute();
+    }
+  }
+
+  function setViaStopLocation(stopId,item) {
+    const stop = viaStops.find(s => s.id === stopId);
+    const coords = item && item.position;
+    if (!stop || !coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return;
+    invalidateRoute(true);
+    stop.coords = {lat:Number(coords.lat.toFixed(6)),lng:Number(coords.lng.toFixed(6))};
+    stop.item = item;
+    stop.label = (item.address && item.address.label) || item.title || '';
+    renderViaList();
+    refreshViaMarkers();
     clearError();
     if (pickupCoords && dropoffCoords) {
       calculateRoute();
@@ -2172,6 +2246,7 @@
       apiKey:HERE_API_KEY
     });
 
+    let lastHttpError = null;
     try {
       const res = await fetch(
         `https://autosuggest.search.hereapi.com/v1/autosuggest?${autoParams}`,
@@ -2186,12 +2261,13 @@
           (!item.address || !item.address.countryCode || item.address.countryCode === 'MYS')
         );
         if (items.length > 0) return items;
+      } else {
+        lastHttpError = new Error(`Search HTTP ${res.status}`);
       }
     } catch (err) {
       if (err && err.name === 'AbortError') throw err;
     }
 
-    // Fallback to HERE Geocode Search API if Autosuggest returns empty or is blocked
     const geoParams = new URLSearchParams({
       q:query,
       at:center,
@@ -2205,7 +2281,7 @@
       {signal}
     );
     if (!geoRes.ok) {
-      throw new Error(`Search HTTP ${geoRes.status}`);
+      throw lastHttpError || new Error(`Search HTTP ${geoRes.status}`);
     }
     const geoData = await geoRes.json();
     return (geoData.items || []).filter(item =>
@@ -2246,7 +2322,6 @@
       div.appendChild(titleEl);
       if (fullLabel !== titlePart) div.appendChild(subEl);
 
-      // Use pointerdown/mousedown so mobile tap fires before input blur
       const choose = evt => {
         evt.preventDefault();
         evt.stopPropagation();
@@ -2284,7 +2359,6 @@
         return;
       }
 
-      // Immediately show local Malaysian hub matches while network query runs
       const localHits = matchLocalQuickPlaces(query);
       if (localHits.length) {
         renderSuggestionDropdown(box, localHits, onSelect);
@@ -2292,7 +2366,7 @@
 
       state.timer = setTimeout(async () => {
         if (!isApiKeyConfigured()) {
-          if (!localHits.length) showError('Please configure your HERE API key in the script.');
+          if (!localHits.length) showError('Please configure a valid HERE API key (16+ characters) in the script.');
           return;
         }
         state.controller = new AbortController();
@@ -2300,7 +2374,6 @@
           const remoteItems = await fetchHereSuggestions(query, state.controller.signal);
           if (sequence !== state.sequence || input.value.trim() !== query) return;
 
-          // Merge local matches + deduplicated remote matches
           const merged = [...localHits];
           remoteItems.forEach(r => {
             const rLabel = ((r.address && r.address.label) || r.title || '').toLowerCase();
@@ -2368,6 +2441,10 @@
     const box = $(`${type}-suggestions`);
     const state = autocompleteState[type];
 
+    input.addEventListener('focus',() => {
+      activeLocationTarget = type;
+    });
+
     bindAutosuggestToField(input,box,state,item => setSelectedLocation(type,item),() => {
       updateInputClearButton(type);
       input.classList.toggle('unconfirmed',Boolean(input.value.trim()));
@@ -2419,25 +2496,49 @@
     return item;
   }
 
+  function resolveMapTapTarget() {
+    if (typeof activeLocationTarget === 'number' && viaStops.some(s => s.id === activeLocationTarget)) {
+      return {kind:'via',id:activeLocationTarget};
+    }
+    if (activeLocationTarget === 'pickup' || activeLocationTarget === 'dropoff') {
+      return {kind:activeLocationTarget};
+    }
+    if (!pickupCoords) return {kind:'pickup'};
+    if (!dropoffCoords) return {kind:'dropoff'};
+    return {kind:'dropoff'};
+  }
+
   async function applyMapTapLocation(lat,lng) {
+    const reqId = ++mapTapRequestId;
     const point = {lat:Number(lat.toFixed(6)),lng:Number(lng.toFixed(6))};
-    const targetType = !pickupCoords ? 'pickup' : 'dropoff';
-    setRouteStatus(`Resolving map pin for ${targetType}...`);
+    const target = resolveMapTapTarget();
+    const targetLabel = target.kind === 'via'
+      ? `Stop ${viaStops.findIndex(s => s.id === target.id) + 1}`
+      : target.kind;
+
+    setRouteStatus(`Resolving map pin for ${targetLabel}...`);
     let item = null;
     if (isApiKeyConfigured()) {
       try {
         item = await reverseGeocode(point.lat,point.lng);
       } catch (_) {}
     }
+    if (reqId !== mapTapRequestId) return;
+
     const label = item && item.address
       ? item.address.label
       : `Pinned (${point.lat.toFixed(6)}, ${point.lng.toFixed(6)})`;
-
-    setSelectedLocation(targetType,{
+    const payload = {
       position:point,
       address:{label},
       categories:item && item.categories ? item.categories : []
-    });
+    };
+
+    if (target.kind === 'via') {
+      setViaStopLocation(target.id,payload);
+    } else {
+      setSelectedLocation(target.kind,payload);
+    }
   }
 
   function requestCurrentLocation() {
@@ -2627,11 +2728,24 @@
     return unique;
   }
 
+  async function extractApiErrorMessage(response) {
+    if (!response) return '';
+    try {
+      const errJson = await response.json();
+      const parts = [errJson.title,errJson.cause,errJson.action,errJson.error_description].filter(Boolean);
+      if (parts.length) return `HTTP ${response.status}: ${parts.join(' — ')}`;
+    } catch (_) {}
+    return `HTTP ${response.status}`;
+  }
+
   function calculateRoute() {
     if (!pickupCoords || !dropoffCoords) return;
 
     const pendingVia = viaStops.find(v => String(v.label || '').trim() && !v.coords);
-    if (pendingVia) { showError(`Select a suggested location for intermediate stop: ${pendingVia.label}.`); return; }
+    if (pendingVia) {
+      showError(`Select a suggested location for intermediate stop: ${pendingVia.label}.`);
+      return;
+    }
     const validVias = viaStops.filter(v => v.coords);
     if (!validVias.length) {
       const directDistance = calculateHaversineDistance(
@@ -2646,12 +2760,10 @@
       }
     }
     if (!isApiKeyConfigured()) {
-      showError('Configure your HERE API key before calculating routes.');
+      showError('Configure a valid HERE API key (16+ characters) before calculating routes.');
       return;
     }
 
-    $('result-card').style.display = 'none';
-    $('route-selector-container').style.display = 'none';
     invalidateRoute(true);
     const requestId = routeRequestId;
     const origin = {...pickupCoords};
@@ -2690,7 +2802,6 @@
           return url.toString();
         };
 
-        // Fetch both fast alternatives and short alternatives so user gets diverse corridor choices
         const controller = new AbortController();
         activeRouteController = controller;
         const timeoutId = setTimeout(() => controller.abort(),20000);
@@ -2700,8 +2811,10 @@
             fetch(buildRouteUrl('fast', 3),{signal:controller.signal}).catch(() => null),
             fetch(buildRouteUrl('short', 1),{signal:controller.signal}).catch(() => null)
           ]);
-        } finally { clearTimeout(timeoutId); if (activeRouteController === controller) activeRouteController = null; }
-
+        } finally {
+          clearTimeout(timeoutId);
+          if (activeRouteController === controller) activeRouteController = null;
+        }
 
         if (requestId !== routeRequestId) return;
         setLoading(false);
@@ -2710,11 +2823,11 @@
         const shortJson = shortRes && shortRes.ok ? await shortRes.json().catch(() => ({})) : {};
         const fastHasRoutes = Array.isArray(fastJson.routes) && fastJson.routes.length > 0;
         const shortHasRoutes = Array.isArray(shortJson.routes) && shortJson.routes.length > 0;
+
         if (!fastHasRoutes && !shortHasRoutes) {
-          const errJson = {}; // response bodies were already consumed safely above
-          const parts = [errJson.title,errJson.cause,errJson.action].filter(Boolean);
-          const status = fastRes && fastRes.status ? `HTTP ${fastRes.status}` : 'No valid route response';
-          throw new Error(parts.length ? parts.join(' — ') : status);
+          const failedRes = (fastRes && !fastRes.ok) ? fastRes : ((shortRes && !shortRes.ok) ? shortRes : null);
+          const apiDetail = failedRes ? await extractApiErrorMessage(failedRes) : 'No valid route response';
+          throw new Error(apiDetail);
         }
 
         const combinedRoutes = [
@@ -2833,7 +2946,6 @@
 
     const sections = Array.isArray(cand.route.sections) ? cand.route.sections : [];
     const tollSummary = extractTollsFromSections(sections, cand.tollSystems, currentRouteSnapshot);
-    // Calculate and publish the selected route before attempting optional map drawing.
     latestCalculation = processCalculations({
       distance:cand.metrics.km,
       duration:cand.metrics.mins,
@@ -2882,8 +2994,8 @@
       }
       routePolylines = newLines;
       renderTollMapMarkers(tollSummary.items);
-    } catch (mapError) {
-      try { clearRouteObjects(); } catch (_) {}
+    } catch (_) {
+      try { clearRouteObjects(); } catch (__) {}
       setRouteStatus('Fare calculated, but the map could not draw this route. The fare result is still available.');
     }
   }
@@ -2999,10 +3111,9 @@
       const plazaCode = normalizeHighwayCode(plaza.highwayCode);
       const codeMismatch = allowedSet && plazaCode && !allowedSet.has(plazaCode);
       if (codeMismatch) continue;
-      const score = d;
 
-      if (score < bestScore) {
-        bestScore = score;
+      if (d < bestScore) {
+        bestScore = d;
         best = plaza;
       }
     }
@@ -3031,7 +3142,8 @@
         else {
           if (sectionPoints[startIdx].cumKm < existing.startPt.cumKm) existing.startPt = sectionPoints[startIdx];
           if (sectionPoints[endIdx].cumKm > existing.endPt.cumKm) existing.endPt = sectionPoints[endIdx];
-          routeNums.forEach(v => existing.routeNumbers.add(v)); roadNames.forEach(v => existing.roadNames.add(v));
+          routeNums.forEach(v => existing.routeNumbers.add(v));
+          roadNames.forEach(v => existing.roadNames.add(v));
         }
       });
     });
@@ -3113,7 +3225,6 @@
           const loc = b && (b.location || b.position || b);
           if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
             const proj = projectPointOntoPolyline(loc, sectionPoints);
-            // Only accept booth hits within 0.45 km of actual driven polyline (eliminates Seksyen 7 / U8 side-ramp ghost hits!)
             if (proj && proj.distKm <= 0.45) {
               const matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 0.65, spanHighwayCodes);
               boothHits.push({
@@ -3154,7 +3265,6 @@
           anchorCoords = {lat:directPlaza.lat,lng:directPlaza.lng};
         }
 
-        // Skip phantom HERE toll markers that don't match any real toll gantry and have no valid booth on the polyline
         if (!directPlaza && !boothHits.length && isGenericSystem(rawSystemName) && hereAmountRm <= 0) {
           return;
         }
@@ -3296,15 +3406,8 @@
       }
     }
 
-    // Genting Highlands access charge (RM5, Class 1).
-    // Project the gate onto route segments instead of requiring a polyline
-    // vertex to fall almost exactly on the gate coordinate.
-    const GENTING_GATE = {lat:3.398210,lng:101.781420};
-    const GENTING_CENTRE = {lat:3.424100,lng:101.793300};
-    const gentingTargets = [
-      dropoffCoords,
-      ...viaStops.map(v => v.coords)
-    ].filter(Boolean);
+    const GENTING_GATE = TOLL_CONFIG.gentingGate;
+    const GENTING_CENTRE = TOLL_CONFIG.gentingCentre;
     const isGentingDestination = Boolean(dropoffCoords &&
       calculateHaversineDistance(dropoffCoords.lat,dropoffCoords.lng,GENTING_CENTRE.lat,GENTING_CENTRE.lng) <= 3.0);
     const hasGentingViaStop = viaStops.some(stop => stop.coords &&
@@ -3316,8 +3419,6 @@
     sections.forEach((section, secIdx) => {
       const pts = decodePolylineWithCumulativeKm(section.polyline);
       const projection = projectPointOntoPolyline(GENTING_GATE,pts);
-      // Allow modest HERE road-centreline / gate-coordinate variation, while
-      // still requiring the route to pass through the Gohtong access area.
       if (projection && projection.distKm <= 1.0 &&
           (!gentingGateProjection || projection.distKm < gentingGateProjection.distKm)) {
         gentingGateProjection = {
@@ -3338,17 +3439,12 @@
       const nearGate = item.coords &&
         calculateHaversineDistance(item.coords.lat,item.coords.lng,GENTING_GATE.lat,GENTING_GATE.lng) <= 1.0;
       return /genting.*(access|entry|private|road)|(?:access|entry|private|road).*genting/i.test(label) ||
-        (nearGate && item.amountCents === 500);
+        (nearGate && item.amountCents === TOLL_CONFIG.gentingAccessCents);
     });
 
-    // A confirmed Genting destination is sufficient to include the access
-    // charge; route projection is used for exact ordering when available.
-    // For a Genting via-stop, retain the additional gate-proximity check.
     const shouldAddGentingCharge = isGentingDestination ||
       (hasGentingViaStop && Boolean(gentingGateProjection));
-    // Genting's access charge is independent of the general highway-toll
-    // avoidance preference. Avoid-tolls can change the selected highway route,
-    // but must not silently remove the destination access fee.
+
     if (includeGentingRoadToll && hasGentingTarget &&
         shouldAddGentingCharge && !gentingChargeAlreadyPresent) {
       const gentingLegIndex = gentingGateProjection
@@ -3365,14 +3461,13 @@
         tollType:'open',
         tariffVerified:true,
         closedGroupKey:null,
-        amountCents:500,
+        amountCents:TOLL_CONFIG.gentingAccessCents,
         priced:true,
         sequenceKm:gentingSequenceKm,
         coords:gentingGateProjection ? gentingGateProjection.coords : GENTING_GATE
       });
     }
 
-    // Keep the synthetic Genting charge in the true route order.
     consolidated.sort((a,b) => a.sequenceKm - b.sequenceKm);
 
     let runningCents = 0;
@@ -3399,6 +3494,22 @@
     };
   }
 
+  function buildConsolidatedTollWarning(tollSummary) {
+    const reasons = [];
+    if (tollSummary.avoidTollViolated) {
+      reasons.push('toll-road avoidance was violated by the route');
+    }
+    if (tollSummary.tollDataUnavailable) {
+      reasons.push('HERE toll data was unavailable for part of the route');
+    }
+    const unv = (tollSummary.unverifiedCount || 0) + (tollSummary.unpricedCount || 0);
+    if (unv > 0) {
+      reasons.push(`${unv} toll charge(s) are estimated or unpriced`);
+    }
+    if (!reasons.length) return '';
+    return `⚠️ ${reasons.join('; ')}. Verify actual TnG/RFID deductions before quoting.`;
+  }
+
   function renderTollBreakdown(tollSummary, routeSnapshot={}) {
     const listEl = $('toll-breakdown-list');
     const summaryTitle = $('toll-details-summary');
@@ -3410,15 +3521,15 @@
     summaryTitle.textContent = `🛣️ Toll Sequence (${tollSummary.plazaCount} ${tollSummary.plazaCount === 1 ? 'charge' : 'charges'} · ${tollPrefix}${moneyFromCents(tollSummary.totalTollCents)})`;
 
     listEl.innerHTML = '';
-    if (tollSummary.tollDataUnavailable || tollSummary.avoidTollViolated) {
-      const warn = document.createElement('div');
-      warn.className = 'toll-warning-banner';
-      warn.textContent = tollSummary.avoidTollViolated
-        ? '⚠️ HERE reports that a toll-road avoidance restriction was violated. This route may still include toll roads; verify before quoting.'
-        : '⚠️ HERE could not calculate toll data for part of this route. Do not treat the route as toll-free; verify manually.';
-      listEl.appendChild(warn);
-    }
+    const warningMessage = buildConsolidatedTollWarning(tollSummary);
+
     if (!tollSummary.items.length) {
+      if (warningMessage) {
+        const warn = document.createElement('div');
+        warn.className = 'toll-warning-banner';
+        warn.textContent = warningMessage;
+        listEl.appendChild(warn);
+      }
       const empty = document.createElement('div');
       empty.className = 'toll-empty';
       empty.textContent = tollSummary.tollDataUnavailable || tollSummary.avoidTollViolated
@@ -3437,11 +3548,10 @@
     dirBanner.textContent = `Direction: ${originShort} ➔ ${destShort} (Class 1 Car · TnG / RFID)`;
     listEl.appendChild(dirBanner);
 
-    if (tollSummary.unverifiedCount > 0 || tollSummary.unpricedCount > 0 || tollSummary.tollDataUnavailable) {
+    if (warningMessage) {
       const warnBanner = document.createElement('div');
       warnBanner.className = 'toll-warning-banner';
-      const unv = tollSummary.unverifiedCount + tollSummary.unpricedCount;
-      warnBanner.textContent = `⚠️ ${unv} toll charge(s) are estimated or unpriced. Verify actual TnG/RFID deductions before quoting.`;
+      warnBanner.textContent = warningMessage;
       listEl.appendChild(warnBanner);
     }
 
@@ -3690,7 +3800,9 @@
       const seqNames = data.tollItems.map((t,i) => `${i + 1}. ${t.plazaName} (${t.priced ? money(fromCents(t.amountCents)) : 'N/A — confirm'})`).join(' → ');
       lines.push(`Toll Sequence: ${seqNames}`);
     }
-    if (data.tollItems.some(t => !t.priced) || data.tollDataUnavailable || data.avoidTollViolated || (data.unpricedTollCount || 0) > 0) lines.push('⚠️ Toll charges may be unpriced, toll data unavailable, or toll avoidance unconfirmed. Confirm actual tolls; the known toll subtotal and quotation may be understated.');
+    if (data.tollItems.some(t => !t.priced) || data.tollDataUnavailable || data.avoidTollViolated || (data.unpricedTollCount || 0) > 0) {
+      lines.push('⚠️ Toll charges may be unpriced, toll data unavailable, or toll avoidance unconfirmed. Confirm actual tolls; the known toll subtotal and quotation may be understated.');
+    }
     lines.push(`*Total Fare: ${money(data.customerTotal)}*`);
     lines.push('_Cashless (TnG eWallet / DuitNow QR) preferred._');
     return lines.join('\n');
@@ -3779,30 +3891,54 @@
     }
   }
 
-  function confirmTollUncertainty() {
+  function hasTollUncertainty() {
     if (!latestCalculation) return false;
-    const uncertain = latestCalculation.tollItems.some(t => !t.priced) || latestCalculation.tollDataUnavailable || latestCalculation.avoidTollViolated || (latestCalculation.unpricedTollCount || 0) > 0;
-    return !uncertain || window.confirm('One or more toll charges are unpriced, HERE toll data is unavailable, or toll avoidance could not be confirmed. The displayed toll amount is only a known subtotal and may be too low. Verify actual tolls before sharing this quotation. Continue anyway?');
+    return (
+      latestCalculation.tollItems.some(t => !t.priced) ||
+      latestCalculation.tollDataUnavailable ||
+      latestCalculation.avoidTollViolated ||
+      (latestCalculation.unpricedTollCount || 0) > 0
+    );
+  }
+
+  function runWithTollUncertaintyCheck(actionFn) {
+    if (!latestCalculation) return;
+    if (!hasTollUncertainty()) {
+      actionFn();
+      return;
+    }
+    requestInlineConfirm(
+      'Toll charges are unpriced, data is unavailable, or avoidance is unconfirmed. Quotation may be understated. Share anyway?',
+      actionFn
+    );
   }
 
   async function copyFormatted(buttonId, formatter, successLabel) {
     if (!latestCalculation) return;
-    if (formatter === customerQuoteText && !confirmTollUncertainty()) return;
-    const button = $(buttonId);
-    const original = button.textContent;
-    try {
-      await copyText(formatter(latestCalculation));
-      button.textContent = successLabel;
-      setTimeout(() => { button.textContent = original; },1800);
-    } catch(error) {
-      showError(`Unable to copy: ${error.message}`);
+    const executeCopy = async () => {
+      const button = $(buttonId);
+      const original = button.textContent;
+      try {
+        await copyText(formatter(latestCalculation));
+        button.textContent = successLabel;
+        setTimeout(() => { button.textContent = original; },1800);
+      } catch(error) {
+        showError(`Unable to copy: ${error.message}`);
+      }
+    };
+    if (formatter === customerQuoteText) {
+      runWithTollUncertaintyCheck(executeCopy);
+    } else {
+      await executeCopy();
     }
   }
 
   function sendCustomerWhatsApp() {
-    if (!latestCalculation || !confirmTollUncertainty()) return;
-    const text = encodeURIComponent(customerQuoteText(latestCalculation));
-    window.open(`https://wa.me/?text=${text}`,'_blank','noopener');
+    if (!latestCalculation) return;
+    runWithTollUncertaintyCheck(() => {
+      const text = encodeURIComponent(customerQuoteText(latestCalculation));
+      window.open(`https://wa.me/?text=${text}`,'_blank','noopener');
+    });
   }
 
   /* =========================================================
@@ -3815,7 +3951,7 @@
         return false;
       }
       if (!isApiKeyConfigured()) {
-        setRouteStatus('Setup required: configure your HERE API key to enable map services.');
+        setRouteStatus('Setup required: configure a valid HERE API key (16+ characters) to enable map services.');
       }
       platform = new H.service.Platform({apikey:HERE_API_KEY});
       const layers = platform.createDefaultLayers();
@@ -3855,6 +3991,13 @@
   function bindEvents() {
     setupAutocomplete('pickup');
     setupAutocomplete('dropoff');
+
+    $('inline-confirm-yes').addEventListener('click',() => {
+      const cb = pendingConfirmCallback;
+      hideInlineConfirm();
+      if (typeof cb === 'function') cb();
+    });
+    $('inline-confirm-no').addEventListener('click',hideInlineConfirm);
 
     document.addEventListener('pointerdown',event => {
       document.querySelectorAll('.suggestions').forEach(box => {
@@ -3912,26 +4055,28 @@
     });
 
     $('reset-settings-btn').addEventListener('click',() => {
-      if (!confirm('Restore all default fare settings?')) return;
-      settings = {...DEFAULT_SETTINGS};
-      populateSettingsForm();
-      if (!persistSettings()) return;
-      if (candidateRoutesCache.length) {
-        renderRouteSelectorCards();
-        applySelectedCandidateRoute(selectedCandidateIndex);
-      } else if (pickupCoords && dropoffCoords) {
-        calculateRoute();
-      }
-      setRouteStatus('Default fare settings restored.');
-      clearError();
+      requestInlineConfirm('Restore all default fare settings?',() => {
+        settings = {...DEFAULT_SETTINGS};
+        populateSettingsForm();
+        if (!persistSettings()) return;
+        if (candidateRoutesCache.length) {
+          renderRouteSelectorCards();
+          applySelectedCandidateRoute(selectedCandidateIndex);
+        } else if (pickupCoords && dropoffCoords) {
+          calculateRoute();
+        }
+        setRouteStatus('Default fare settings restored.');
+        clearError();
+      });
     });
 
     $('clear-history-btn').addEventListener('click',() => {
-      if (!confirm('Clear all pinned and recent routes on this device?')) return;
-      savedRoutes = {pinned:[],recent:[]};
-      persistSavedRoutes();
-      updatePinButtonState();
-      setRouteStatus('Saved routes cleared.');
+      requestInlineConfirm('Clear all pinned and recent routes on this device?',() => {
+        savedRoutes = {pinned:[],recent:[]};
+        persistSavedRoutes();
+        updatePinButtonState();
+        setRouteStatus('Saved routes cleared.');
+      });
     });
 
     $('export-backup-btn').addEventListener('click',exportBackupJson);
