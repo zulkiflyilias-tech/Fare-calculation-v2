@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector and HERE toll data and local Class 1 tariff estimates">
-<title>Rideshare MY Personal Edition v6.5.0</title>
+<title>Rideshare MY Personal Edition v6.5.2</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -874,7 +874,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.5.1</span>
+      <span class="version">PERSONAL EDITION v6.5.2</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -1112,7 +1112,7 @@
   /* =========================================================
      1. CONFIGURATION & LOCAL CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.5.1';
+  const APP_VERSION = '6.5.2';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -1769,7 +1769,13 @@
   }
 
   function getHighlandZone() {
-    const points = getAllRouteWaypoints();
+    // Assess destination first, then via-stops, and only then pickup.
+    // A pickup near another highland zone must not mask a Genting destination.
+    const points = [
+      dropoffCoords,
+      ...viaStops.map(v => v.coords),
+      pickupCoords
+    ].filter(Boolean);
     for (const point of points) {
       for (const zone of HIGHLAND_ZONES) {
         if (calculateHaversineDistance(point.lat,point.lng,zone.lat,zone.lng) <= zone.radiusKm) {
@@ -3290,17 +3296,70 @@
       }
     }
 
-    // Append Genting Highlands Private Road Entry Charge (RM 5.00 Class 1) if destination/waypoint is Genting & toggle is ON
-    const highlandZone = getHighlandZone();
-    const gentingDestination = dropoffCoords && calculateHaversineDistance(dropoffCoords.lat,dropoffCoords.lng,3.424100,101.793300) <= 3.0;
-    const gentingGateCrossed = sections.some(section => {
+    // Genting Highlands access charge (RM5, Class 1).
+    // Project the gate onto route segments instead of requiring a polyline
+    // vertex to fall almost exactly on the gate coordinate.
+    const GENTING_GATE = {lat:3.398210,lng:101.781420};
+    const GENTING_CENTRE = {lat:3.424100,lng:101.793300};
+    const gentingTargets = [
+      dropoffCoords,
+      ...viaStops.map(v => v.coords)
+    ].filter(Boolean);
+    const isGentingDestination = Boolean(dropoffCoords &&
+      calculateHaversineDistance(dropoffCoords.lat,dropoffCoords.lng,GENTING_CENTRE.lat,GENTING_CENTRE.lng) <= 3.0);
+    const hasGentingViaStop = viaStops.some(stop => stop.coords &&
+      calculateHaversineDistance(stop.coords.lat,stop.coords.lng,GENTING_CENTRE.lat,GENTING_CENTRE.lng) <= 3.0);
+    const hasGentingTarget = isGentingDestination || hasGentingViaStop;
+
+    let gentingGateProjection = null;
+    let sectionOffsetKm = 0;
+    sections.forEach((section, secIdx) => {
       const pts = decodePolylineWithCumulativeKm(section.polyline);
-      return pts.length > 1 && pts.some(pt => calculateHaversineDistance(pt.lat,pt.lng,3.398210,101.781420) <= 0.25);
+      const projection = projectPointOntoPolyline(GENTING_GATE,pts);
+      // Allow modest HERE road-centreline / gate-coordinate variation, while
+      // still requiring the route to pass through the Gohtong access area.
+      if (projection && projection.distKm <= 1.0 &&
+          (!gentingGateProjection || projection.distKm < gentingGateProjection.distKm)) {
+        gentingGateProjection = {
+          distKm:projection.distKm,
+          sequenceKm:sectionOffsetKm + projection.point.cumKm,
+          coords:{lat:projection.point.lat,lng:projection.point.lng},
+          legIndex:secIdx
+        };
+      }
+      const sectionKm = pts.length
+        ? pts[pts.length - 1].cumKm
+        : Number(section.summary && section.summary.length || 0) / 1000;
+      sectionOffsetKm += sectionKm;
     });
-    if (!avoidTolls && includeGentingRoadToll && highlandZone && highlandZone.isGenting && gentingDestination && gentingGateCrossed) {
+
+    const gentingChargeAlreadyPresent = consolidated.some(item => {
+      const label = `${item.systemName || ''} ${item.plazaName || ''}`;
+      const nearGate = item.coords &&
+        calculateHaversineDistance(item.coords.lat,item.coords.lng,GENTING_GATE.lat,GENTING_GATE.lng) <= 1.0;
+      return /genting.*(access|entry|private|road)|(?:access|entry|private|road).*genting/i.test(label) ||
+        (nearGate && item.amountCents === 500);
+    });
+
+    // A confirmed Genting destination is sufficient to include the access
+    // charge; route projection is used for exact ordering when available.
+    // For a Genting via-stop, retain the additional gate-proximity check.
+    const shouldAddGentingCharge = isGentingDestination ||
+      (hasGentingViaStop && Boolean(gentingGateProjection));
+    // Genting's access charge is independent of the general highway-toll
+    // avoidance preference. Avoid-tolls can change the selected highway route,
+    // but must not silently remove the destination access fee.
+    if (includeGentingRoadToll && hasGentingTarget &&
+        shouldAddGentingCharge && !gentingChargeAlreadyPresent) {
+      const gentingLegIndex = gentingGateProjection
+        ? gentingGateProjection.legIndex
+        : Math.max(0,sections.length - 1);
+      const gentingSequenceKm = gentingGateProjection
+        ? gentingGateProjection.sequenceKm
+        : Math.max(0,routeCumOffsetKm - 2.5);
       consolidated.push({
-        legIndex:Math.max(0, sections.length - 1),
-        legTitle:`Leg ${sections.length}`,
+        legIndex:gentingLegIndex,
+        legTitle:`Leg ${gentingLegIndex + 1}`,
         systemName:'Genting Highlands Private Access Road',
         plazaName:'Genting Highlands Road Entry Charge (Class 1)',
         tollType:'open',
@@ -3308,10 +3367,13 @@
         closedGroupKey:null,
         amountCents:500,
         priced:true,
-        sequenceKm:routeCumOffsetKm > 3 ? routeCumOffsetKm - 2.5 : routeCumOffsetKm,
-        coords:{lat:3.398210,lng:101.781420}
+        sequenceKm:gentingSequenceKm,
+        coords:gentingGateProjection ? gentingGateProjection.coords : GENTING_GATE
       });
     }
+
+    // Keep the synthetic Genting charge in the true route order.
+    consolidated.sort((a,b) => a.sequenceKm - b.sequenceKm);
 
     let runningCents = 0;
     let unverifiedCount = 0;
