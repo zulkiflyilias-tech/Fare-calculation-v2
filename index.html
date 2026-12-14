@@ -899,7 +899,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.5.4</span>
+      <span class="version">PERSONAL EDITION v6.5.5</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -1125,6 +1125,8 @@
         <button id="export-backup-btn" type="button">Export JSON</button>
         <button id="import-backup-btn" type="button">Import JSON</button>
         <input id="import-backup-file" type="file" accept=".json,application/json" style="display:none">
+        <button id="import-tollguru-btn" type="button">Import TollGuru CSV</button>
+        <input id="import-tollguru-file" type="file" accept=".csv,text/csv" style="display:none">
       </div>
       <p class="small-muted">
         Car-only mode (Class 1 TnG). Settings and saved routes are stored locally on this device. Commission applies to transport fare only (tolls are 100% pass-through).
@@ -1144,7 +1146,7 @@
   /* =========================================================
      1. CONFIGURATION & LOCAL CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.5.4';
+  const APP_VERSION = '6.5.5';
   // Replace with your HERE API key (or inject via build/proxy in production).
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
@@ -2172,22 +2174,6 @@
     }
   }
 
-  function setViaStopLocation(stopId,item) {
-    const stop = viaStops.find(s => s.id === stopId);
-    const coords = item && item.position;
-    if (!stop || !coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return;
-    invalidateRoute(true);
-    stop.coords = {lat:Number(coords.lat.toFixed(6)),lng:Number(coords.lng.toFixed(6))};
-    stop.item = item;
-    stop.label = (item.address && item.address.label) || item.title || '';
-    renderViaList();
-    refreshViaMarkers();
-    clearError();
-    if (pickupCoords && dropoffCoords) {
-      calculateRoute();
-    }
-  }
-
   function clearLocation(type) {
     if (type === 'pickup') cancelGpsRequest();
     invalidateRoute(true);
@@ -2915,9 +2901,19 @@
       title.className = 'route-opt-title';
       title.textContent = `Route ${idx + 1} · ${cand.metrics.km.toFixed(1)} km (${cand.metrics.mins} min)`;
 
+      const transportPreviewCents = Math.max(
+        toCents(settings.minimumFare),
+        toCents(cand.metrics.km * settings.ratePerKm) +
+          (getUrbanAssessment().applies ? toCents(settings.urbanSurcharge) : 0) +
+          (getHighlandZone() ? toCents(settings.hillSurcharge) : 0) +
+          (settings.longHaulTriggerKm > 0 && cand.metrics.km >= settings.longHaulTriggerKm
+            ? Math.min(toCents(settings.longHaulCap), Math.round(toCents(cand.metrics.km * settings.ratePerKm) * settings.longHaulPercent / 100))
+            : 0)
+      );
+
       const corridor = document.createElement('div');
       corridor.className = 'route-opt-corridor';
-      corridor.textContent = `${cand.corridorLabel} · Tolls: ${tollPrefix}${moneyFromCents(tollSummary.totalTollCents)}`;
+      corridor.textContent = `${cand.corridorLabel} · Fare: ${moneyFromCents(transportPreviewCents)} · Tolls: ${tollPrefix}${moneyFromCents(tollSummary.totalTollCents)}`;
 
       left.appendChild(title);
       left.appendChild(corridor);
@@ -3395,8 +3391,6 @@
         if (Number.isFinite(CLOSED_PAIR_TARIFFS[mergedPairKey])) {
           prev.amountCents = toCents(CLOSED_PAIR_TARIFFS[mergedPairKey]);
           prev.tariffVerified = true;
-        } else if (prev.amountCents > 0 && item.amountCents > 0) {
-          prev.amountCents = Math.max(prev.amountCents, item.amountCents);
         } else {
           prev.amountCents += item.amountCents;
         }
@@ -4009,6 +4003,46 @@
   /* =========================================================
      17. EVENT BINDING
      ========================================================= */
+  function parseTollGuruCsvText(csvText) {
+    const rows = String(csvText || '').split(/\r?\n/).filter(Boolean);
+    const entries = [];
+    for (const line of rows) {
+      const cols = line.split(',');
+      const idxNum = Number((cols[0] || '').trim());
+      const minToll = Number((cols[1] || '').trim());
+      if (!Number.isInteger(idxNum) || idxNum <= 0 || !Number.isFinite(minToll)) continue;
+      entries.push({
+        seq: idxNum,
+        minTollRm: minToll,
+        currency: (cols[7] || 'MYR').trim(),
+        entryPlaza: (cols[9] || '').trim(),
+        exitPlaza: (cols[10] || '').trim()
+      });
+    }
+    return entries;
+  }
+
+  function importTollGuruCsvFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = parseTollGuruCsvText(String(reader.result || ''));
+        if (!parsed.length) {
+          showError('No valid TollGuru toll rows found in CSV.');
+          return;
+        }
+        const sumCents = parsed.reduce((acc, row) => acc + toCents(row.minTollRm), 0);
+        clearError();
+        setRouteStatus(`TollGuru CSV loaded: ${parsed.length} plaza row(s), sum ${moneyFromCents(sumCents)}.`);
+      } catch (_) {
+        showError('Failed to read TollGuru CSV file.');
+      }
+    };
+    reader.onerror = () => showError('Unable to read selected CSV file.');
+    reader.readAsText(file);
+  }
+
   function bindEvents() {
     setupAutocomplete('pickup');
     setupAutocomplete('dropoff');
@@ -4105,6 +4139,12 @@
     $('import-backup-file').addEventListener('change',event => {
       const file = event.target.files && event.target.files[0];
       importBackupJson(file);
+      event.target.value = '';
+    });
+    $('import-tollguru-btn').addEventListener('click',() => $('import-tollguru-file').click());
+    $('import-tollguru-file').addEventListener('change',event => {
+      const file = event.target.files && event.target.files[0];
+      importTollGuruCsvFile(file);
       event.target.value = '';
     });
   }
