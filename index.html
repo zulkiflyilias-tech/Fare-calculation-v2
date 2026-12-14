@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and verified PLUS/WCE Class 1 tariff references">
-<title>Rideshare MY Personal Edition v6.6.0</title>
+<title>Rideshare MY Personal Edition v6.6.1</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -914,7 +914,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.6.0</span>
+      <span class="version">PERSONAL EDITION v6.6.1</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -1161,7 +1161,7 @@
   /* =========================================================
      1. CONFIGURATION & LOCAL CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.6.0';
+  const APP_VERSION = '6.6.1';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -1334,7 +1334,7 @@
     {id:'karak-bentong',name:'Bentong Toll Plaza (KLK)',system:'Lebuhraya KL-Karak (KLK / E8)',highwayCode:'E8',type:'open',tngClass1:3.50,lat:3.495010,lng:101.872230,radiusKm:0.65}
   ];
 
-  // Symmetric Class 1 closed-system pair tariffs (RM) verified against TollGuru & LLM schedules
+  // Symmetric Class 1 closed-system pair tariffs (RM) verified against TollGuru schedules
   const CLOSED_PAIR_TARIFFS = {
     'nkve-setia-alam|nkve-shah-alam':1.15,
     'nkve-shah-alam|nkve-setia-alam':1.15,
@@ -2966,7 +2966,7 @@
         ? importedTollGuruOverride
         : extractTollsFromSections(sections, cand.tollSystems, currentRouteSnapshot);
       const previewFareCents = computePreviewCustomerTotalCents(cand.metrics.km, tollSummary.totalTollCents);
-      const hasUnverified = tollSummary.unverifiedCount > 0 || tollSummary.unpricedCount > 0;
+      const hasUnverified = !tollSummary.isTollGuruOverride && (tollSummary.unverifiedCount > 0 || tollSummary.unpricedCount > 0);
       const tollPrefix = hasUnverified && tollSummary.totalTollCents > 0 ? '~' : '';
 
       const card = document.createElement('div');
@@ -3214,6 +3214,19 @@
     return best;
   }
 
+  function cleanBoothDisplayName(rawName, fallbackPlaza) {
+    const cleaned = String(rawName || '')
+      .replace(/^(Start|End|Entry|Exit):\s*/i, '')
+      .replace(/\s*\(Closed Ticket\)\s*$/i, '')
+      .replace(/\s*Toll Plaza.*$/i, '')
+      .trim();
+    if (cleaned) return cleaned;
+    if (fallbackPlaza && fallbackPlaza.name) {
+      return fallbackPlaza.name.replace(/\s*Toll Plaza.*$/i, '').trim();
+    }
+    return '';
+  }
+
   function mapTollIndicesToSpans(section, sectionPoints) {
     const spans = Array.isArray(section.spans) ? section.spans : [];
     const sectionTolls = Array.isArray(section.tolls) ? section.tolls : [];
@@ -3393,8 +3406,8 @@
             consumedPlazaIds.add(last.matchedPlaza.id);
             exitPlazaId = last.matchedPlaza.id;
           }
-          const entryName = (first.matchedPlaza ? first.matchedPlaza.name : first.boothName || 'Entry').replace(/\s*Toll Plaza.*$/i,'').trim();
-          const exitName = (last.matchedPlaza ? last.matchedPlaza.name : last.boothName || 'Exit').replace(/\s*Toll Plaza.*$/i,'').trim();
+          const entryName = cleanBoothDisplayName(first.boothName, first.matchedPlaza) || 'Entry';
+          const exitName = cleanBoothDisplayName(last.boothName, last.matchedPlaza) || 'Exit';
           resolvedPlazaName = entryName !== exitName
             ? `${entryName} → ${exitName} (Closed Ticket)`
             : `${exitName} Toll Plaza`;
@@ -3417,7 +3430,7 @@
             tariffVerified = true;
           }
         } else if (boothHits.length && boothHits[0].boothName) {
-          resolvedPlazaName = boothHits[0].boothName;
+          resolvedPlazaName = cleanBoothDisplayName(boothHits[0].boothName, null) || boothHits[0].boothName;
         } else if (!isGenericSystem(rawFareName) && rawFareName.toLowerCase() !== String(rawSystemName).toLowerCase()) {
           resolvedPlazaName = rawFareName;
         } else {
@@ -3453,25 +3466,34 @@
     const consolidated = [];
     for (const item of rawItems) {
       const prev = consolidated[consolidated.length - 1];
-      // Do NOT merge disconnected closed-ticket sections on WCE (separated by FT5 non-tolled stretches)
-      const isDisconnectedWceSection =
-        prev &&
-        prev.closedGroupKey === 'WCE_E32_NETWORK' &&
-        item.closedGroupKey === 'WCE_E32_NETWORK' &&
-        prev.entryPlazaId &&
-        prev.exitPlazaId &&
-        prev.entryPlazaId !== prev.exitPlazaId &&
-        item.entryPlazaId &&
-        item.exitPlazaId &&
-        item.entryPlazaId !== item.exitPlazaId;
+      const gapKm = prev ? Math.abs(item.sequenceKm - prev.sequenceKm) : Infinity;
 
-      const sameCorridorSegment =
+      // Preserve separate closed-ticket tolls when separated by non-tolled stretches (> 12 km) or on WCE/PLUS
+      const isSeparateClosedTicket =
         prev &&
-        !isDisconnectedWceSection &&
         prev.legIndex === item.legIndex &&
         prev.closedGroupKey &&
         prev.closedGroupKey === item.closedGroupKey &&
-        Math.abs(item.sequenceKm - prev.sequenceKm) <= 95;
+        (
+          gapKm > 12 ||
+          (
+            prev.closedGroupKey === 'WCE_E32_NETWORK' &&
+            prev.entryPlazaId &&
+            prev.exitPlazaId &&
+            prev.entryPlazaId !== prev.exitPlazaId &&
+            item.entryPlazaId &&
+            item.exitPlazaId &&
+            item.entryPlazaId !== item.exitPlazaId
+          )
+        );
+
+      const sameCorridorSegment =
+        prev &&
+        !isSeparateClosedTicket &&
+        prev.legIndex === item.legIndex &&
+        prev.closedGroupKey &&
+        prev.closedGroupKey === item.closedGroupKey &&
+        gapKm <= 12;
 
       if (sameCorridorSegment) {
         const entryShort = prev.plazaName.split('→')[0].replace(/\s*Toll Plaza.*$/i,'').replace(/\s*\(.*?\)/g,'').trim();
@@ -3498,7 +3520,7 @@
       } else if (
         prev &&
         prev.legIndex === item.legIndex &&
-        Math.abs(item.sequenceKm - prev.sequenceKm) < 0.45
+        gapKm < 0.45
       ) {
         if (item.tariffVerified && !prev.tariffVerified) {
           prev.plazaName = item.plazaName;
