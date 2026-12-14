@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector and TollGuru-verified gantry tariffs">
-<title>Rideshare MY Personal Edition v6.4.0</title>
+<meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector and HERE toll data and local Class 1 tariff estimates">
+<title>Rideshare MY Personal Edition v6.5.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -913,12 +913,12 @@
       <button class="mode-btn" id="btn-avoid-tolls" type="button" title="Toggle toll-free routing">
         🛣️ Tolls: ON
       </button>
-      <button class="mode-btn active" id="btn-genting-toll" type="button" title="Include Genting Highlands private road entry toll (RM 5.00 Class 1)">
-        ⛰️ Genting Rd (RM 5): ON
+      <button class="mode-btn active" id="btn-genting-toll" type="button" title="Include RM5 Genting access charge only when route geometry crosses the mapped gate">
+        ⛰️ Genting gate check: ON
       </button>
     </div>
 
-    <div id="loading-msg">Fetching available routes &amp; TollGuru-verified Class 1 tariffs…</div>
+    <div id="loading-msg">Fetching available routes &amp; HERE toll data + local Class 1 tariff estimates…</div>
     <div id="error-msg" role="alert"></div>
     <div class="status-line" aria-live="polite">
       <span id="route-status"></span>
@@ -958,7 +958,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 Car (TnG / RFID) TollGuru-verified gantry sequence from Origin → Destination (MYR). Adjacent ramps (e.g. Seksyen 7 / U8) are filtered out so only mainline gantries and verified closed-system tickets are billed.
+          Class 1 car toll sequence from HERE route data and locally maintained tariff references. Amounts are estimates; confirm actual tolls before travel. Unknown charges are shown as unpriced, not RM0.00.
         </p>
       </details>
 
@@ -1069,10 +1069,6 @@
           <input class="setting-input" id="setting-admin-percent" type="number" min="0" max="100" step="0.5">
         </label>
         <label class="setting-field">
-          Flat commission cutoff (RM)
-          <input class="setting-input" id="setting-admin-threshold" type="number" min="0" step="0.50">
-        </label>
-        <label class="setting-field">
           Flat commission fee (RM)
           <input class="setting-input" id="setting-admin-min" type="number" min="0" step="0.10">
         </label>
@@ -1114,9 +1110,9 @@
   'use strict';
 
   /* =========================================================
-     1. CONFIGURATION & TOLLGURU-VERIFIED CLASS 1 TOLL REGISTRY
+     1. CONFIGURATION & LOCAL CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.4.0';
+  const APP_VERSION = '6.5.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -1128,7 +1124,6 @@
     longHaulPercent:20,
     longHaulCap:180,
     adminPercent:15,
-    adminFlatThreshold:8.00,
     adminMinimum:1.50,
     roundingUnit:1,
     includeTollsInQuote:true
@@ -1166,7 +1161,7 @@
     {title:'Batu Caves, 68100 Batu Caves, Selangor',lat:3.237420,lng:101.683810,cat:'Landmark'}
   ];
 
-  // TollGuru-Verified Malaysian Toll Plaza Registry (Class 1 Car TnG / RFID Rates)
+  // Locally Maintained Malaysian Toll Plaza Reference Registry (Class 1 Car TnG / RFID Rates)
   const RAW_MY_TOLL_PLAZAS = [
     /* ==================== 1. PLUS / NKVE / ELITE CLOSED SYSTEM (E1 / E2 / E6) ==================== */
     {id:'nkve-bukit-raja',name:'Bukit Raja Toll Plaza (NKVE)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.076620,lng:101.464710,radiusKm:0.65},
@@ -1253,7 +1248,7 @@
     {id:'karak-bentong',name:'Bentong Toll Plaza (KLK)',system:'Lebuhraya KL-Karak (KLK / E8)',highwayCode:'E8',type:'open',tngClass1:3.50,lat:3.495010,lng:101.872230,radiusKm:0.65}
   ];
 
-  // TollGuru-Verified NKVE / PLUS Closed-System Matrix (Class 1 Car RM)
+  // Locally Maintained NKVE / PLUS Closed-System Matrix (Class 1 Car RM)
   const CLOSED_PAIR_TARIFFS = {
     'nkve-setia-alam|plus-rawang-selatan':4.62,
     'plus-rawang-selatan|nkve-setia-alam':4.62,
@@ -1344,6 +1339,7 @@
   let avoidTolls = false;
   let includeGentingRoadToll = true;
   let routeRequestId = 0;
+  let activeRouteController = null;
   let routeDebounce = null;
   let latestCalculation = null;
   let gpsAccuracy = null;
@@ -1365,7 +1361,7 @@
     const merged = {...DEFAULT_SETTINGS,...saved};
     Object.keys(DEFAULT_SETTINGS).forEach(key => {
       if (typeof DEFAULT_SETTINGS[key] === 'boolean') {
-        merged[key] = Boolean(merged[key]);
+        merged[key] = typeof merged[key] === 'boolean' ? merged[key] : DEFAULT_SETTINGS[key];
         return;
       }
       if (!Number.isFinite(Number(merged[key])) || Number(merged[key]) < 0) {
@@ -1586,7 +1582,6 @@
       longHaulPercent:'setting-longhaul-percent',
       longHaulCap:'setting-longhaul-cap',
       adminPercent:'setting-admin-percent',
-      adminFlatThreshold:'setting-admin-threshold',
       adminMinimum:'setting-admin-min'
     };
     const next = {};
@@ -1617,7 +1612,6 @@
     $('setting-longhaul-percent').value = settings.longHaulPercent;
     $('setting-longhaul-cap').value = settings.longHaulCap;
     $('setting-admin-percent').value = settings.adminPercent;
-    $('setting-admin-threshold').value = settings.adminFlatThreshold;
     $('setting-admin-min').value = settings.adminMinimum;
     $('setting-rounding').value = String(settings.roundingUnit);
     $('setting-include-tolls').checked = Boolean(settings.includeTollsInQuote);
@@ -1639,7 +1633,7 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url),1000);
     setRouteStatus('Exported settings & saved routes JSON.');
   }
 
@@ -1649,15 +1643,28 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
-        if (parsed.settings && typeof parsed.settings === 'object') {
-          settings = sanitizeSettings(parsed.settings);
-          persistSettings();
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Backup must be a JSON object.');
+        if (parsed.version && Number(String(parsed.version).replace(/[^0-9.]/g,'')) > Number(APP_VERSION.replace(/[^0-9.]/g,''))) {
+          throw new Error('Backup was created by a newer app version.');
+        }
+        const nextSettings = parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)
+          ? sanitizeSettings(parsed.settings) : null;
+        const routeBlock = parsed.savedRoutes && typeof parsed.savedRoutes === 'object' && !Array.isArray(parsed.savedRoutes)
+          ? parsed.savedRoutes : null;
+        const validRoute = r => r && typeof r === 'object' && typeof r.pickup === 'string' && typeof r.dropoff === 'string';
+        if (routeBlock && ((routeBlock.pinned && (!Array.isArray(routeBlock.pinned) || !routeBlock.pinned.every(validRoute))) ||
+            (routeBlock.recent && (!Array.isArray(routeBlock.recent) || !routeBlock.recent.every(validRoute)))) ) {
+          throw new Error('Backup contains invalid saved routes.');
+        }
+        if (nextSettings) {
+          settings = nextSettings;
+          if (!persistSettings()) throw new Error('Could not save imported settings.');
           populateSettingsForm();
         }
-        if (parsed.savedRoutes && typeof parsed.savedRoutes === 'object') {
+        if (routeBlock) {
           savedRoutes = {
-            pinned:Array.isArray(parsed.savedRoutes.pinned) ? parsed.savedRoutes.pinned.slice(0,MAX_PINNED_ROUTES) : [],
-            recent:Array.isArray(parsed.savedRoutes.recent) ? parsed.savedRoutes.recent.slice(0,MAX_RECENT_ROUTES) : []
+            pinned:Array.isArray(routeBlock.pinned) ? routeBlock.pinned.slice(0,MAX_PINNED_ROUTES) : [],
+            recent:Array.isArray(routeBlock.recent) ? routeBlock.recent.slice(0,MAX_RECENT_ROUTES) : []
           };
           persistSavedRoutes();
           updatePinButtonState();
@@ -1856,6 +1863,7 @@
 
   function invalidateRoute(clearResults=true) {
     routeRequestId++;
+    if (activeRouteController) { activeRouteController.abort(); activeRouteController = null; }
     if (routeDebounce) {
       clearTimeout(routeDebounce);
       routeDebounce = null;
@@ -2075,6 +2083,7 @@
         return `${center.lat.toFixed(6)},${center.lng.toFixed(6)}`;
       }
     }
+    if (pickupCoords && Number.isFinite(pickupCoords.lat) && Number.isFinite(pickupCoords.lng)) return `${pickupCoords.lat.toFixed(6)},${pickupCoords.lng.toFixed(6)}`;
     return '3.139000,101.686900';
   }
 
@@ -2095,8 +2104,25 @@
       }));
   }
 
+  function getSearchCenterForQuery(query) {
+    const q = String(query || '').toLowerCase();
+    const hubs = [
+      {terms:['johor bahru','jb','iskandar puteri','nusajaya','pasir gudang','kulai'],at:'1.492700,103.741400'},
+      {terms:['penang','george town','butterworth','bayan lepas'],at:'5.414100,100.328800'},
+      {terms:['ipoh','batu gajah','taiping'],at:'4.597500,101.090100'},
+      {terms:['melaka','malacca','ayer keroh'],at:'2.189600,102.250100'},
+      {terms:['kuantan','gambang','pekan'],at:'3.807700,103.326000'},
+      {terms:['seremban','nilai','port dickson'],at:'2.729700,101.938100'},
+      {terms:['kuala lumpur','klang valley','petaling jaya','shah alam'],at:'3.139000,101.686900'}
+    ];
+    const match = hubs.find(h => h.terms.some(term => q.includes(term)));
+    if (match) return match.at;
+    if (pickupCoords && Number.isFinite(pickupCoords.lat) && Number.isFinite(pickupCoords.lng)) return `${pickupCoords.lat.toFixed(6)},${pickupCoords.lng.toFixed(6)}`;
+    return getSearchCenter();
+  }
+
   async function fetchHereSuggestions(query, signal) {
-    const center = getSearchCenter();
+    const center = getSearchCenterForQuery(query);
     const autoParams = new URLSearchParams({
       q:query,
       at:center,
@@ -2488,7 +2514,7 @@
     includeGentingRoadToll = !includeGentingRoadToll;
     const btn = $('btn-genting-toll');
     btn.classList.toggle('active',includeGentingRoadToll);
-    btn.textContent = includeGentingRoadToll ? '⛰️ Genting Rd (RM 5): ON' : '⛰️ Genting Rd (RM 5): OFF';
+    btn.textContent = includeGentingRoadToll ? '⛰️ Genting gate check: ON' : '⛰️ Genting gate check: OFF';
     if (candidateRoutesCache.length) {
       renderRouteSelectorCards();
       applySelectedCandidateRoute(selectedCandidateIndex);
@@ -2550,9 +2576,11 @@
 
     const unique = [];
     for (const entry of valid) {
+      const signature = route => (route.sections || []).map(sec => (sec.spans || []).map(sp => `${(sp.routeNumbers || []).map(r => typeof r === 'string' ? r : r.value || '').join(',')}:${(sp.names || []).map(n => typeof n === 'string' ? n : n.value || '').join(',')}`).join(';')).join('|');
       const isDup = unique.some(u =>
-        Math.abs(u.metrics.km - entry.metrics.km) < 0.4 &&
-        Math.abs(u.metrics.mins - entry.metrics.mins) < 2
+        Math.abs(u.metrics.km - entry.metrics.km) < 0.15 &&
+        Math.abs(u.metrics.mins - entry.metrics.mins) < 0.75 &&
+        signature(u.route) === signature(entry.route)
       );
       if (!isDup) unique.push(entry);
     }
@@ -2562,6 +2590,8 @@
   function calculateRoute() {
     if (!pickupCoords || !dropoffCoords) return;
 
+    const pendingVia = viaStops.find(v => String(v.label || '').trim() && !v.coords);
+    if (pendingVia) { showError(`Select a suggested location for intermediate stop: ${pendingVia.label}.`); return; }
     const validVias = viaStops.filter(v => v.coords);
     if (!validVias.length) {
       const directDistance = calculateHaversineDistance(
@@ -2580,8 +2610,9 @@
       return;
     }
 
-    const hadPreviousCard = $('result-card').style.display === 'block';
-    invalidateRoute(!hadPreviousCard);
+    $('result-card').style.display = 'none';
+    $('route-selector-container').style.display = 'none';
+    invalidateRoute(true);
     const requestId = routeRequestId;
     const origin = {...pickupCoords};
     const destination = {...dropoffCoords};
@@ -2608,7 +2639,7 @@
           url.searchParams.set('destination',`${destination.lat.toFixed(6)},${destination.lng.toFixed(6)}`);
           url.searchParams.set('departureTime',new Date().toISOString());
           url.searchParams.set('return','polyline,summary,actions,tolls');
-          url.searchParams.set('spans','names,routeNumbers');
+          url.searchParams.set('spans','names,routeNumbers,tollSystems');
           url.searchParams.set('apiKey',HERE_API_KEY);
           validVias.forEach(v => {
             url.searchParams.append('via',`${v.coords.lat.toFixed(6)},${v.coords.lng.toFixed(6)}`);
@@ -2620,10 +2651,17 @@
         };
 
         // Fetch both fast alternatives and short alternatives so user gets diverse corridor choices
-        const [fastRes, shortRes] = await Promise.all([
-          fetch(buildRouteUrl('fast', 3)),
-          fetch(buildRouteUrl('short', 1)).catch(() => null)
-        ]);
+        const controller = new AbortController();
+        activeRouteController = controller;
+        const timeoutId = setTimeout(() => controller.abort(),20000);
+        let fastRes, shortRes;
+        try {
+          [fastRes, shortRes] = await Promise.all([
+            fetch(buildRouteUrl('fast', 3),{signal:controller.signal}),
+            fetch(buildRouteUrl('short', 1),{signal:controller.signal}).catch(() => null)
+          ]);
+        } finally { clearTimeout(timeoutId); if (activeRouteController === controller) activeRouteController = null; }
+
 
         if (requestId !== routeRequestId) return;
         setLoading(false);
@@ -2753,6 +2791,13 @@
     if (!cand) return;
 
     clearRouteObjects();
+    if (typeof H === 'undefined' || !H.map || !map) {
+      const tollSummary = extractTollsFromSections(cand.route.sections || [],cand.tollSystems,currentRouteSnapshot);
+      renderTollBreakdown(tollSummary,currentRouteSnapshot);
+      latestCalculation = processCalculations({distance:cand.metrics.km,duration:cand.metrics.mins,avgKmh:cand.metrics.avgKmh,routeLabel:`Route ${idx + 1} (${cand.corridorLabel})`,tollSummary,routeSnapshot:currentRouteSnapshot});
+      setRouteStatus('Route calculated. Map display unavailable; fare calculation remains available.');
+      return;
+    }
     const group = new H.map.Group();
 
     // Draw unselected candidate polylines in muted gray first so user can see alternatives on map
@@ -2810,7 +2855,7 @@
   }
 
   /* =========================================================
-     12. TOLLGURU-RECTIFIED GANTRY & CLOSED-CORRIDOR ENGINE
+     12. HERE-ALIGNED GANTRY & CLOSED-CORRIDOR ENGINE
      ========================================================= */
   function selectPreferredFare(fares) {
     if (!Array.isArray(fares) || !fares.length) return null;
@@ -2919,7 +2964,8 @@
 
       const plazaCode = normalizeHighwayCode(plaza.highwayCode);
       const codeMismatch = allowedSet && plazaCode && !allowedSet.has(plazaCode);
-      const score = d + (codeMismatch ? 2.5 : 0);
+      if (codeMismatch) continue;
+      const score = d;
 
       if (score < bestScore) {
         bestScore = score;
@@ -2931,40 +2977,30 @@
 
   function mapTollIndicesToSpans(section, sectionPoints) {
     const spans = Array.isArray(section.spans) ? section.spans : [];
+    const sectionTolls = Array.isArray(section.tolls) ? section.tolls : [];
     const byTollIdx = new Map();
     if (!spans.length || !sectionPoints.length) return byTollIdx;
-
     spans.forEach((span, sIdx) => {
-      const spanTolls = Array.isArray(span.tolls) ? span.tolls : [];
-      if (!spanTolls.length) return;
-      const startIdx = Math.min(sectionPoints.length - 1, Math.max(0, span.offset || 0));
-      const nextOffset = (sIdx + 1 < spans.length) ? (spans[sIdx + 1].offset || startIdx) : (sectionPoints.length - 1);
+      const systemIndexes = Array.isArray(span.tollSystems) ? span.tollSystems : [];
+      if (!systemIndexes.length) return;
+      const startIdx = Math.min(sectionPoints.length - 1, Math.max(0, Number(span.offset) || 0));
+      const nextOffset = (sIdx + 1 < spans.length) ? (Number(spans[sIdx + 1].offset) || startIdx) : (sectionPoints.length - 1);
       const endIdx = Math.min(sectionPoints.length - 1, Math.max(startIdx, nextOffset));
-      const routeNums = Array.isArray(span.routeNumbers)
-        ? span.routeNumbers.map(r => (typeof r === 'string' ? r : (r.value || ''))).filter(Boolean)
-        : [];
-      const roadNames = Array.isArray(span.names)
-        ? span.names.map(n => (typeof n === 'string' ? n : (n.value || ''))).filter(Boolean)
-        : [];
-
-      spanTolls.forEach(tIdx => {
-        if (!byTollIdx.has(tIdx)) {
-          byTollIdx.set(tIdx, {
-            startPt:sectionPoints[startIdx],
-            endPt:sectionPoints[endIdx],
-            routeNumbers:new Set(routeNums),
-            roadNames:new Set(roadNames)
-          });
-        } else {
-          const entry = byTollIdx.get(tIdx);
-          if (sectionPoints[startIdx].cumKm < entry.startPt.cumKm) entry.startPt = sectionPoints[startIdx];
-          if (sectionPoints[endIdx].cumKm > entry.endPt.cumKm) entry.endPt = sectionPoints[endIdx];
-          routeNums.forEach(r => entry.routeNumbers.add(r));
-          roadNames.forEach(n => entry.roadNames.add(n));
+      const routeNums = Array.isArray(span.routeNumbers) ? span.routeNumbers.map(r => typeof r === 'string' ? r : (r.value || '')).filter(Boolean) : [];
+      const roadNames = Array.isArray(span.names) ? span.names.map(n => typeof n === 'string' ? n : (n.value || '')).filter(Boolean) : [];
+      sectionTolls.forEach((toll, tollIdx) => {
+        const tollSystems = Array.isArray(toll.tollSystems) ? toll.tollSystems :
+          (Number.isInteger(toll.tollSystemRef) ? [toll.tollSystemRef] : []);
+        if (!tollSystems.some(id => systemIndexes.includes(id))) return;
+        const existing = byTollIdx.get(tollIdx);
+        if (!existing) byTollIdx.set(tollIdx,{startPt:sectionPoints[startIdx],endPt:sectionPoints[endIdx],routeNumbers:new Set(routeNums),roadNames:new Set(roadNames)});
+        else {
+          if (sectionPoints[startIdx].cumKm < existing.startPt.cumKm) existing.startPt = sectionPoints[startIdx];
+          if (sectionPoints[endIdx].cumKm > existing.endPt.cumKm) existing.endPt = sectionPoints[endIdx];
+          routeNums.forEach(v => existing.routeNumbers.add(v)); roadNames.forEach(v => existing.roadNames.add(v));
         }
       });
     });
-
     return byTollIdx;
   }
 
@@ -3001,9 +3037,11 @@
 
     const rawItems = [];
     let unpricedCount = 0;
+    let tollDataUnavailable = false;
     let routeCumOffsetKm = 0;
 
     sections.forEach((section, secIdx) => {
+      if ((section.notices || []).some(n => String(n.code || n).toLowerCase().includes('tollsdataunavailable'))) tollDataUnavailable = true;
       const legTitle = `Leg ${secIdx + 1}: ${legLabels[secIdx] || 'Start'} → ${legLabels[secIdx + 1] || 'End'}`;
       const sectionTolls = Array.isArray(section.tolls) ? section.tolls : [];
       const sectionPoints = decodePolylineWithCumulativeKm(section.polyline);
@@ -3015,10 +3053,10 @@
       const consumedPlazaIds = new Set();
 
       sectionTolls.forEach((tollObj, tIdx) => {
-        const rawSystemName =
-          tollObj.tollSystem ||
-          (tollObj.tollSystemRef !== undefined ? systemLookup.get(tollObj.tollSystemRef) : '') ||
-          '';
+        const sectionSystems = Array.isArray(section.tollSystems) ? section.tollSystems : [];
+        const tollSystemIndexes = Array.isArray(tollObj.tollSystems) ? tollObj.tollSystems :
+          (Number.isInteger(tollObj.tollSystemRef) ? [tollObj.tollSystemRef] : []);
+        const rawSystemName = tollSystemIndexes.map(id => sectionSystems[id] && sectionSystems[id].name || systemLookup.get(id) || '').filter(Boolean).join(' / ') || tollObj.tollSystem || '';
 
         const chosenFare = selectPreferredFare(tollObj.fares);
         const rawFareName = chosenFare && chosenFare.name ? chosenFare.name.trim() : '';
@@ -3224,7 +3262,12 @@
 
     // Append Genting Highlands Private Road Entry Charge (RM 5.00 Class 1) if destination/waypoint is Genting & toggle is ON
     const highlandZone = getHighlandZone();
-    if (!avoidTolls && includeGentingRoadToll && highlandZone && highlandZone.isGenting) {
+    const gentingDestination = dropoffCoords && calculateHaversineDistance(dropoffCoords.lat,dropoffCoords.lng,3.424100,101.793300) <= 3.0;
+    const gentingGateCrossed = sections.some(section => {
+      const pts = decodePolylineWithCumulativeKm(section.polyline);
+      return pts.length > 1 && pts.some(pt => calculateHaversineDistance(pt.lat,pt.lng,3.398210,101.781420) <= 0.25);
+    });
+    if (!avoidTolls && includeGentingRoadToll && highlandZone && highlandZone.isGenting && gentingDestination && gentingGateCrossed) {
       consolidated.push({
         legIndex:Math.max(0, sections.length - 1),
         legTitle:`Leg ${sections.length}`,
@@ -3258,6 +3301,7 @@
       plazaCount:items.length,
       unpricedCount,
       unverifiedCount,
+      tollDataUnavailable,
       hasMultipleLegs:sections.length > 1
     };
   }
@@ -3273,6 +3317,12 @@
     summaryTitle.textContent = `🛣️ Toll Sequence (${tollSummary.plazaCount} ${tollSummary.plazaCount === 1 ? 'charge' : 'charges'} · ${tollPrefix}${moneyFromCents(tollSummary.totalTollCents)})`;
 
     listEl.innerHTML = '';
+    if (tollSummary.tollDataUnavailable) {
+      const warn = document.createElement('div');
+      warn.className = 'toll-warning-banner';
+      warn.textContent = '⚠️ HERE could not calculate toll data for part of this route. Do not treat the route as toll-free; verify manually.';
+      listEl.appendChild(warn);
+    }
     if (!tollSummary.items.length) {
       const empty = document.createElement('div');
       empty.className = 'toll-empty';
@@ -3290,11 +3340,11 @@
     dirBanner.textContent = `Direction: ${originShort} ➔ ${destShort} (Class 1 Car · TnG / RFID)`;
     listEl.appendChild(dirBanner);
 
-    if (tollSummary.unverifiedCount > 0 || tollSummary.unpricedCount > 0) {
+    if (tollSummary.unverifiedCount > 0 || tollSummary.unpricedCount > 0 || tollSummary.tollDataUnavailable) {
       const warnBanner = document.createElement('div');
       warnBanner.className = 'toll-warning-banner';
       const unv = tollSummary.unverifiedCount + tollSummary.unpricedCount;
-      warnBanner.textContent = `⚠️ ${unv} toll segment(s) use HERE modeled closed-system rates. Verify against actual TnG/RFID deduction.`;
+      warnBanner.textContent = `⚠️ ${unv} toll charge(s) are estimated or unpriced. Verify actual TnG/RFID deductions before quoting.`;
       listEl.appendChild(warnBanner);
     }
 
@@ -3360,7 +3410,7 @@
       statusBadge.className = item.tariffVerified
         ? 'toll-type-badge verified'
         : 'toll-type-badge closed';
-      statusBadge.textContent = item.tariffVerified ? 'TollGuru Verified' : 'Modeled Est.';
+      statusBadge.textContent = item.tariffVerified ? 'Local tariff reference' : (item.priced ? 'HERE estimate' : 'Unpriced — confirm');
       tagsRow.appendChild(statusBadge);
 
       left.appendChild(tagsRow);
@@ -3432,17 +3482,15 @@
     const exactTotalCents = transportFareCents + includedTollCents;
     const customerTotalCents = roundCentsToUnit(exactTotalCents,settings.roundingUnit);
 
-    const adminThresholdCents = toCents(settings.adminFlatThreshold);
-    const usesFlatCommission = transportFareCents < adminThresholdCents;
-
-    const proposedAdminCents = usesFlatCommission
-      ? toCents(settings.adminMinimum)
-      : Math.round(transportFareCents * settings.adminPercent / 100);
+    const percentageCommissionCents = Math.round(transportFareCents * settings.adminPercent / 100);
+    const minimumCommissionCents = toCents(settings.adminMinimum);
+    const proposedAdminCents = Math.max(minimumCommissionCents,percentageCommissionCents);
+    const usesFlatCommission = minimumCommissionCents >= percentageCommissionCents;
     const adminDeductionCents = Math.min(transportFareCents,proposedAdminCents);
 
     const driverFareEarningsCents = Math.max(0,transportFareCents - adminDeductionCents);
     const driverAmountAfterDeductionCents = Math.max(0,customerTotalCents - adminDeductionCents);
-    const driverNetPocketAfterTollsCents = Math.max(0,driverAmountAfterDeductionCents - tollCents);
+    const driverNetPocketAfterTollsCents = driverAmountAfterDeductionCents - tollCents;
     const roundingAdjustmentCents = customerTotalCents - exactTotalCents;
 
     $('urban-surcharge-row').style.display = urbanSurchargeCents > 0 ? 'flex' : 'none';
@@ -3477,8 +3525,7 @@
 
     $('fare-policy-note').textContent =
       `Minimum transport fare: ${money(settings.minimumFare)}. ` +
-      `Admin commission: ${settings.adminPercent}% of transport fare (tolls excluded), ` +
-      `or ${money(settings.adminMinimum)} below ${money(settings.adminFlatThreshold)}. ` +
+      `Admin commission: greater of ${settings.adminPercent}% of transport fare or minimum ${money(settings.adminMinimum)} (tolls excluded). ` +
       `Rounding adjustment: ${moneyFromCents(roundingAdjustmentCents)}.`;
 
     $('result-card').style.display = 'block';
@@ -3504,13 +3551,13 @@
       tollTotal:fromCents(tollCents),
       tollIncludedInQuote:settings.includeTollsInQuote,
       tollItems:routeData.tollSummary ? routeData.tollSummary.items : [],
+      tollDataUnavailable:Boolean(routeData.tollSummary && routeData.tollSummary.tollDataUnavailable),
       exactTotal:fromCents(exactTotalCents),
       customerTotal:fromCents(customerTotalCents),
       roundingAdjustment:fromCents(roundingAdjustmentCents),
       adminDeduction:fromCents(adminDeductionCents),
       adminPercent:settings.adminPercent,
       adminFlatBelowThreshold:settings.adminMinimum,
-      adminFlatThreshold:settings.adminFlatThreshold,
       usesFlatCommission,
       driverFareEarnings:fromCents(driverFareEarningsCents),
       driverAmountAfterDeduction:fromCents(driverAmountAfterDeductionCents),
@@ -3541,9 +3588,10 @@
       lines.push(`Est. Highway Tolls: ${money(data.tollTotal)} (billed separately as incurred)`);
     }
     if (data.tollItems.length) {
-      const seqNames = data.tollItems.map((t,i) => `${i + 1}. ${t.plazaName} (${money(fromCents(t.amountCents))})`).join(' → ');
+      const seqNames = data.tollItems.map((t,i) => `${i + 1}. ${t.plazaName} (${t.priced ? money(fromCents(t.amountCents)) : 'N/A — confirm'})`).join(' → ');
       lines.push(`Toll Sequence: ${seqNames}`);
     }
+    if (data.tollItems.some(t => !t.priced) || data.tollDataUnavailable) lines.push('⚠️ Some toll charges are unpriced or HERE toll data is unavailable. Confirm actual tolls; quotation may be understated.');
     lines.push(`*Total Fare: ${money(data.customerTotal)}*`);
     lines.push('_Cashless (TnG eWallet / DuitNow QR) preferred._');
     return lines.join('\n');
@@ -3577,7 +3625,7 @@
     if (data.tollItems.length) {
       data.tollItems.forEach(t => {
         const amt = t.priced ? money(fromCents(t.amountCents)) : 'N/A';
-        const tag = t.tariffVerified ? 'TollGuru Verified' : 'Modeled Est.';
+        const tag = t.tariffVerified ? 'Local tariff reference' : (t.priced ? 'HERE estimate' : 'Unpriced — confirm');
         lines.push(`  ${t.stepNumber}. ${t.plazaName} [${t.systemName} @ km ${t.sequenceKm.toFixed(1)} · ${tag}]: ${amt}`);
       });
     }
@@ -3632,8 +3680,15 @@
     }
   }
 
+  function confirmTollUncertainty() {
+    if (!latestCalculation) return false;
+    const uncertain = latestCalculation.tollItems.some(t => !t.priced) || latestCalculation.tollDataUnavailable;
+    return !uncertain || window.confirm('One or more toll charges are unpriced or HERE toll data is unavailable. The displayed total may be too low. Confirm actual tolls before sharing this quotation. Continue anyway?');
+  }
+
   async function copyFormatted(buttonId, formatter, successLabel) {
     if (!latestCalculation) return;
+    if (formatter === customerQuoteText && !confirmTollUncertainty()) return;
     const button = $(buttonId);
     const original = button.textContent;
     try {
@@ -3646,7 +3701,7 @@
   }
 
   function sendCustomerWhatsApp() {
-    if (!latestCalculation) return;
+    if (!latestCalculation || !confirmTollUncertainty()) return;
     const text = encodeURIComponent(customerQuoteText(latestCalculation));
     window.open(`https://wa.me/60108988182?text=${text}`,'_blank','noopener');
   }
