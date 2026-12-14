@@ -874,7 +874,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.5.0</span>
+      <span class="version">PERSONAL EDITION v6.5.1</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -1112,7 +1112,7 @@
   /* =========================================================
      1. CONFIGURATION & LOCAL CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.5.0';
+  const APP_VERSION = '6.5.1';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -1404,9 +1404,10 @@
       const raw = localStorage.getItem(ROUTES_STORAGE_KEY);
       if (!raw) return {pinned:[],recent:[]};
       const parsed = JSON.parse(raw);
+      const valid = r => isValidSavedRoute(r);
       return {
-        pinned:Array.isArray(parsed.pinned) ? parsed.pinned.slice(0,MAX_PINNED_ROUTES) : [],
-        recent:Array.isArray(parsed.recent) ? parsed.recent.slice(0,MAX_RECENT_ROUTES) : []
+        pinned:Array.isArray(parsed.pinned) ? parsed.pinned.filter(valid).slice(0,MAX_PINNED_ROUTES) : [],
+        recent:Array.isArray(parsed.recent) ? parsed.recent.filter(valid).slice(0,MAX_RECENT_ROUTES) : []
       };
     } catch (_) {
       return {pinned:[],recent:[]};
@@ -1416,8 +1417,42 @@
   function persistSavedRoutes() {
     try {
       localStorage.setItem(ROUTES_STORAGE_KEY,JSON.stringify(savedRoutes));
-    } catch (_) {}
-    renderQuickBar();
+      renderQuickBar();
+      return true;
+    } catch (_) {
+      showError('Unable to save routes. Browser storage may be full or unavailable.');
+      renderQuickBar();
+      return false;
+    }
+  }
+
+  function isValidSavedRoute(r) {
+    const validPoint = p => p && p.lat != null && p.lng != null && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
+    const pickupLabel = typeof r.pickupLabel === 'string' ? r.pickupLabel : r.pickup;
+    const dropoffLabel = typeof r.dropoffLabel === 'string' ? r.dropoffLabel : r.dropoff;
+    if (typeof pickupLabel !== 'string' || typeof dropoffLabel !== 'string') return false;
+    if (!validPoint(r.pickupCoords) || !validPoint(r.dropoffCoords)) return false;
+    if (r.viaStops != null && (!Array.isArray(r.viaStops) || !r.viaStops.every(v => v && typeof v === 'object' && (v.coords == null || validPoint(v.coords))))) return false;
+    return true;
+  }
+
+  function normalizeSavedRoute(r) {
+    return {
+      ...r,
+      pickupLabel:typeof r.pickupLabel === 'string' ? r.pickupLabel : r.pickup,
+      dropoffLabel:typeof r.dropoffLabel === 'string' ? r.dropoffLabel : r.dropoff,
+      pickupCoords:{lat:Number(r.pickupCoords.lat),lng:Number(r.pickupCoords.lng)},
+      dropoffCoords:{lat:Number(r.dropoffCoords.lat),lng:Number(r.dropoffCoords.lng)},
+      viaStops:Array.isArray(r.viaStops) ? r.viaStops : []
+    };
+  }
+
+  function compareVersions(a,b) {
+    const parts = v => String(v || '0').split('.').map(x => { const n = parseInt(x,10); return Number.isFinite(n) ? n : 0; });
+    const aa=parts(a), bb=parts(b);
+    for (let i=0;i<Math.max(aa.length,bb.length);i++) { const x=aa[i]||0, y=bb[i]||0; if (x!==y) return x-y; }
+    return 0;
   }
 
   function shortPlaceName(label) {
@@ -1644,16 +1679,15 @@
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Backup must be a JSON object.');
-        if (parsed.version && Number(String(parsed.version).replace(/[^0-9.]/g,'')) > Number(APP_VERSION.replace(/[^0-9.]/g,''))) {
+        if (parsed.version && compareVersions(parsed.version,APP_VERSION) > 0) {
           throw new Error('Backup was created by a newer app version.');
         }
         const nextSettings = parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)
           ? sanitizeSettings(parsed.settings) : null;
         const routeBlock = parsed.savedRoutes && typeof parsed.savedRoutes === 'object' && !Array.isArray(parsed.savedRoutes)
           ? parsed.savedRoutes : null;
-        const validRoute = r => r && typeof r === 'object' && typeof r.pickup === 'string' && typeof r.dropoff === 'string';
-        if (routeBlock && ((routeBlock.pinned && (!Array.isArray(routeBlock.pinned) || !routeBlock.pinned.every(validRoute))) ||
-            (routeBlock.recent && (!Array.isArray(routeBlock.recent) || !routeBlock.recent.every(validRoute)))) ) {
+        const validList = list => list == null || (Array.isArray(list) && list.every(isValidSavedRoute));
+        if (routeBlock && (!validList(routeBlock.pinned) || !validList(routeBlock.recent))) {
           throw new Error('Backup contains invalid saved routes.');
         }
         if (nextSettings) {
@@ -1663,8 +1697,8 @@
         }
         if (routeBlock) {
           savedRoutes = {
-            pinned:Array.isArray(routeBlock.pinned) ? routeBlock.pinned.slice(0,MAX_PINNED_ROUTES) : [],
-            recent:Array.isArray(routeBlock.recent) ? routeBlock.recent.slice(0,MAX_RECENT_ROUTES) : []
+            pinned:Array.isArray(routeBlock.pinned) ? routeBlock.pinned.map(normalizeSavedRoute).slice(0,MAX_PINNED_ROUTES) : [],
+            recent:Array.isArray(routeBlock.recent) ? routeBlock.recent.map(normalizeSavedRoute).slice(0,MAX_RECENT_ROUTES) : []
           };
           persistSavedRoutes();
           updatePinButtonState();
@@ -2410,7 +2444,7 @@
     button.textContent = '⏳';
     button.disabled = true;
     clearError();
-    setRouteStatus('Acquiring 6-digit high-accuracy GPS position...');
+    setRouteStatus('Acquiring high-accuracy GPS position...');
 
     navigator.geolocation.getCurrentPosition(
       async position => {
@@ -2657,7 +2691,7 @@
         let fastRes, shortRes;
         try {
           [fastRes, shortRes] = await Promise.all([
-            fetch(buildRouteUrl('fast', 3),{signal:controller.signal}),
+            fetch(buildRouteUrl('fast', 3),{signal:controller.signal}).catch(() => null),
             fetch(buildRouteUrl('short', 1),{signal:controller.signal}).catch(() => null)
           ]);
         } finally { clearTimeout(timeoutId); if (activeRouteController === controller) activeRouteController = null; }
@@ -2666,15 +2700,16 @@
         if (requestId !== routeRequestId) return;
         setLoading(false);
 
-        if (!fastRes.ok) {
-          const errJson = await fastRes.json().catch(() => ({}));
-          const parts = [errJson.title,errJson.cause,errJson.action].filter(Boolean);
-          const msg = parts.length ? parts.join(' — ') : `HTTP ${fastRes.status}`;
-          throw new Error(msg);
-        }
-
-        const fastJson = await fastRes.json();
+        const fastJson = fastRes && fastRes.ok ? await fastRes.json().catch(() => ({})) : {};
         const shortJson = shortRes && shortRes.ok ? await shortRes.json().catch(() => ({})) : {};
+        const fastHasRoutes = Array.isArray(fastJson.routes) && fastJson.routes.length > 0;
+        const shortHasRoutes = Array.isArray(shortJson.routes) && shortJson.routes.length > 0;
+        if (!fastHasRoutes && !shortHasRoutes) {
+          const errJson = {}; // response bodies were already consumed safely above
+          const parts = [errJson.title,errJson.cause,errJson.action].filter(Boolean);
+          const status = fastRes && fastRes.status ? `HTTP ${fastRes.status}` : 'No valid route response';
+          throw new Error(parts.length ? parts.join(' — ') : status);
+        }
 
         const combinedRoutes = [
           ...(Array.isArray(fastJson.routes) ? fastJson.routes : []),
@@ -2790,60 +2825,9 @@
     const cand = candidateRoutesCache[idx];
     if (!cand) return;
 
-    clearRouteObjects();
-    if (typeof H === 'undefined' || !H.map || !map) {
-      const tollSummary = extractTollsFromSections(cand.route.sections || [],cand.tollSystems,currentRouteSnapshot);
-      renderTollBreakdown(tollSummary,currentRouteSnapshot);
-      latestCalculation = processCalculations({distance:cand.metrics.km,duration:cand.metrics.mins,avgKmh:cand.metrics.avgKmh,routeLabel:`Route ${idx + 1} (${cand.corridorLabel})`,tollSummary,routeSnapshot:currentRouteSnapshot});
-      setRouteStatus('Route calculated. Map display unavailable; fare calculation remains available.');
-      return;
-    }
-    const group = new H.map.Group();
-
-    // Draw unselected candidate polylines in muted gray first so user can see alternatives on map
-    candidateRoutesCache.forEach((other, oIdx) => {
-      if (oIdx === idx) return;
-      const secs = Array.isArray(other.route.sections) ? other.route.sections : [];
-      secs.forEach(section => {
-        if (!section.polyline) return;
-        const ls = H.geo.LineString.fromFlexiblePolyline(section.polyline);
-        const line = new H.map.Polyline(ls,{
-          style:{strokeColor:'#9e9e9e',lineWidth:4}
-        });
-        line.addEventListener('tap',() => {
-          selectedCandidateIndex = oIdx;
-          renderRouteSelectorCards();
-          applySelectedCandidateRoute(oIdx);
-        });
-        routePolylines.push(line);
-        group.addObject(line);
-      });
-    });
-
-    // Draw selected route on top in vibrant purple
     const sections = Array.isArray(cand.route.sections) ? cand.route.sections : [];
-    sections.forEach(section => {
-      if (!section.polyline) return;
-      const ls = H.geo.LineString.fromFlexiblePolyline(section.polyline);
-      const line = new H.map.Polyline(ls,{
-        style:{strokeColor:'#8e24aa',lineWidth:6}
-      });
-      routePolylines.push(line);
-      group.addObject(line);
-    });
-
-    if (routePolylines.length) {
-      map.addObjects(routePolylines);
-      const bounds = group.getBoundingBox();
-      if (bounds) {
-        map.getViewModel().setLookAtData({bounds,padding:30});
-      }
-    }
-
     const tollSummary = extractTollsFromSections(sections, cand.tollSystems, currentRouteSnapshot);
-    renderTollBreakdown(tollSummary, currentRouteSnapshot);
-    renderTollMapMarkers(tollSummary.items);
-
+    // Calculate and publish the selected route before attempting optional map drawing.
     latestCalculation = processCalculations({
       distance:cand.metrics.km,
       duration:cand.metrics.mins,
@@ -2852,6 +2836,50 @@
       tollSummary,
       routeSnapshot:currentRouteSnapshot
     });
+    renderTollBreakdown(tollSummary,currentRouteSnapshot);
+
+    try {
+      clearRouteObjects();
+      if (typeof H === 'undefined' || !H.map || !map) {
+        setRouteStatus('Route and fare calculated. Map display is unavailable.');
+        return;
+      }
+      const group = new H.map.Group();
+      const newLines = [];
+      candidateRoutesCache.forEach((other, oIdx) => {
+        if (oIdx === idx) return;
+        const secs = Array.isArray(other.route.sections) ? other.route.sections : [];
+        secs.forEach(section => {
+          if (!section.polyline) return;
+          const ls = H.geo.LineString.fromFlexiblePolyline(section.polyline);
+          const line = new H.map.Polyline(ls,{style:{strokeColor:'#9e9e9e',lineWidth:4}});
+          line.addEventListener('tap',() => {
+            selectedCandidateIndex = oIdx;
+            renderRouteSelectorCards();
+            applySelectedCandidateRoute(oIdx);
+          });
+          newLines.push(line);
+          group.addObject(line);
+        });
+      });
+      sections.forEach(section => {
+        if (!section.polyline) return;
+        const ls = H.geo.LineString.fromFlexiblePolyline(section.polyline);
+        const line = new H.map.Polyline(ls,{style:{strokeColor:'#8e24aa',lineWidth:6}});
+        newLines.push(line);
+        group.addObject(line);
+      });
+      if (newLines.length) {
+        map.addObjects(newLines);
+        const bounds = group.getBoundingBox();
+        if (bounds) map.getViewModel().setLookAtData({bounds,padding:30});
+      }
+      routePolylines = newLines;
+      renderTollMapMarkers(tollSummary.items);
+    } catch (mapError) {
+      try { clearRouteObjects(); } catch (_) {}
+      setRouteStatus('Fare calculated, but the map could not draw this route. The fare result is still available.');
+    }
   }
 
   /* =========================================================
@@ -3038,10 +3066,12 @@
     const rawItems = [];
     let unpricedCount = 0;
     let tollDataUnavailable = false;
+    let avoidTollViolated = false;
     let routeCumOffsetKm = 0;
 
     sections.forEach((section, secIdx) => {
-      if ((section.notices || []).some(n => String(n.code || n).toLowerCase().includes('tollsdataunavailable'))) tollDataUnavailable = true;
+      if ((section.notices || []).some(n => /tollsdata(?:temporarily)?unavailable/i.test(String(n.code || n)))) tollDataUnavailable = true;
+      if ((section.notices || []).some(n => /violatedavoidtollroad/i.test(String(n.code || n)))) avoidTollViolated = true;
       const legTitle = `Leg ${secIdx + 1}: ${legLabels[secIdx] || 'Start'} → ${legLabels[secIdx + 1] || 'End'}`;
       const sectionTolls = Array.isArray(section.tolls) ? section.tolls : [];
       const sectionPoints = decodePolylineWithCumulativeKm(section.polyline);
@@ -3302,6 +3332,7 @@
       unpricedCount,
       unverifiedCount,
       tollDataUnavailable,
+      avoidTollViolated,
       hasMultipleLegs:sections.length > 1
     };
   }
@@ -3317,18 +3348,22 @@
     summaryTitle.textContent = `🛣️ Toll Sequence (${tollSummary.plazaCount} ${tollSummary.plazaCount === 1 ? 'charge' : 'charges'} · ${tollPrefix}${moneyFromCents(tollSummary.totalTollCents)})`;
 
     listEl.innerHTML = '';
-    if (tollSummary.tollDataUnavailable) {
+    if (tollSummary.tollDataUnavailable || tollSummary.avoidTollViolated) {
       const warn = document.createElement('div');
       warn.className = 'toll-warning-banner';
-      warn.textContent = '⚠️ HERE could not calculate toll data for part of this route. Do not treat the route as toll-free; verify manually.';
+      warn.textContent = tollSummary.avoidTollViolated
+        ? '⚠️ HERE reports that a toll-road avoidance restriction was violated. This route may still include toll roads; verify before quoting.'
+        : '⚠️ HERE could not calculate toll data for part of this route. Do not treat the route as toll-free; verify manually.';
       listEl.appendChild(warn);
     }
     if (!tollSummary.items.length) {
       const empty = document.createElement('div');
       empty.className = 'toll-empty';
-      empty.textContent = avoidTolls
-        ? 'Toll-free routing active — 0 toll plazas.'
-        : 'No toll plazas detected along this route.';
+      empty.textContent = tollSummary.tollDataUnavailable || tollSummary.avoidTollViolated
+        ? 'Toll status unknown — no toll charges were returned, but toll-free travel is not confirmed.'
+        : (avoidTolls
+          ? 'No toll charges detected on this route. Confirm road restrictions and signs before travel.'
+          : 'No toll plazas detected along this route.');
       listEl.appendChild(empty);
       return;
     }
@@ -3552,6 +3587,8 @@
       tollIncludedInQuote:settings.includeTollsInQuote,
       tollItems:routeData.tollSummary ? routeData.tollSummary.items : [],
       tollDataUnavailable:Boolean(routeData.tollSummary && routeData.tollSummary.tollDataUnavailable),
+      avoidTollViolated:Boolean(routeData.tollSummary && routeData.tollSummary.avoidTollViolated),
+      unpricedTollCount:routeData.tollSummary ? (routeData.tollSummary.unpricedCount || 0) : 0,
       exactTotal:fromCents(exactTotalCents),
       customerTotal:fromCents(customerTotalCents),
       roundingAdjustment:fromCents(roundingAdjustmentCents),
@@ -3591,7 +3628,7 @@
       const seqNames = data.tollItems.map((t,i) => `${i + 1}. ${t.plazaName} (${t.priced ? money(fromCents(t.amountCents)) : 'N/A — confirm'})`).join(' → ');
       lines.push(`Toll Sequence: ${seqNames}`);
     }
-    if (data.tollItems.some(t => !t.priced) || data.tollDataUnavailable) lines.push('⚠️ Some toll charges are unpriced or HERE toll data is unavailable. Confirm actual tolls; quotation may be understated.');
+    if (data.tollItems.some(t => !t.priced) || data.tollDataUnavailable || data.avoidTollViolated || (data.unpricedTollCount || 0) > 0) lines.push('⚠️ Toll charges may be unpriced, toll data unavailable, or toll avoidance unconfirmed. Confirm actual tolls; the known toll subtotal and quotation may be understated.');
     lines.push(`*Total Fare: ${money(data.customerTotal)}*`);
     lines.push('_Cashless (TnG eWallet / DuitNow QR) preferred._');
     return lines.join('\n');
@@ -3682,8 +3719,8 @@
 
   function confirmTollUncertainty() {
     if (!latestCalculation) return false;
-    const uncertain = latestCalculation.tollItems.some(t => !t.priced) || latestCalculation.tollDataUnavailable;
-    return !uncertain || window.confirm('One or more toll charges are unpriced or HERE toll data is unavailable. The displayed total may be too low. Confirm actual tolls before sharing this quotation. Continue anyway?');
+    const uncertain = latestCalculation.tollItems.some(t => !t.priced) || latestCalculation.tollDataUnavailable || latestCalculation.avoidTollViolated || (latestCalculation.unpricedTollCount || 0) > 0;
+    return !uncertain || window.confirm('One or more toll charges are unpriced, HERE toll data is unavailable, or toll avoidance could not be confirmed. The displayed toll amount is only a known subtotal and may be too low. Verify actual tolls before sharing this quotation. Continue anyway?');
   }
 
   async function copyFormatted(buttonId, formatter, successLabel) {
@@ -3703,7 +3740,7 @@
   function sendCustomerWhatsApp() {
     if (!latestCalculation || !confirmTollUncertainty()) return;
     const text = encodeURIComponent(customerQuoteText(latestCalculation));
-    window.open(`https://wa.me/60108988182?text=${text}`,'_blank','noopener');
+    window.open(`https://wa.me/?text=${text}`,'_blank','noopener');
   }
 
   /* =========================================================
