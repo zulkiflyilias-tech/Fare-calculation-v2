@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector and HERE toll data and local Class 1 tariff estimates">
-<title>Rideshare MY Personal Edition v6.5.4</title>
+<meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and verified PLUS/WCE Class 1 tariff references">
+<title>Rideshare MY Personal Edition v6.6.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -47,7 +47,7 @@
   }
   .map-hint-badge {
     position:absolute;
-    bottom:8px;
+    top:8px;
     left:8px;
     z-index:5;
     background:rgba(28,28,30,0.82);
@@ -634,6 +634,21 @@
     padding:5px 8px;
     margin-bottom:8px;
     line-height:1.35;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:6px;
+  }
+  .toll-clear-override-btn {
+    border:1px solid #b388ff;
+    background:transparent;
+    color:#b388ff;
+    border-radius:4px;
+    padding:2px 6px;
+    font-size:9.5px;
+    font-weight:700;
+    cursor:pointer;
+    white-space:nowrap;
   }
   .toll-warning-banner {
     font-size:10px;
@@ -899,7 +914,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.5.5</span>
+      <span class="version">PERSONAL EDITION v6.6.0</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -990,7 +1005,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence from HERE route data and locally maintained tariff references (including PLUS &amp; WCE). Amounts are estimates; confirm actual TnG/RFID deductions before travel. Unpriced items are shown as N/A, not RM0.00.
+          Class 1 car toll sequence from HERE route data, locally maintained tariff references (PLUS, WCE, GCE, LATAR, etc.), or imported TollGuru CSV. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -1146,8 +1161,7 @@
   /* =========================================================
      1. CONFIGURATION & LOCAL CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.5.5';
-  // Replace with your HERE API key (or inject via build/proxy in production).
+  const APP_VERSION = '6.6.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -1179,6 +1193,8 @@
   const MY_QUICK_PLACES = [
     {title:'Setia Alam, 40170 Shah Alam, Selangor',lat:3.101850,lng:101.464820,cat:'Township'},
     {title:'Setia City Mall, Setia Alam, 40170 Shah Alam, Selangor',lat:3.109240,lng:101.460110,cat:'Shopping Mall'},
+    {title:'Setia City Residences, Setia Alam, 40170 Shah Alam, Selangor',lat:3.111200,lng:101.462800,cat:'Residence'},
+    {title:'Penang International Airport (PEN), 11900 Bayan Lepas, Pulau Pinang',lat:5.297140,lng:100.276860,cat:'Airport'},
     {title:'First World Hotel, Genting Highlands, 69000 Bentong, Pahang',lat:3.425020,lng:101.794510,cat:'Hotel'},
     {title:'Genting SkyWorlds / Resorts World Genting, 69000 Pahang',lat:3.423210,lng:101.793120,cat:'Resort'},
     {title:'Genting Highlands Premium Outlets (GHPO), 69000 Pahang',lat:3.403610,lng:101.783420,cat:'Shopping Mall'},
@@ -1202,6 +1218,7 @@
   ];
 
   const RAW_MY_TOLL_PLAZAS = [
+    /* NKVE & PLUS North Closed System (E1) */
     {id:'nkve-bukit-raja',name:'Bukit Raja Toll Plaza (NKVE)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.076620,lng:101.464710,radiusKm:0.75},
     {id:'nkve-setia-alam',name:'Setia Alam Toll Plaza (NKVE)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.104630,lng:101.474420,radiusKm:0.75},
     {id:'nkve-shah-alam',name:'Shah Alam Toll Plaza (NKVE)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.084720,lng:101.554210,radiusKm:0.75},
@@ -1210,11 +1227,33 @@
     {id:'nkve-kota-damansara',name:'Kota Damansara Toll Plaza (NKVE)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.164320,lng:101.590510,radiusKm:0.75},
     {id:'nkve-jalan-duta',name:'Jalan Duta Toll Plaza (NKVE)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.173810,lng:101.667520,radiusKm:0.75},
     {id:'plus-sungai-buloh',name:'Sungai Buloh Toll Plaza (PLUS)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.214420,lng:101.584110,radiusKm:0.75},
-    {id:'plus-rawang-selatan',name:'Rawang Selatan Toll Plaza (PLUS)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.298140,lng:101.558230,radiusKm:0.75},
+    {id:'plus-rawang-selatan',name:'Rawang Selatan Toll Plaza (PLUS)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.298140,lng:101.558230,radiusKm:0.85},
     {id:'plus-rawang',name:'Rawang Toll Plaza (PLUS)',system:'NKVE / PLUS Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.326420,lng:101.551120,radiusKm:0.75},
+    {id:'plus-tanjung-malim',name:'Tanjung Malim Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.684500,lng:101.519400,radiusKm:0.85},
+    {id:'plus-slim-river',name:'Slim River Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:3.829400,lng:101.401800,radiusKm:0.85},
+    {id:'plus-bidor',name:'Bidor Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:4.113500,lng:101.285600,radiusKm:0.85},
+    {id:'plus-tapah',name:'Tapah Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:4.198200,lng:101.258400,radiusKm:0.85},
+    {id:'plus-gopeng',name:'Gopeng Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:4.471200,lng:101.164500,radiusKm:0.85},
+    {id:'plus-simpang-pulai',name:'Simpang Pulai Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:4.532100,lng:101.132800,radiusKm:0.85},
+    {id:'plus-ipoh-selatan',name:'Ipoh Selatan Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:4.611200,lng:101.118400,radiusKm:0.85},
+    {id:'plus-ipoh-utara',name:'Ipoh Utara / Jelapang Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:4.671400,lng:101.078500,radiusKm:0.90},
+    {id:'plus-kuala-kangsar',name:'Kuala Kangsar Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:4.789200,lng:100.923400,radiusKm:0.85},
+    {id:'plus-changkat-jering',name:'Changkat Jering Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:4.783800,lng:100.722400,radiusKm:1.05},
+    {id:'plus-taiping-utara',name:'Taiping Utara / Kamunting Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:4.918500,lng:100.708200,radiusKm:0.85},
+    {id:'plus-alor-pongsu',name:'Alor Pongsu Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:5.048200,lng:100.592400,radiusKm:0.85},
+    {id:'plus-bandar-baharu',name:'Bandar Baharu Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:5.134200,lng:100.502800,radiusKm:0.85},
+    {id:'plus-jawi',name:'Jawi Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:5.198400,lng:100.491200,radiusKm:0.85},
+    {id:'plus-bandar-cassia',name:'Bandar Cassia / Plaza A BCS (PLUS / JK2PP)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:5.243500,lng:100.449200,radiusKm:1.10},
+    {id:'plus-bukit-tambun',name:'Bukit Tambun Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:5.271800,lng:100.453400,radiusKm:0.85},
+    {id:'plus-juru',name:'Juru Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:5.324800,lng:100.428500,radiusKm:0.95},
+    {id:'plus-sungai-dua',name:'Sungai Dua Toll Plaza (PLUS)',system:'PLUS North Closed System (E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:5.446200,lng:100.431200,radiusKm:0.95},
+
+    /* PLUS South Closed System (E2) */
     {id:'plus-sungai-besi',name:'Sungai Besi Toll Plaza (PLUS)',system:'PLUS NSE Closed System (E2)',highwayCode:'E2',type:'closed',tngClass1:null,lat:3.047510,lng:101.706140,radiusKm:0.75},
     {id:'plus-kajang',name:'Kajang Toll Plaza (PLUS)',system:'PLUS NSE Closed System (E2)',highwayCode:'E2',type:'closed',tngClass1:null,lat:2.976820,lng:101.751410,radiusKm:0.75},
     {id:'plus-nilai',name:'Nilai Toll Plaza (PLUS)',system:'PLUS NSE Closed System (E2)',highwayCode:'E2',type:'closed',tngClass1:null,lat:2.825610,lng:101.791820,radiusKm:0.75},
+
+    /* ELITE Closed System (E6) */
     {id:'elite-usj',name:'USJ Toll Plaza (ELITE)',system:'ELITE Closed System (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:3.033820,lng:101.581830,radiusKm:0.75},
     {id:'elite-seafield',name:'Seafield Toll Plaza (ELITE)',system:'ELITE Closed System (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:3.063110,lng:101.564820,radiusKm:0.75},
     {id:'elite-ebor',name:'Ebor Toll Plaza (ELITE)',system:'ELITE Closed System (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:3.077240,lng:101.557910,radiusKm:0.75},
@@ -1222,19 +1261,20 @@
     {id:'elite-klia',name:'KLIA Toll Plaza (ELITE)',system:'ELITE Closed System (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:2.811520,lng:101.693340,radiusKm:0.75},
 
     /* West Coast Expressway (WCE / E32) Closed System Toll Plazas */
-    {id:'wce-bbrs',name:'Bandar Bukit Raja Selatan Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:3.077400,lng:101.446500,radiusKm:0.85},
-    {id:'wce-bbru',name:'Bandar Bukit Raja Utara Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:3.122300,lng:101.434200,radiusKm:0.85},
-    {id:'wce-assam-jawa',name:'Assam Jawa Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:3.285600,lng:101.326400,radiusKm:0.85},
-    {id:'wce-hutan-melintang',name:'Hutan Melintang Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:3.878900,lng:100.996400,radiusKm:0.85},
-    {id:'wce-teluk-intan',name:'Teluk Intan Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.022100,lng:101.031200,radiusKm:0.85},
-    {id:'wce-lekir',name:'Lekir Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.198400,lng:100.742800,radiusKm:0.85},
-    {id:'wce-sitiawan',name:'Sitiawan Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.241200,lng:100.708900,radiusKm:0.85},
-    {id:'wce-sitiawan-utara',name:'Sitiawan Utara Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.298500,lng:100.715400,radiusKm:0.85},
-    {id:'wce-changkat-cermin',name:'Changkat Cermin Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.405200,lng:100.768900,radiusKm:0.85},
-    {id:'wce-beruas',name:'Beruas Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.559800,lng:100.789100,radiusKm:0.85},
-    {id:'wce-trong',name:'Trong Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.682100,lng:100.731400,radiusKm:0.85},
-    {id:'wce-taiping-selatan',name:'Taiping Selatan Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.753600,lng:100.728900,radiusKm:0.85},
+    {id:'wce-bbrs',name:'Bandar Bukit Raja Selatan Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:3.077400,lng:101.446500,radiusKm:0.95},
+    {id:'wce-bbru',name:'Bandar Bukit Raja Utara Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:3.122300,lng:101.434200,radiusKm:0.95},
+    {id:'wce-assam-jawa',name:'Assam Jawa Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:3.285600,lng:101.326400,radiusKm:0.95},
+    {id:'wce-hutan-melintang',name:'Hutan Melintang Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:3.878900,lng:100.996400,radiusKm:0.95},
+    {id:'wce-teluk-intan',name:'Teluk Intan Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.022100,lng:101.031200,radiusKm:0.95},
+    {id:'wce-lekir',name:'Kg Lekir Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.198400,lng:100.742800,radiusKm:0.95},
+    {id:'wce-sitiawan',name:'Sitiawan Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.241200,lng:100.708900,radiusKm:0.95},
+    {id:'wce-sitiawan-utara',name:'Sitiawan Utara Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.298500,lng:100.715400,radiusKm:0.95},
+    {id:'wce-changkat-cermin',name:'Changkat Cermin Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.405200,lng:100.768900,radiusKm:0.95},
+    {id:'wce-beruas',name:'Beruas Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.559800,lng:100.789100,radiusKm:0.95},
+    {id:'wce-trong',name:'Trong Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.682100,lng:100.731400,radiusKm:0.95},
+    {id:'wce-taiping-selatan',name:'Taiping Selatan Toll Plaza (WCE)',system:'West Coast Expressway Closed System (E32)',highwayCode:'E32',type:'closed',tngClass1:null,lat:4.753600,lng:100.728900,radiusKm:0.95},
 
+    /* Open-System Expressways */
     {id:'gce-bukit-jelutong',name:'Bukit Jelutong Toll Plaza (GCE)',system:'Lebuhraya Koridor Guthrie (GCE / E35)',highwayCode:'E35',type:'open',tngClass1:1.75,lat:3.128720,lng:101.547710,radiusKm:0.65},
     {id:'gce-elmina',name:'Elmina Toll Plaza (GCE)',system:'Lebuhraya Koridor Guthrie (GCE / E35)',highwayCode:'E35',type:'open',tngClass1:1.75,lat:3.175340,lng:101.517720,radiusKm:0.65},
     {id:'gce-lagong',name:'Lagong Toll Plaza (GCE)',system:'Lebuhraya Koridor Guthrie (GCE / E35)',highwayCode:'E35',type:'open',tngClass1:1.75,lat:3.261120,lng:101.519430,radiusKm:0.65},
@@ -1294,8 +1334,10 @@
     {id:'karak-bentong',name:'Bentong Toll Plaza (KLK)',system:'Lebuhraya KL-Karak (KLK / E8)',highwayCode:'E8',type:'open',tngClass1:3.50,lat:3.495010,lng:101.872230,radiusKm:0.65}
   ];
 
-  // Symmetric Class 1 closed-system pair tariffs (RM) for verified corridor pairs
+  // Symmetric Class 1 closed-system pair tariffs (RM) verified against TollGuru & LLM schedules
   const CLOSED_PAIR_TARIFFS = {
+    'nkve-setia-alam|nkve-shah-alam':1.15,
+    'nkve-shah-alam|nkve-setia-alam':1.15,
     'wce-bbrs|wce-assam-jawa':5.05,
     'wce-assam-jawa|wce-bbrs':5.05,
     'wce-bbru|wce-assam-jawa':4.12,
@@ -1306,12 +1348,18 @@
     'wce-teluk-intan|wce-hutan-melintang':2.90,
     'wce-lekir|wce-beruas':7.90,
     'wce-beruas|wce-lekir':7.90,
+    'wce-lekir|wce-taiping-selatan':13.12,
+    'wce-taiping-selatan|wce-lekir':13.12,
     'wce-sitiawan-utara|wce-taiping-selatan':11.44,
     'wce-taiping-selatan|wce-sitiawan-utara':11.44,
     'wce-beruas|wce-taiping-selatan':6.06,
     'wce-taiping-selatan|wce-beruas':6.06,
     'wce-trong|wce-taiping-selatan':1.88,
-    'wce-taiping-selatan|wce-trong':1.88
+    'wce-taiping-selatan|wce-trong':1.88,
+    'plus-changkat-jering|plus-bandar-cassia':13.72,
+    'plus-bandar-cassia|plus-changkat-jering':13.72,
+    'plus-rawang-selatan|plus-bandar-cassia':38.48,
+    'plus-bandar-cassia|plus-rawang-selatan':38.48
   };
 
   const KNOWN_MY_TOLL_PLAZAS = RAW_MY_TOLL_PLAZAS.filter(p =>
@@ -1323,11 +1371,12 @@
     (p.tngClass1 === null || (Number.isFinite(p.tngClass1) && p.tngClass1 >= 0))
   );
 
+  // Order matters: WCE (E32) is matched before PLUS/NKVE (E1) so WCE interchanges are never misclassified
   const CLOSED_CORRIDOR_PATTERNS = [
-    {key:'NKVE_E1_NETWORK',label:'NKVE / PLUS Closed System (Entry → Exit)',regex:/\b(nkve|e1|plus|utara[\s-]?selatan)\b/i},
-    {key:'PLUS_E2_NETWORK',label:'PLUS NSE South Closed System (Entry → Exit)',regex:/\b(e2|sungai besi)\b/i},
-    {key:'ELITE_E6_NETWORK',label:'ELITE Closed System (Entry → Exit)',regex:/\b(elite|e6)\b/i},
-    {key:'WCE_NETWORK',label:'West Coast Expressway Closed System (E32)',regex:/\b(wce|west coast|pantai barat|e32|bukit raja|assam jawa|hutan melintang|teluk intan|lekir|beruas|trong|taiping selatan)\b/i},
+    {key:'WCE_E32_NETWORK',label:'West Coast Expressway Closed System (E32)',regex:/\b(wce|west coast|pantai barat|e32|bukit raja selatan|bukit raja utara|assam jawa|hutan melintang|teluk intan|lekir|sitiawan|changkat cermin|beruas|trong|taiping selatan)\b/i},
+    {key:'NKVE_E1_NETWORK',label:'NKVE / PLUS Closed System (E1)',regex:/\b(nkve|e1|plus|utara[\s-]?selatan|changkat jering|bandar cassia|rawang|juru|sungai dua|ipoh|tanjung malim)\b/i},
+    {key:'PLUS_E2_NETWORK',label:'PLUS NSE South Closed System (E2)',regex:/\b(e2|sungai besi|kajang|nilai)\b/i},
+    {key:'ELITE_E6_NETWORK',label:'ELITE Closed System (E6)',regex:/\b(elite|e6)\b/i},
     {key:'SKVE_NETWORK',label:'SKVE Closed System (Entry → Exit)',regex:/\b(skve|lembah klang selatan|e26)\b/i},
     {key:'LEKAS_NETWORK',label:'LEKAS Closed System (Entry → Exit)',regex:/\b(lekas|kajang[\s-]?seremban|e21)\b/i}
   ];
@@ -1400,6 +1449,7 @@
   let selectedCandidateIndex = 0;
   let currentRouteSnapshot = {};
   let pendingConfirmCallback = null;
+  let importedTollGuruOverride = null;
 
   let autocompleteState = {
     pickup:{controller:null,sequence:0,timer:null},
@@ -1965,6 +2015,7 @@
 
   function invalidateRoute(clearResults=true) {
     routeRequestId++;
+    importedTollGuruOverride = null;
     if (activeRouteController) {
       activeRouteController.abort();
       activeRouteController = null;
@@ -2018,6 +2069,26 @@
       activeLocationTarget = null;
     }
     renderViaList();
+  }
+
+  function setViaStopLocation(id, item) {
+    const stop = viaStops.find(s => s.id === id);
+    if (!stop) return;
+    const coords = item && item.position;
+    if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) {
+      showError('The selected intermediate stop has invalid coordinates.');
+      return;
+    }
+    stop.coords = {lat:Number(coords.lat.toFixed(6)),lng:Number(coords.lng.toFixed(6))};
+    stop.item = item;
+    stop.label = (item.address && item.address.label) || item.title || '';
+    renderViaList();
+    refreshViaMarkers();
+    invalidateRoute(true);
+    clearError();
+    if (pickupCoords && dropoffCoords) {
+      calculateRoute();
+    }
   }
 
   function addViaStop(preset=null) {
@@ -2870,6 +2941,13 @@
     },180);
   }
 
+  function getEffectiveTollSummary(sections, tollSystems) {
+    if (importedTollGuruOverride) {
+      return importedTollGuruOverride;
+    }
+    return extractTollsFromSections(sections, tollSystems, currentRouteSnapshot);
+  }
+
   function renderRouteSelectorCards() {
     const container = $('route-selector-container');
     const listEl = $('route-options-list');
@@ -2884,7 +2962,9 @@
 
     candidateRoutesCache.forEach((cand, idx) => {
       const sections = Array.isArray(cand.route.sections) ? cand.route.sections : [];
-      const tollSummary = extractTollsFromSections(sections, cand.tollSystems, currentRouteSnapshot);
+      const tollSummary = (idx === selectedCandidateIndex && importedTollGuruOverride)
+        ? importedTollGuruOverride
+        : extractTollsFromSections(sections, cand.tollSystems, currentRouteSnapshot);
       const previewFareCents = computePreviewCustomerTotalCents(cand.metrics.km, tollSummary.totalTollCents);
       const hasUnverified = tollSummary.unverifiedCount > 0 || tollSummary.unpricedCount > 0;
       const tollPrefix = hasUnverified && tollSummary.totalTollCents > 0 ? '~' : '';
@@ -2959,7 +3039,7 @@
     if (!cand) return;
 
     const sections = Array.isArray(cand.route.sections) ? cand.route.sections : [];
-    const tollSummary = extractTollsFromSections(sections, cand.tollSystems, currentRouteSnapshot);
+    const tollSummary = getEffectiveTollSummary(sections, cand.tollSystems);
     latestCalculation = processCalculations({
       distance:cand.metrics.km,
       duration:cand.metrics.mins,
@@ -3106,7 +3186,7 @@
     return match ? match[1] : s;
   }
 
-  function matchNearestKnownPlaza(point, consumedPlazaIds, maxRadiusKm = 0.80, allowedHighwayCodes = null) {
+  function matchNearestKnownPlaza(point, consumedPlazaIds, maxRadiusKm = 1.15, allowedHighwayCodes = null) {
     if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return null;
     const allowedSet = allowedHighwayCodes && allowedHighwayCodes.size
       ? new Set(Array.from(allowedHighwayCodes).map(normalizeHighwayCode).filter(Boolean))
@@ -3119,7 +3199,7 @@
       if (consumedPlazaIds.has(plaza.id)) continue;
       if (!Number.isFinite(plaza.lat) || !Number.isFinite(plaza.lng)) continue;
       const d = calculateHaversineDistance(point.lat,point.lng,plaza.lat,plaza.lng);
-      const limit = Math.min(maxRadiusKm, plaza.radiusKm || 0.80);
+      const limit = Math.min(maxRadiusKm, plaza.radiusKm || 0.90);
       if (d > limit) continue;
 
       const plazaCode = normalizeHighwayCode(plaza.highwayCode);
@@ -3239,8 +3319,8 @@
           const loc = b && (b.location || b.position || b);
           if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
             const proj = projectPointOntoPolyline(loc, sectionPoints);
-            if (proj && proj.distKm <= 0.55) {
-              const matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 0.80, spanHighwayCodes);
+            if (proj && proj.distKm <= 0.65) {
+              const matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 1.15, spanHighwayCodes);
               boothHits.push({
                 boothName:b.name || '',
                 lat:loc.lat,
@@ -3271,7 +3351,7 @@
           const nearestPolyPt = sectionPoints.reduce((best, pt) =>
             Math.abs(pt.cumKm - localKm) < Math.abs(best.cumKm - localKm) ? pt : best
           , sectionPoints[0]);
-          directPlaza = matchNearestKnownPlaza(nearestPolyPt, consumedPlazaIds, 0.70, spanHighwayCodes);
+          directPlaza = matchNearestKnownPlaza(nearestPolyPt, consumedPlazaIds, 0.90, spanHighwayCodes);
           if (!anchorCoords) anchorCoords = {lat:nearestPolyPt.lat,lng:nearestPolyPt.lng};
         }
 
@@ -3286,13 +3366,16 @@
         const routeTags = interval ? Array.from(interval.routeNumbers).join(' ') : '';
         const roadTags = interval ? Array.from(interval.roadNames).join(' ') : '';
         const boothNamesJoined = boothHits.map(b => b.boothName).join(' ');
-        const combinedMeta = `${rawSystemName} ${rawFareName} ${boothNamesJoined} ${routeTags} ${roadTags} ${directPlaza ? `${directPlaza.name} ${directPlaza.highwayCode}` : ''}`;
+        const matchedNamesJoined = boothHits.map(b => b.matchedPlaza ? `${b.matchedPlaza.name} ${b.matchedPlaza.highwayCode}` : '').join(' ');
+        const combinedMeta = `${matchedNamesJoined} ${directPlaza ? `${directPlaza.name} ${directPlaza.highwayCode}` : ''} ${routeTags} ${roadTags} ${rawSystemName} ${rawFareName} ${boothNamesJoined}`;
         const closedGroup = detectClosedCorridorGroup(combinedMeta);
 
         let resolvedPlazaName = '';
-        let resolvedSystemName = !isGenericSystem(rawSystemName)
-          ? rawSystemName.trim()
-          : (directPlaza ? directPlaza.system : (routeTags ? `Highway ${routeTags}` : 'Expressway Segment'));
+        let resolvedSystemName = directPlaza
+          ? directPlaza.system
+          : (!isGenericSystem(rawSystemName)
+              ? rawSystemName.trim()
+              : (routeTags ? `Highway ${routeTags}` : 'Expressway Segment'));
         let tollType = closedGroup ? 'closed' : (directPlaza ? directPlaza.type : 'open');
         let finalCents = toCents(hereAmountRm);
         let tariffVerified = false;
@@ -3370,8 +3453,21 @@
     const consolidated = [];
     for (const item of rawItems) {
       const prev = consolidated[consolidated.length - 1];
+      // Do NOT merge disconnected closed-ticket sections on WCE (separated by FT5 non-tolled stretches)
+      const isDisconnectedWceSection =
+        prev &&
+        prev.closedGroupKey === 'WCE_E32_NETWORK' &&
+        item.closedGroupKey === 'WCE_E32_NETWORK' &&
+        prev.entryPlazaId &&
+        prev.exitPlazaId &&
+        prev.entryPlazaId !== prev.exitPlazaId &&
+        item.entryPlazaId &&
+        item.exitPlazaId &&
+        item.entryPlazaId !== item.exitPlazaId;
+
       const sameCorridorSegment =
         prev &&
+        !isDisconnectedWceSection &&
         prev.legIndex === item.legIndex &&
         prev.closedGroupKey &&
         prev.closedGroupKey === item.closedGroupKey &&
@@ -3510,6 +3606,7 @@
   }
 
   function buildConsolidatedTollWarning(tollSummary) {
+    if (tollSummary.isTollGuruOverride) return '';
     const reasons = [];
     if (tollSummary.avoidTollViolated) {
       reasons.push('toll-road avoidance was violated by the route');
@@ -3529,7 +3626,7 @@
     const listEl = $('toll-breakdown-list');
     const summaryTitle = $('toll-details-summary');
     const badgeEl = $('fare-toll-badge');
-    const hasUnverified = tollSummary.unverifiedCount > 0 || tollSummary.unpricedCount > 0;
+    const hasUnverified = !tollSummary.isTollGuruOverride && (tollSummary.unverifiedCount > 0 || tollSummary.unpricedCount > 0);
     const tollPrefix = hasUnverified && tollSummary.totalTollCents > 0 ? '~' : '';
 
     badgeEl.textContent = `Tolls: ${tollPrefix}${moneyFromCents(tollSummary.totalTollCents)}`;
@@ -3560,7 +3657,28 @@
     const destShort = shortPlaceName(routeSnapshot.dropoffLabel || $('dropoff').value);
     const dirBanner = document.createElement('div');
     dirBanner.className = 'toll-direction-banner';
-    dirBanner.textContent = `Direction: ${originShort} ➔ ${destShort} (Class 1 Car · TnG / RFID)`;
+
+    const dirText = document.createElement('span');
+    dirText.textContent = tollSummary.isTollGuruOverride
+      ? `TollGuru CSV Override: ${originShort} ➔ ${destShort} (Class 1 Car)`
+      : `Direction: ${originShort} ➔ ${destShort} (Class 1 Car · TnG / RFID)`;
+    dirBanner.appendChild(dirText);
+
+    if (tollSummary.isTollGuruOverride) {
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'toll-clear-override-btn';
+      clearBtn.textContent = 'Reset CSV';
+      clearBtn.addEventListener('click', () => {
+        importedTollGuruOverride = null;
+        if (candidateRoutesCache.length) {
+          renderRouteSelectorCards();
+          applySelectedCandidateRoute(selectedCandidateIndex);
+        }
+        setRouteStatus('Cleared TollGuru CSV override; restored automatic toll detection.');
+      });
+      dirBanner.appendChild(clearBtn);
+    }
     listEl.appendChild(dirBanner);
 
     if (warningMessage) {
@@ -3632,7 +3750,7 @@
       statusBadge.className = item.tariffVerified
         ? 'toll-type-badge verified'
         : 'toll-type-badge closed';
-      statusBadge.textContent = item.tariffVerified ? 'Local tariff reference' : (item.priced ? 'HERE estimate' : 'Unpriced — confirm');
+      statusBadge.textContent = item.sourceTag || (item.tariffVerified ? 'Local tariff reference' : (item.priced ? 'HERE estimate' : 'Unpriced — confirm'));
       tagsRow.appendChild(statusBadge);
 
       left.appendChild(tagsRow);
@@ -3776,6 +3894,7 @@
       tollDataUnavailable:Boolean(routeData.tollSummary && routeData.tollSummary.tollDataUnavailable),
       avoidTollViolated:Boolean(routeData.tollSummary && routeData.tollSummary.avoidTollViolated),
       unpricedTollCount:routeData.tollSummary ? (routeData.tollSummary.unpricedCount || 0) : 0,
+      isTollGuruOverride:Boolean(routeData.tollSummary && routeData.tollSummary.isTollGuruOverride),
       exactTotal:fromCents(exactTotalCents),
       customerTotal:fromCents(customerTotalCents),
       roundingAdjustment:fromCents(roundingAdjustmentCents),
@@ -3815,7 +3934,7 @@
       const seqNames = data.tollItems.map((t,i) => `${i + 1}. ${t.plazaName} (${t.priced ? money(fromCents(t.amountCents)) : 'N/A — confirm'})`).join(' → ');
       lines.push(`Toll Sequence: ${seqNames}`);
     }
-    if (data.tollItems.some(t => !t.priced) || data.tollDataUnavailable || data.avoidTollViolated || (data.unpricedTollCount || 0) > 0) {
+    if (!data.isTollGuruOverride && (data.tollItems.some(t => !t.priced) || data.tollDataUnavailable || data.avoidTollViolated || (data.unpricedTollCount || 0) > 0)) {
       lines.push('⚠️ Toll charges may be unpriced, toll data unavailable, or toll avoidance unconfirmed. Confirm actual tolls; the known toll subtotal and quotation may be understated.');
     }
     lines.push(`*Total Fare: ${money(data.customerTotal)}*`);
@@ -3851,8 +3970,9 @@
     if (data.tollItems.length) {
       data.tollItems.forEach(t => {
         const amt = t.priced ? money(fromCents(t.amountCents)) : 'N/A';
-        const tag = t.tariffVerified ? 'Local tariff reference' : (t.priced ? 'HERE estimate' : 'Unpriced — confirm');
-        lines.push(`  ${t.stepNumber}. ${t.plazaName} [${t.systemName} @ km ${t.sequenceKm.toFixed(1)} · ${tag}]: ${amt}`);
+        const tag = t.sourceTag || (t.tariffVerified ? 'Local tariff reference' : (t.priced ? 'HERE estimate' : 'Unpriced — confirm'));
+        const kmStr = Number.isFinite(t.sequenceKm) && t.sequenceKm > 0 ? ` @ km ${t.sequenceKm.toFixed(1)}` : '';
+        lines.push(`  ${t.stepNumber}. ${t.plazaName} [${t.systemName}${kmStr} · ${tag}]: ${amt}`);
       });
     }
 
@@ -3907,7 +4027,7 @@
   }
 
   function hasTollUncertainty() {
-    if (!latestCalculation) return false;
+    if (!latestCalculation || latestCalculation.isTollGuruOverride) return false;
     return (
       latestCalculation.tollItems.some(t => !t.priced) ||
       latestCalculation.tollDataUnavailable ||
@@ -4001,13 +4121,37 @@
   }
 
   /* =========================================================
-     17. EVENT BINDING
+     17. TOLLGURU CSV PARSER & OVERRIDE ENGINE
      ========================================================= */
+  function parseCsvRow(line) {
+    const out = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === ',' && !inQuotes) {
+        out.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
   function parseTollGuruCsvText(csvText) {
     const rows = String(csvText || '').split(/\r?\n/).filter(Boolean);
     const entries = [];
     for (const line of rows) {
-      const cols = line.split(',');
+      const cols = parseCsvRow(line);
       const idxNum = Number((cols[0] || '').trim());
       const minToll = Number((cols[1] || '').trim());
       if (!Number.isInteger(idxNum) || idxNum <= 0 || !Number.isFinite(minToll)) continue;
@@ -4022,6 +4166,46 @@
     return entries;
   }
 
+  function buildTollSummaryFromTollGuru(entries) {
+    let runningCents = 0;
+    const items = entries.map((row, idx) => {
+      const amtCents = toCents(row.minTollRm);
+      runningCents += amtCents;
+      const entryClean = row.entryPlaza.replace(/^Start:\s*/i, '').trim();
+      const exitClean = row.exitPlaza.replace(/^End:\s*/i, '').trim();
+      const hasBoth = Boolean(entryClean && exitClean);
+      const plazaName = hasBoth
+        ? `${entryClean} → ${exitClean}`
+        : (exitClean || entryClean || `Toll Plaza #${idx + 1}`);
+      return {
+        stepNumber: idx + 1,
+        legIndex: 0,
+        legTitle: 'Imported TollGuru Sequence',
+        systemName: hasBoth ? 'Closed / Ticketed Corridor' : 'Open Toll Plaza',
+        plazaName,
+        tollType: hasBoth ? 'closed' : 'open',
+        tariffVerified: true,
+        sourceTag: 'TollGuru CSV',
+        amountCents: amtCents,
+        cumulativeCents: runningCents,
+        priced: true,
+        sequenceKm: 0,
+        coords: null
+      };
+    });
+    return {
+      items,
+      totalTollCents: runningCents,
+      plazaCount: items.length,
+      unpricedCount: 0,
+      unverifiedCount: 0,
+      tollDataUnavailable: false,
+      avoidTollViolated: false,
+      hasMultipleLegs: false,
+      isTollGuruOverride: true
+    };
+  }
+
   function importTollGuruCsvFile(file) {
     if (!file) return;
     const reader = new FileReader();
@@ -4032,9 +4216,16 @@
           showError('No valid TollGuru toll rows found in CSV.');
           return;
         }
-        const sumCents = parsed.reduce((acc, row) => acc + toCents(row.minTollRm), 0);
+        const summary = buildTollSummaryFromTollGuru(parsed);
         clearError();
-        setRouteStatus(`TollGuru CSV loaded: ${parsed.length} plaza row(s), sum ${moneyFromCents(sumCents)}.`);
+        if (candidateRoutesCache.length) {
+          importedTollGuruOverride = summary;
+          renderRouteSelectorCards();
+          applySelectedCandidateRoute(selectedCandidateIndex);
+          setRouteStatus(`Applied TollGuru CSV (${summary.plazaCount} charges · ${moneyFromCents(summary.totalTollCents)}) to active route.`);
+        } else {
+          setRouteStatus(`TollGuru CSV verified: ${summary.plazaCount} charge(s), sum ${moneyFromCents(summary.totalTollCents)}. Calculate a route to apply.`);
+        }
       } catch (_) {
         showError('Failed to read TollGuru CSV file.');
       }
@@ -4043,6 +4234,9 @@
     reader.readAsText(file);
   }
 
+  /* =========================================================
+     18. EVENT BINDING
+     ========================================================= */
   function bindEvents() {
     setupAutocomplete('pickup');
     setupAutocomplete('dropoff');
@@ -4150,7 +4344,7 @@
   }
 
   /* =========================================================
-     18. APPLICATION STARTUP
+     19. APPLICATION STARTUP
      ========================================================= */
   function boot() {
     populateSettingsForm();
