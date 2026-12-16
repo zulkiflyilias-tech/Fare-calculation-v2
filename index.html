@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and verified PLUS/WCE Class 1 tariff references">
-<title>Rideshare MY Personal Edition v6.6.1</title>
+<title>Rideshare MY Personal Edition v6.6.2</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -314,14 +314,6 @@
   }
   .chip-btn:hover {background:#ede7f6}
   .chip-btn.recent {background:#f1f3f5;color:#495057}
-  .route-controls {
-    display:flex;
-    flex-direction:row;
-    align-items:stretch;
-    gap:6px;
-    margin:4px 0 6px;
-    flex-shrink:0;
-  }
   .mode-btn {
     flex:1;
     min-width:0;
@@ -914,7 +906,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.6.1</span>
+      <span class="version">PERSONAL EDITION v6.6.2</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -948,17 +940,7 @@
       </div>
     </div>
 
-    <!-- TOLL CONTROLS -->
-    <div class="route-controls">
-      <button class="mode-btn" id="btn-avoid-tolls" type="button" title="Toggle toll-free routing">
-        🛣️ Tolls: ON
-      </button>
-      <button class="mode-btn active" id="btn-genting-toll" type="button" title="Include RM5 Genting access charge when route goes to/through Genting">
-        ⛰️ Genting gate check: ON
-      </button>
-    </div>
-
-    <div id="loading-msg">Fetching available routes &amp; HERE toll data + local Class 1 tariff estimates…</div>
+    <div id="loading-msg">Fetching routes and automatic Class 1 toll estimates…</div>
     <div id="error-msg" role="alert"></div>
     <div id="inline-confirm-bar" class="inline-confirm-bar" role="region" aria-label="Confirmation required">
       <span id="inline-confirm-text"></span>
@@ -1161,7 +1143,7 @@
   /* =========================================================
      1. CONFIGURATION & LOCAL CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.6.1';
+  const APP_VERSION = '6.6.2';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -1437,7 +1419,7 @@
   let routePolylines = [];
 
   let avoidTolls = false;
-  let includeGentingRoadToll = true;
+  const includeGentingRoadToll = true;
   let routeRequestId = 0;
   let activeRouteController = null;
   let routeDebounce = null;
@@ -2714,27 +2696,6 @@
     }
   }
 
-  function toggleAvoidTolls() {
-    avoidTolls = !avoidTolls;
-    const btn = $('btn-avoid-tolls');
-    btn.classList.toggle('active',avoidTolls);
-    btn.textContent = avoidTolls ? '🚫 Tolls: AVOID' : '🛣️ Tolls: ON';
-    if (pickupCoords && dropoffCoords) {
-      calculateRoute();
-    }
-  }
-
-  function toggleGentingRoadToll() {
-    includeGentingRoadToll = !includeGentingRoadToll;
-    const btn = $('btn-genting-toll');
-    btn.classList.toggle('active',includeGentingRoadToll);
-    btn.textContent = includeGentingRoadToll ? '⛰️ Genting gate check: ON' : '⛰️ Genting gate check: OFF';
-    if (candidateRoutesCache.length) {
-      renderRouteSelectorCards();
-      applySelectedCandidateRoute(selectedCandidateIndex);
-    }
-  }
-
   /* =========================================================
      11. MULTI-ROUTE FETCHING & SELECTION UI
      ========================================================= */
@@ -2785,7 +2746,15 @@
 
   function deduplicateRoutes(rawRoutes) {
     const valid = (Array.isArray(rawRoutes) ? rawRoutes : [])
-      .map(r => ({ route:r, metrics:getRouteMetrics(r) }))
+      .map(entry => {
+        const wrapped = entry && entry.route && typeof entry.route === 'object';
+        const route = wrapped ? entry.route : entry;
+        return {
+          route,
+          tollSystems:wrapped && Array.isArray(entry.tollSystems) ? entry.tollSystems : [],
+          metrics:getRouteMetrics(route)
+        };
+      })
       .filter(entry => entry.metrics.valid);
 
     const unique = [];
@@ -2904,12 +2873,14 @@
         }
 
         const combinedRoutes = [
-          ...(Array.isArray(fastJson.routes) ? fastJson.routes : []),
-          ...(Array.isArray(shortJson.routes) ? shortJson.routes : [])
-        ];
-        const combinedTollSystems = [
-          ...(Array.isArray(fastJson.tollSystems) ? fastJson.tollSystems : []),
-          ...(Array.isArray(shortJson.tollSystems) ? shortJson.tollSystems : [])
+          ...(Array.isArray(fastJson.routes) ? fastJson.routes.map(route => ({
+            route,
+            tollSystems:Array.isArray(fastJson.tollSystems) ? fastJson.tollSystems : []
+          })) : []),
+          ...(Array.isArray(shortJson.routes) ? shortJson.routes.map(route => ({
+            route,
+            tollSystems:Array.isArray(shortJson.tollSystems) ? shortJson.tollSystems : []
+          })) : [])
         ];
 
         const uniqueCandidates = deduplicateRoutes(combinedRoutes);
@@ -2923,7 +2894,7 @@
           route:entry.route,
           metrics:entry.metrics,
           corridorLabel:extractRouteCorridorSummary(entry.route),
-          tollSystems:combinedTollSystems
+          tollSystems:entry.tollSystems
         }));
 
         selectedCandidateIndex = 0;
@@ -3852,7 +3823,9 @@
 
     const driverFareEarningsCents = Math.max(0,transportFareCents - adminDeductionCents);
     const driverAmountAfterDeductionCents = Math.max(0,customerTotalCents - adminDeductionCents);
-    const driverNetPocketAfterTollsCents = driverAmountAfterDeductionCents - tollCents;
+    // Tolls are deducted from the driver's collection only when they were included in the quoted total.
+    // If excluded, they are billed separately as incurred and must not be deducted a second time.
+    const driverNetPocketAfterTollsCents = driverAmountAfterDeductionCents - includedTollCents;
     const roundingAdjustmentCents = customerTotalCents - exactTotalCents;
 
     $('urban-surcharge-row').style.display = urbanSurchargeCents > 0 ? 'flex' : 'none';
@@ -3941,27 +3914,37 @@
       '*TRIP FARE QUOTATION*',
       `From: ${data.pickup}`
     ];
-    if (data.viaLabels && data.viaLabels.length) {
-      data.viaLabels.forEach((v,i) => lines.push(`Stop ${i + 1}: ${v}`));
+
+    if (Array.isArray(data.viaLabels) && data.viaLabels.length) {
+      data.viaLabels.forEach((stop,i) => lines.push(`Stop ${i + 1}: ${stop}`));
     }
-    lines.push(`To: ${data.dropoff}`);
-    if (data.routeLabel) lines.push(`Selected: ${data.routeLabel}`);
-    lines.push(`Est. Distance: ${data.distance.toFixed(1)} km`);
-    if (data.tollIncludedInQuote) {
-      lines.push(`Est. Highway Tolls: ${money(data.tollTotal)} (${data.tollItems.length} charge${data.tollItems.length === 1 ? '' : 's'})`);
-    } else if (data.tollTotal > 0) {
-      lines.push(`Est. Highway Tolls: ${money(data.tollTotal)} (billed separately as incurred)`);
+
+    lines.push(
+      `To: ${data.dropoff}`,
+      `Distance: ${data.distance.toFixed(1)} km · Est. time: ${Math.round(data.duration)} min`
+    );
+
+    if (data.tollTotal > 0) {
+      lines.push(data.tollIncludedInQuote
+        ? `Estimated highway tolls (included): ${money(data.tollTotal)}`
+        : `Estimated highway tolls (separate): ${money(data.tollTotal)}`);
     }
-    if (data.tollItems.length) {
-      const seqNames = data.tollItems.map((t,i) => `${i + 1}. ${t.plazaName} (${t.priced ? money(fromCents(t.amountCents)) : 'N/A — confirm'})`).join(' → ');
-      lines.push(`Toll Sequence: ${seqNames}`);
+
+    if (!data.isTollGuruOverride &&
+        (data.tollItems.some(item => !item.priced) ||
+         data.tollDataUnavailable ||
+         data.avoidTollViolated ||
+         (data.unpricedTollCount || 0) > 0)) {
+      lines.push('Note: Toll amount is an estimate and may change. Actual tolls are subject to the route and gantry charge.');
     }
-    if (!data.isTollGuruOverride && (data.tollItems.some(t => !t.priced) || data.tollDataUnavailable || data.avoidTollViolated || (data.unpricedTollCount || 0) > 0)) {
-      lines.push('⚠️ Toll charges may be unpriced, toll data unavailable, or toll avoidance unconfirmed. Confirm actual tolls; the known toll subtotal and quotation may be understated.');
-    }
-    lines.push(`*Total Fare: ${money(data.customerTotal)}*`);
-    lines.push('_Cashless (TnG eWallet / DuitNow QR) preferred._');
-    return lines.join('\n');
+
+    lines.push(
+      data.tollIncludedInQuote
+        ? `*Estimated Total (incl. tolls): ${money(data.customerTotal)}*`
+        : `*Estimated Transport Fare: ${money(data.customerTotal)}*`,
+      '_DuitNow QR / TnG eWallet preferred. Thank you!_'
+    );
+    return lines.join('\\n');
   }
 
   function receiptText(data) {
@@ -3975,7 +3958,7 @@
     }
     lines.push(
       `To: ${data.dropoff}`,
-      `Selected: ${data.routeLabel || 'Standard Route'}${data.avoidTolls ? ' (Avoid Tolls)' : ''}`,
+      `Selected: ${data.routeLabel || 'Standard Route'}`,
       `Distance: ${data.distance.toFixed(1)} km (~${Math.round(data.duration)} mins)`,
       '------------------------------------------------',
       `Distance fare: ${money(data.distanceFare)}`,
@@ -4282,8 +4265,6 @@
     $('current-loc-btn').addEventListener('click',requestCurrentLocation);
     $('swap-locations-btn').addEventListener('click',swapLocations);
     $('add-via-btn').addEventListener('click',() => addViaStop());
-    $('btn-avoid-tolls').addEventListener('click',toggleAvoidTolls);
-    $('btn-genting-toll').addEventListener('click',toggleGentingRoadToll);
     $('retry-route-btn').addEventListener('click',calculateRoute);
     $('pin-trip-btn').addEventListener('click',openPinInlineBar);
     $('pin-inline-save').addEventListener('click',confirmPinCurrentRoute);
