@@ -881,6 +881,129 @@
     .fare-header {font-size:24px}
     .share-actions {grid-template-columns:1fr}
   }
+
+  .wa-modal-backdrop {
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.65);
+    z-index:5000;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+    backdrop-filter:blur(3px);
+  }
+  .wa-modal-backdrop.open {
+    display:flex;
+  }
+  .wa-modal-card {
+    background:#1c1c1e;
+    color:#fff;
+    border:1px solid #3a3a3c;
+    border-radius:14px;
+    width:100%;
+    max-width:410px;
+    max-height:90dvh;
+    overflow-y:auto;
+    padding:16px;
+    box-shadow:0 14px 36px rgba(0,0,0,0.45);
+  }
+  .wa-modal-header {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:10px;
+  }
+  .wa-modal-title {
+    margin:0;
+    font-size:16px;
+    font-weight:750;
+    color:#e1bee7;
+  }
+  .wa-modal-close {
+    background:#2c2c2e;
+    border:1px solid #48484a;
+    color:#e5e5ea;
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    font-size:16px;
+    line-height:1;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .wa-modal-grid {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+  }
+  .wa-field {
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    font-size:11px;
+    color:#aeaeb2;
+  }
+  .wa-field.full {
+    grid-column:1 / -1;
+  }
+  .wa-input {
+    width:100%;
+    padding:8px 10px;
+    border-radius:8px;
+    border:1px solid #48484a;
+    background:#2c2c2e;
+    color:#fff;
+    font-size:13px;
+  }
+  .wa-input:focus {
+    outline:none;
+    border-color:#b388ff;
+    background:#262629;
+  }
+  .wa-preview-box {
+    margin-top:10px;
+    background:#262629;
+    border:1px solid #3a3a3c;
+    border-radius:8px;
+    padding:9px 10px;
+    font-size:11.5px;
+    line-height:1.45;
+    color:#e5e5ea;
+    white-space:pre-line;
+    max-height:175px;
+    overflow-y:auto;
+  }
+  .wa-modal-actions {
+    display:flex;
+    gap:8px;
+    margin-top:12px;
+  }
+  .wa-btn-cancel {
+    flex:1;
+    background:#3a3a3c;
+    color:#fff;
+    border:0;
+    padding:10px;
+    border-radius:8px;
+    font-size:12px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .wa-btn-send {
+    flex:2;
+    background:#25D366;
+    color:#fff;
+    border:0;
+    padding:10px;
+    border-radius:8px;
+    font-size:12px;
+    font-weight:750;
+    cursor:pointer;
+  }
+
 </style>
 <script src="https://js.api.here.com/v3/3.1/mapsjs-core.js"></script>
 <script src="https://js.api.here.com/v3/3.1/mapsjs-service.js"></script>
@@ -4019,11 +4142,28 @@
     };
   }
 
-  function customerQuoteText(data) {
+  function buildCustomerQuoteLines(data, extra = null) {
     const lines = [
-      '*TRIP FARE QUOTATION*',
-      `From: ${data.pickup}`
+      '*TRIP FARE QUOTATION*'
     ];
+
+    if (extra) {
+      const nameVal = (extra.name || '').trim() || '-';
+      const phoneVal = (extra.phone || '').trim() || '-';
+      const adultsNum = Math.max(0, parseInt(extra.adults, 10) || 0);
+      const childrenNum = Math.max(0, parseInt(extra.children, 10) || 0);
+      const totalPax = adultsNum + childrenNum;
+      const luggageVal = (extra.luggage || '').trim() || 'None';
+
+      lines.push(
+        `Name: ${nameVal}`,
+        `Phone: ${phoneVal}`,
+        `Pax: ${totalPax} (${adultsNum} Adult${adultsNum === 1 ? '' : 's'} / ${childrenNum} ${childrenNum === 1 ? 'Child' : 'Children'})`,
+        `Luggage: ${luggageVal}`
+      );
+    }
+
+    lines.push(`From: ${data.pickup}`);
 
     if (Array.isArray(data.viaLabels) && data.viaLabels.length) {
       data.viaLabels.forEach((stop,i) => lines.push(`Stop ${i + 1}: ${stop}`));
@@ -4055,6 +4195,55 @@
       '_DuitNow QR / TnG eWallet preferred. Thank you!_'
     );
     return lines.join('\n');
+  }
+
+  function customerQuoteText(data) {
+    return buildCustomerQuoteLines(data, null);
+  }
+
+  function whatsappQuoteText(data, extra) {
+    return buildCustomerQuoteLines(data, extra);
+  }
+
+  function getWaModalExtraValues() {
+    return {
+      name: $('wa-passenger-name') ? $('wa-passenger-name').value : '',
+      phone: $('wa-passenger-phone') ? $('wa-passenger-phone').value : '',
+      adults: $('wa-adults') ? $('wa-adults').value : '1',
+      children: $('wa-children') ? $('wa-children').value : '0',
+      luggage: $('wa-luggage') ? $('wa-luggage').value : ''
+    };
+  }
+
+  function updateWaMessagePreview() {
+    if (!latestCalculation || !$('wa-message-preview')) return;
+    $('wa-message-preview').textContent = whatsappQuoteText(latestCalculation, getWaModalExtraValues());
+  }
+
+  function closeWaDetailsModal() {
+    const modal = $('wa-details-modal');
+    if (modal) modal.classList.remove('open');
+  }
+
+  function openWaDetailsModal() {
+    const modal = $('wa-details-modal');
+    if (!modal || !latestCalculation) return;
+    updateWaMessagePreview();
+    modal.classList.add('open');
+    setTimeout(() => {
+      if ($('wa-passenger-name')) $('wa-passenger-name').focus();
+    }, 30);
+  }
+
+  function dispatchWhatsAppQuote() {
+    if (!latestCalculation) return;
+    const message = whatsappQuoteText(latestCalculation, getWaModalExtraValues());
+    closeWaDetailsModal();
+    const encoded = encodeURIComponent(message);
+    const win = window.open(`https://wa.me/?text=${encoded}`,'_blank','noopener,noreferrer');
+    if (!win) {
+      setRouteStatus('Popup blocked — allow popups for WhatsApp or use Copy Customer Quote.');
+    }
   }
 
   function receiptText(data) {
@@ -4183,11 +4372,7 @@
   function sendCustomerWhatsApp() {
     if (!latestCalculation) return;
     runWithTollUncertaintyCheck(() => {
-      const text = encodeURIComponent(customerQuoteText(latestCalculation));
-      const win = window.open(`https://wa.me/?text=${text}`,'_blank','noopener,noreferrer');
-      if (!win) {
-        setRouteStatus('Popup blocked — use Copy Customer Quote or allow popups for WhatsApp.');
-      }
+      openWaDetailsModal();
     });
   }
 
@@ -4388,6 +4573,29 @@
       copyFormatted('share-btn',receiptText,'✓ Log Copied')
     );
     $('whatsapp-customer-btn').addEventListener('click',sendCustomerWhatsApp);
+    if ($('wa-modal-close')) {
+      $('wa-modal-close').addEventListener('click', closeWaDetailsModal);
+    }
+    if ($('wa-modal-cancel')) {
+      $('wa-modal-cancel').addEventListener('click', closeWaDetailsModal);
+    }
+    if ($('wa-modal-confirm')) {
+      $('wa-modal-confirm').addEventListener('click', dispatchWhatsAppQuote);
+    }
+    if ($('wa-details-modal')) {
+      $('wa-details-modal').addEventListener('click', event => {
+        if (event.target === $('wa-details-modal')) {
+          closeWaDetailsModal();
+        }
+      });
+    }
+    ['wa-passenger-name', 'wa-passenger-phone', 'wa-adults', 'wa-children', 'wa-luggage'].forEach(id => {
+      const el = $(id);
+      if (el) {
+        el.addEventListener('input', updateWaMessagePreview);
+      }
+    });
+
 
     $('save-settings-btn').addEventListener('click',() => {
       try {
@@ -4461,5 +4669,42 @@
   boot();
 })();
 </script>
+
+<div id="wa-details-modal" class="wa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="wa-modal-title">
+  <div class="wa-modal-card">
+    <div class="wa-modal-header">
+      <h3 id="wa-modal-title" class="wa-modal-title">Passenger &amp; Luggage Details</h3>
+      <button type="button" id="wa-modal-close" class="wa-modal-close" aria-label="Close modal">&times;</button>
+    </div>
+    <div class="wa-modal-grid">
+      <label class="wa-field full">
+        Passenger Name
+        <input type="text" id="wa-passenger-name" class="wa-input" placeholder="e.g. Ahmad / Customer Name">
+      </label>
+      <label class="wa-field full">
+        Phone Number
+        <input type="tel" id="wa-passenger-phone" class="wa-input" placeholder="e.g. +6012-345 6789">
+      </label>
+      <label class="wa-field">
+        Adults (Pax)
+        <input type="number" id="wa-adults" class="wa-input" min="0" max="20" value="1">
+      </label>
+      <label class="wa-field">
+        Children (Pax)
+        <input type="number" id="wa-children" class="wa-input" min="0" max="20" value="0">
+      </label>
+      <label class="wa-field full">
+        Luggage (if any)
+        <input type="text" id="wa-luggage" class="wa-input" placeholder="e.g. 2 large suitcases, 1 cabin bag (or None)">
+      </label>
+    </div>
+    <div id="wa-message-preview" class="wa-preview-box" aria-label="WhatsApp message preview"></div>
+    <div class="wa-modal-actions">
+      <button type="button" id="wa-modal-cancel" class="wa-btn-cancel">Cancel</button>
+      <button type="button" id="wa-modal-confirm" class="wa-btn-send">📲 Open WhatsApp</button>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
