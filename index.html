@@ -4603,3 +4603,33 @@
 </script>
 </body>
 </html>
+
+// 1. Sort fetched routes strictly from shortest distance to longest distance
+// Call this right after receiving routes from HERE / OpenRouteService, retaining all other route fields
+function sortRoutesByShortestDistance(routes) {
+  return [...routes].sort((a, b) => {
+    const distA = a.distanceMeters ?? a.distance ?? Infinity;
+    const distB = b.distanceMeters ?? b.distance ?? Infinity;
+    return distA - distB;
+  });
+}
+
+// 2. Corrected bidirectional toll tariff entries for your local tariff lookup table
+const E8_E33_E1_TARIFFS = {
+  // LPT1 + LPT2 Closed System (Symmetrical both ways)
+  "Kuala Terengganu|Karak": 39.24,
+  "Karak|Kuala Terengganu": 39.24,
+  "Ajil|Karak": 35.88,
+  "Karak|Ajil": 35.88,
+
+  // KL-Karak Open Plazas
+  "Bentong": 3.50,
+  "Gombak": 6.00,
+
+  // DUKE E33 Open Barrier (Flat rate regardless of direction)
+  "DUKE_E33": 2.50,
+
+  // NKVE E1 Closed System (Symmetrical both ways)
+  "Jalan Duta|Setia Alam": 3.60,
+  "Setia Alam|Jalan Duta": 3.60
+};
