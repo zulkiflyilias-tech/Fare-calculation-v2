@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and merged Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.6.4</title>
+<title>Rideshare MY Personal Edition v6.6.5</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -872,7 +872,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.6.4</span>
+      <span class="version">PERSONAL EDITION v6.6.5</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -953,7 +953,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence from HERE route data and the merged Malaysian highway Class 1 tariff dataset (PLUS, WCE, GCE, LATAR, KESAS, LDP, KLK, LPT1, etc.). Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence inferred from HERE route toll events and the local Malaysian tariff reference. Closed-system fares are applied only when the directional entry/exit pair exists in the local matrix; otherwise the result remains an estimate or unpriced. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -1008,7 +1008,7 @@
           <span id="driver-net-fare">RM 0.00</span>
         </div>
         <div class="detail-row driver-pocket-highlight">
-          <span>Net in-hand after TnG tolls &amp; comm.</span>
+          <span>Net in-hand after actual TnG toll outlay &amp; commission</span>
           <span id="driver-net-pocket">RM 0.00</span>
         </div>
         <p class="detail-note" id="fare-policy-note"></p>
@@ -1107,7 +1107,7 @@
   /* =========================================================
      1. CONFIGURATION & MERGED CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.6.4';
+  const APP_VERSION = '6.6.5';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -1553,9 +1553,6 @@
     if (!idA || !idB) return null;
     if (Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, `${idA}|${idB}`)) {
       return CLOSED_PAIR_TARIFFS[`${idA}|${idB}`];
-    }
-    if (Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, `${idB}|${idA}`)) {
-      return CLOSED_PAIR_TARIFFS[`${idB}|${idA}`];
     }
     return null;
   }
@@ -3564,12 +3561,15 @@
 
         const booths = Array.isArray(tollObj.tollCollectionLocations) ? tollObj.tollCollectionLocations : [];
         const boothHits = [];
+        const boothMatchedPlazaIds = new Set();
         booths.forEach(b => {
           const loc = b && (b.location || b.position || b);
           if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
             const proj = projectPointOntoPolyline(loc, sectionPoints);
             if (proj && proj.distKm <= 0.65) {
-              const matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 1.15, spanHighwayCodes);
+              let matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 1.15, spanHighwayCodes);
+              if (matched && boothMatchedPlazaIds.has(matched.id)) matched = null;
+              if (matched) boothMatchedPlazaIds.add(matched.id);
               boothHits.push({
                 boothName:b.name || '',
                 lat:loc.lat,
@@ -3675,7 +3675,7 @@
           resolvedPlazaName = `${cleanHwy || 'Expressway'} Gantry #${tIdx + 1}`;
         }
 
-        const hasPrice = Boolean(chosenFare || tariffVerified);
+        const hasPrice = Boolean(tariffVerified || (chosenFare && Number.isFinite(hereAmountRm) && hereAmountRm > 0));
         if (!hasPrice) unpricedCount++;
 
         rawItems.push({
@@ -3750,7 +3750,7 @@
           prev.amountCents += item.amountCents;
         }
         prev.exitPlazaId = item.exitPlazaId;
-        prev.priced = prev.priced || item.priced;
+        prev.priced = prev.priced && item.priced;
         prev.tariffVerified = prev.tariffVerified || item.tariffVerified;
         prev.sequenceKm = Math.max(prev.sequenceKm, item.sequenceKm);
         if (item.coords) prev.coords = item.coords;
@@ -4083,7 +4083,7 @@
 
     const driverFareEarningsCents = Math.max(0,transportFareCents - adminDeductionCents);
     const driverAmountAfterDeductionCents = Math.max(0,customerTotalCents - adminDeductionCents);
-    const driverNetPocketAfterTollsCents = driverAmountAfterDeductionCents - includedTollCents;
+    const driverNetPocketAfterTollsCents = driverAmountAfterDeductionCents - tollCents;
     const roundingAdjustmentCents = customerTotalCents - exactTotalCents;
 
     $('urban-surcharge-row').style.display = urbanSurchargeCents > 0 ? 'flex' : 'none';
@@ -4147,6 +4147,7 @@
       tollDataUnavailable:Boolean(routeData.tollSummary && routeData.tollSummary.tollDataUnavailable),
       avoidTollViolated:Boolean(routeData.tollSummary && routeData.tollSummary.avoidTollViolated),
       unpricedTollCount:routeData.tollSummary ? (routeData.tollSummary.unpricedCount || 0) : 0,
+      unverifiedTollCount:routeData.tollSummary ? (routeData.tollSummary.unverifiedCount || 0) : 0,
       exactTotal:fromCents(exactTotalCents),
       customerTotal:fromCents(customerTotalCents),
       roundingAdjustment:fromCents(roundingAdjustmentCents),
@@ -4291,6 +4292,7 @@
     if (!latestCalculation) return false;
     return (
       latestCalculation.tollItems.some(t => !t.priced) ||
+      (latestCalculation.unverifiedTollCount || 0) > 0 ||
       latestCalculation.tollDataUnavailable ||
       latestCalculation.avoidTollViolated ||
       (latestCalculation.unpricedTollCount || 0) > 0
@@ -4304,7 +4306,7 @@
       return;
     }
     requestInlineConfirm(
-      'Toll charges are unpriced, data is unavailable, or avoidance is unconfirmed. Quotation may be understated. Share anyway?',
+      'One or more toll charges are estimated/unverified, unpriced, unavailable, or toll avoidance is unconfirmed. The quotation may be inaccurate. Share anyway?',
       actionFn
     );
   }
