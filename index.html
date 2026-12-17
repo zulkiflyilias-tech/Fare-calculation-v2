@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and merged Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.6.5</title>
+<title>Rideshare MY Personal Edition v6.6.6</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -872,7 +872,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.6.5</span>
+      <span class="version">PERSONAL EDITION v6.6.6</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -953,7 +953,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence inferred from HERE route toll events and the local Malaysian tariff reference. Closed-system fares are applied only when the directional entry/exit pair exists in the local matrix; otherwise the result remains an estimate or unpriced. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the local Malaysian plaza registry using HERE route geometry and toll events. Closed-system fares are applied only when the directional entry/exit pair exists in the local matrix; otherwise the result remains an estimate or unpriced. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -1107,7 +1107,7 @@
   /* =========================================================
      1. CONFIGURATION & MERGED CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.6.5';
+  const APP_VERSION = '6.6.6';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -1551,8 +1551,15 @@
 
   function getClosedPairTariffRm(idA, idB) {
     if (!idA || !idB) return null;
-    if (Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, `${idA}|${idB}`)) {
-      return CLOSED_PAIR_TARIFFS[`${idA}|${idB}`];
+    const forward = `${idA}|${idB}`;
+    const reverse = `${idB}|${idA}`;
+    if (Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, forward)) {
+      return CLOSED_PAIR_TARIFFS[forward];
+    }
+    // Closed-system Class 1 matrices are direction-independent unless the source
+    // explicitly supplies a directional distinction.
+    if (Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, reverse)) {
+      return CLOSED_PAIR_TARIFFS[reverse];
     }
     return null;
   }
@@ -3373,10 +3380,12 @@
   }
 
   function normalizeHighwayCode(raw) {
-    const s = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (!s) return '';
-    const match = s.match(/\b(E\d+|AH\d+)\b/);
-    return match ? match[1] : s;
+    // Extract a code before stripping punctuation; concatenating "E1 / E2"
+    // into "E1E2" previously prevented correct corridor filtering.
+    const text = String(raw || '').toUpperCase();
+    const match = text.match(/(?:^|[^A-Z0-9])(E\d+|AH\d+)(?=$|[^A-Z0-9])/);
+    if (match) return match[1];
+    return text.replace(/[^A-Z0-9]/g, '');
   }
 
   function matchNearestKnownPlaza(point, consumedPlazaIds, maxRadiusKm = 1.15, allowedHighwayCodes = null) {
@@ -3391,14 +3400,16 @@
     for (const plaza of KNOWN_MY_TOLL_PLAZAS) {
       if (consumedPlazaIds.has(plaza.id)) continue;
       const d = calculateHaversineDistance(point.lat,point.lng,plaza.lat,plaza.lng);
-      const limit = Math.min(maxRadiusKm, plaza.radiusKm || 0.90);
+      const limit = Math.min(maxRadiusKm, Number(plaza.radiusKm) || 0.65);
       if (d > limit) continue;
 
       const plazaCode = normalizeHighwayCode(plaza.highwayCode);
-      if (allowedSet && plazaCode && !allowedSet.has(plazaCode)) continue;
+      // When HERE supplies a highway code, never cross-match a plaza on another highway.
+      if (allowedSet && allowedSet.size && (!plazaCode || !allowedSet.has(plazaCode))) continue;
 
-      if (d < bestScore) {
-        bestScore = d;
+      const score = d - (allowedSet && allowedSet.has(plazaCode) ? 0.025 : 0);
+      if (score < bestScore) {
+        bestScore = score;
         best = plaza;
       }
     }
@@ -3406,16 +3417,16 @@
   }
 
   function cleanBoothDisplayName(rawName, fallbackPlaza) {
-    const cleaned = String(rawName || '')
+    // The local registry is canonical. HERE booth labels may be generic,
+    // stale, or refer to a nearby locality rather than the actual toll plaza.
+    if (fallbackPlaza && fallbackPlaza.name) {
+      return fallbackPlaza.name.replace(/\s*\([^)]*\)\s*$/, '').trim();
+    }
+    return String(rawName || '')
       .replace(/^(Start|End|Entry|Exit):\s*/i, '')
       .replace(/\s*\(Closed Ticket\)\s*$/i, '')
       .replace(/\s*Toll Plaza.*$/i, '')
       .trim();
-    if (cleaned) return cleaned;
-    if (fallbackPlaza && fallbackPlaza.name) {
-      return fallbackPlaza.name.replace(/\s*Toll Plaza.*$/i, '').trim();
-    }
-    return '';
   }
 
   function mapTollIndicesToSpans(section, sectionPoints) {
@@ -3635,22 +3646,52 @@
         if (closedGroup && boothHits.length >= 2) {
           const first = boothHits[0];
           const last = boothHits[boothHits.length - 1];
-          if (first.matchedPlaza) {
-            consumedPlazaIds.add(first.matchedPlaza.id);
-            entryPlazaId = first.matchedPlaza.id;
+
+          // Resolve both ends independently. HERE can return a booth/locality label
+          // whose coordinates are slightly displaced from the registered plaza.
+          const nearestRoutePointAt = km => sectionPoints.length
+            ? sectionPoints.reduce((best, pt) =>
+                Math.abs(pt.cumKm - km) < Math.abs(best.cumKm - km) ? pt : best
+              , sectionPoints[0])
+            : null;
+
+          let entryMatchedPlaza = first.matchedPlaza || null;
+          if (!entryMatchedPlaza) {
+            const entryRoutePoint = nearestRoutePointAt(first.cumKm);
+            if (entryRoutePoint) {
+              entryMatchedPlaza = matchNearestKnownPlaza(entryRoutePoint, consumedPlazaIds, 0.90, spanHighwayCodes);
+            }
           }
-          if (last.matchedPlaza) {
-            consumedPlazaIds.add(last.matchedPlaza.id);
-            exitPlazaId = last.matchedPlaza.id;
+          if (entryMatchedPlaza) {
+            consumedPlazaIds.add(entryMatchedPlaza.id);
+            entryPlazaId = entryMatchedPlaza.id;
           }
-          const entryName = cleanBoothDisplayName(first.boothName, first.matchedPlaza) || 'Entry';
-          const exitName = cleanBoothDisplayName(last.boothName, last.matchedPlaza) || 'Exit';
-          resolvedPlazaName = entryName !== exitName
-            ? `${entryName} → ${exitName} (Closed Ticket)`
-            : `${exitName} Toll Plaza`;
+
+          let exitMatchedPlaza = last.matchedPlaza || null;
+          if (!exitMatchedPlaza) {
+            const exitRoutePoint = nearestRoutePointAt(last.cumKm);
+            if (exitRoutePoint) {
+              exitMatchedPlaza = matchNearestKnownPlaza(exitRoutePoint, consumedPlazaIds, 0.90, spanHighwayCodes);
+            }
+          }
+          if (exitMatchedPlaza) {
+            consumedPlazaIds.add(exitMatchedPlaza.id);
+            exitPlazaId = exitMatchedPlaza.id;
+          }
+
+          const entryName = cleanBoothDisplayName(first.boothName, entryMatchedPlaza) || 'Entry';
+          const exitName = cleanBoothDisplayName(last.boothName, exitMatchedPlaza) || 'Exit';
+          // Prefer canonical local plaza names, not HERE's nearby locality labels.
+          const entryDisplay = entryName.replace(/\s*Toll Plaza\s*$/i, '').trim();
+          const exitDisplay = /Toll Plaza$/i.test(exitName) ? exitName : `${exitName} Toll Plaza`;
+          resolvedPlazaName = entryDisplay !== exitDisplay
+            ? `${entryDisplay} → ${exitDisplay} (Closed Ticket)`
+            : `${exitDisplay} (Closed Ticket)`;
           resolvedSystemName = closedGroup.label;
           tollType = 'closed';
-          anchorCoords = {lat:last.lat,lng:last.lng};
+          anchorCoords = exitMatchedPlaza
+            ? {lat:exitMatchedPlaza.lat,lng:exitMatchedPlaza.lng}
+            : {lat:last.lat,lng:last.lng};
 
           const pairRm = getClosedPairTariffRm(entryPlazaId, exitPlazaId);
           if (Number.isFinite(pairRm)) {
