@@ -3345,6 +3345,7 @@
       addRoutePolylines(cand.route, true);
 
       if (newLines.length) {
+        map.getViewPort().resize();
         map.addObjects(newLines);
         const bounds = group.getBoundingBox();
         if (bounds) map.getViewModel().setLookAtData({bounds,padding:30});
@@ -4458,9 +4459,9 @@
         setRouteStatus('Setup required: configure a valid HERE API key (16+ characters) to enable map services.');
       }
       platform = new H.service.Platform({apikey:HERE_API_KEY});
-      const layers = platform.createDefaultLayers();
-      const baseLayer = (layers && layers.vector && layers.vector.normal && layers.vector.normal.map)
-        || (layers && layers.raster && layers.raster.normal && layers.raster.normal.map);
+      const layers = platform.createDefaultLayers({lg:'en'});
+      const baseLayer = (layers && layers.raster && layers.raster.normal && layers.raster.normal.map)
+        || (layers && layers.vector && layers.vector.normal && layers.vector.normal.map);
       if (!baseLayer) {
         throw new Error('No base map layer available from HERE platform.');
       }
