@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://js.api.here.com; style-src 'self' 'unsafe-inline' https://js.api.here.com; img-src 'self' data: blob: https://*.here.com https://*.hereapi.com; connect-src 'self' https://*.here.com https://*.hereapi.com; worker-src 'self' blob:;">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and merged Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.6.6</title>
+<title>Rideshare MY Personal Edition v6.6.7</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -217,12 +218,29 @@
   }
   .via-input {
     width:100%;
-    padding:8px 32px 8px 10px;
+    padding:8px 34px 8px 10px;
     border:1px solid var(--border);
     border-radius:8px;
     font-size:13px;
     background:#f9f9f9;
     min-width:0;
+  }
+  .via-clear-btn {
+    position:absolute;
+    right:6px;
+    border:0;
+    background:none;
+    color:#999;
+    font-size:17px;
+    cursor:pointer;
+    padding:2px 5px;
+    border-radius:50%;
+    display:none;
+    line-height:1;
+  }
+  .via-clear-btn:hover {
+    background:#f0f0f0;
+    color:var(--primary);
   }
   .remove-via-btn {
     border:1px solid var(--border);
@@ -872,7 +890,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.6.6</span>
+      <span class="version">PERSONAL EDITION v6.6.7</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -1107,7 +1125,7 @@
   /* =========================================================
      1. CONFIGURATION & MERGED CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.6.6';
+  const APP_VERSION = '6.6.7';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -1176,6 +1194,7 @@
     {id:'plus-ayer-hitam',name:'Ayer Hitam Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E2)',highwayCode:'E2',type:'closed',tngClass1:null,lat:1.930415,lng:103.186134,radiusKm:0.85},
     {id:'plus-ayer-keroh',name:'Ayer Keroh Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E2)',highwayCode:'E2',type:'closed',tngClass1:null,lat:2.300183,lng:102.310478,radiusKm:0.85},
     {id:'plus-bandar-ainsdale',name:'Bandar Ainsdale Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E2)',highwayCode:'E2',type:'closed',tngClass1:null,lat:2.732469,lng:101.881302,radiusKm:0.85},
+    {id:'plus-bandar-cassia',name:'Bandar Cassia Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:5.243510,lng:100.439820,radiusKm:0.85},
     {id:'plus-bandar-baru',name:'Bandar Baru Toll Plaza (PLUS)',system:'Lebuhraya Utara-Selatan (PLUS / E1)',highwayCode:'E1',type:'closed',tngClass1:null,lat:5.108117,lng:100.553680,radiusKm:0.85},
     {id:'plus-bandar-gamuda-cove',name:'Bandar Gamuda Cove Toll Plaza (ELITE)',system:'ELITE Closed System (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:2.882859,lng:101.624535,radiusKm:0.75},
     {id:'plus-bandar-saujana-putra',name:'Bandar Saujana Putra Toll Plaza (ELITE)',system:'ELITE Closed System (E6)',highwayCode:'E6',type:'closed',tngClass1:null,lat:2.955697,lng:101.580032,radiusKm:0.75},
@@ -1662,20 +1681,23 @@
      3. SETTINGS & ROUTE HISTORY STORAGE
      ========================================================= */
   function sanitizeSettings(saved) {
-    const merged = {...DEFAULT_SETTINGS,...saved};
+    const src = (saved && typeof saved === 'object' && !Array.isArray(saved)) ? saved : {};
+    const merged = {...DEFAULT_SETTINGS};
     Object.keys(DEFAULT_SETTINGS).forEach(key => {
+      if (!Object.prototype.hasOwnProperty.call(src, key)) return;
+      const val = src[key];
       if (typeof DEFAULT_SETTINGS[key] === 'boolean') {
-        merged[key] = typeof merged[key] === 'boolean' ? merged[key] : DEFAULT_SETTINGS[key];
+        if (typeof val === 'boolean') merged[key] = val;
         return;
       }
-      if (!Number.isFinite(Number(merged[key])) || Number(merged[key]) < 0) {
-        merged[key] = DEFAULT_SETTINGS[key];
-      } else {
-        merged[key] = Number(merged[key]);
+      if (val !== null && val !== '' && typeof val !== 'boolean' && Number.isFinite(Number(val)) && Number(val) >= 0) {
+        merged[key] = Number(val);
       }
     });
     if (merged.longHaulPercent > 100) merged.longHaulPercent = DEFAULT_SETTINGS.longHaulPercent;
     if (merged.adminPercent > 100) merged.adminPercent = DEFAULT_SETTINGS.adminPercent;
+    if (merged.ratePerKm > 100) merged.ratePerKm = DEFAULT_SETTINGS.ratePerKm;
+    if (merged.minimumFare > 10000) merged.minimumFare = DEFAULT_SETTINGS.minimumFare;
     if (![1,0.5,0.1,0.01].includes(merged.roundingUnit)) merged.roundingUnit = DEFAULT_SETTINGS.roundingUnit;
     return merged;
   }
@@ -2407,7 +2429,36 @@
         invalidateRoute(true);
       });
 
+      const clearViaBtn = document.createElement('button');
+      clearViaBtn.type = 'button';
+      clearViaBtn.className = 'via-clear-btn';
+      clearViaBtn.title = 'Clear stop text';
+      clearViaBtn.setAttribute('aria-label', `Clear Stop ${idx + 1}`);
+      clearViaBtn.innerHTML = '&times;';
+      clearViaBtn.style.display = stop.label.trim() ? 'block' : 'none';
+      clearViaBtn.addEventListener('click', () => {
+        if (stop.timer) { clearTimeout(stop.timer); stop.timer = null; }
+        if (stop.controller) { stop.controller.abort(); stop.controller = null; }
+        stop.sequence++;
+        stop.coords = null;
+        stop.item = null;
+        stop.label = '';
+        input.value = '';
+        input.classList.remove('unconfirmed');
+        box.innerHTML = '';
+        box.style.display = 'none';
+        clearViaBtn.style.display = 'none';
+        refreshViaMarkers();
+        invalidateRoute(true);
+        clearError();
+      });
+
+      input.addEventListener('input', () => {
+        clearViaBtn.style.display = input.value.trim() ? 'block' : 'none';
+      });
+
       inputWrap.appendChild(input);
+      inputWrap.appendChild(clearViaBtn);
       inputWrap.appendChild(box);
 
       const removeBtn = document.createElement('button');
@@ -2826,6 +2877,9 @@
     } else {
       setSelectedLocation(target.kind,payload);
     }
+    if (!item) {
+      setRouteStatus(`Pinned coordinates for ${targetLabel} (address lookup unavailable).`);
+    }
   }
 
   function requestCurrentLocation() {
@@ -3129,13 +3183,17 @@
           return;
         }
 
-        candidateRoutesCache = uniqueCandidates.slice(0,4).map((entry, idx) => ({
-          index:idx,
-          route:entry.route,
-          metrics:entry.metrics,
-          corridorLabel:extractRouteCorridorSummary(entry.route),
-          tollSystems:entry.tollSystems
-        }));
+        candidateRoutesCache = uniqueCandidates.slice(0,4).map((entry, idx) => {
+          const sections = Array.isArray(entry.route.sections) ? entry.route.sections : [];
+          return {
+            index:idx,
+            route:entry.route,
+            metrics:entry.metrics,
+            corridorLabel:extractRouteCorridorSummary(entry.route),
+            tollSystems:entry.tollSystems,
+            tollSummary:extractTollsFromSections(sections, entry.tollSystems, currentRouteSnapshot)
+          };
+        });
 
         selectedCandidateIndex = 0;
         renderRouteSelectorCards();
@@ -3152,8 +3210,12 @@
     },180);
   }
 
-  function getEffectiveTollSummary(sections, tollSystems) {
-    return extractTollsFromSections(sections, tollSystems, currentRouteSnapshot);
+  function getEffectiveTollSummary(cand) {
+    if (cand && cand.tollSummary) return cand.tollSummary;
+    const sections = Array.isArray(cand && cand.route && cand.route.sections) ? cand.route.sections : [];
+    const summary = extractTollsFromSections(sections, (cand && cand.tollSystems) || [], currentRouteSnapshot);
+    if (cand) cand.tollSummary = summary;
+    return summary;
   }
 
   function renderRouteSelectorCards() {
@@ -3169,8 +3231,7 @@
     listEl.innerHTML = '';
 
     candidateRoutesCache.forEach((cand, idx) => {
-      const sections = Array.isArray(cand.route.sections) ? cand.route.sections : [];
-      const tollSummary = extractTollsFromSections(sections, cand.tollSystems, currentRouteSnapshot);
+      const tollSummary = getEffectiveTollSummary(cand);
       const transportPreviewCents = computeTransportFareCents(cand.metrics.km).transportFareCents;
       const previewFareCents = computePreviewCustomerTotalCents(cand.metrics.km, tollSummary.totalTollCents);
       const hasUnverified = tollSummary.unverifiedCount > 0 || tollSummary.unpricedCount > 0;
@@ -3235,8 +3296,7 @@
     const cand = candidateRoutesCache[idx];
     if (!cand) return;
 
-    const sections = Array.isArray(cand.route.sections) ? cand.route.sections : [];
-    const tollSummary = getEffectiveTollSummary(sections, cand.tollSystems);
+    const tollSummary = getEffectiveTollSummary(cand);
     latestCalculation = processCalculations({
       distance:cand.metrics.km,
       duration:cand.metrics.mins,
@@ -3438,7 +3498,8 @@
       const systemIndexes = Array.isArray(span.tollSystems) ? span.tollSystems : [];
       if (!systemIndexes.length) return;
       const startIdx = Math.min(sectionPoints.length - 1, Math.max(0, Number(span.offset) || 0));
-      const nextOffset = (sIdx + 1 < spans.length) ? (Number(span.offset) || startIdx) : (sectionPoints.length - 1);
+      const nextSpanOffset = (sIdx + 1 < spans.length) ? Number(spans[sIdx + 1].offset) : NaN;
+      const nextOffset = Number.isFinite(nextSpanOffset) ? Math.max(startIdx, nextSpanOffset) : (sectionPoints.length - 1);
       const endIdx = Math.min(sectionPoints.length - 1, Math.max(startIdx, nextOffset));
       const routeNums = Array.isArray(span.routeNumbers) ? span.routeNumbers.map(r => typeof r === 'string' ? r : (r.value || '')).filter(Boolean) : [];
       const roadNames = Array.isArray(span.names) ? span.names.map(n => typeof n === 'string' ? n : (n.value || '')).filter(Boolean) : [];
@@ -4160,7 +4221,8 @@
     $('fare-policy-note').textContent =
       `Minimum transport fare: ${money(settings.minimumFare)}. ` +
       `Admin commission: greater of ${settings.adminPercent}% of transport fare or minimum ${money(settings.adminMinimum)} (tolls excluded). ` +
-      `Rounding adjustment: ${moneyFromCents(roundingAdjustmentCents)}.`;
+      `Rounding adjustment: ${moneyFromCents(roundingAdjustmentCents)}. ` +
+      `Net in-hand assumes driver pays TnG/RFID tolls from collected fare.`;
 
     $('result-card').style.display = 'block';
 
