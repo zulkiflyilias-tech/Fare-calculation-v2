@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://js.api.here.com; style-src 'self' 'unsafe-inline' https://js.api.here.com; img-src 'self' data: blob: https://*.here.com https://*.hereapi.com; connect-src 'self' https://*.here.com https://*.hereapi.com; worker-src 'self' blob:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://*.here.com https://*.hereapi.com data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.api.here.com https://*.here.com https://*.hereapi.com blob:; style-src 'self' 'unsafe-inline' https://js.api.here.com https://*.here.com; img-src 'self' data: blob: https://*.here.com https://*.hereapi.com; font-src 'self' data: https://*.here.com https://*.hereapi.com; connect-src 'self' https://*.here.com https://*.hereapi.com https://router.hereapi.com https://autosuggest.search.hereapi.com https://geocode.search.hereapi.com https://revgeocode.search.hereapi.com; worker-src 'self' blob: data:;">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and merged Malaysian highway Class 1 toll dataset">
 <title>Rideshare MY Personal Edition v6.6.7</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
@@ -3309,6 +3309,9 @@
 
     try {
       clearRouteObjects();
+      if (!map && typeof H !== 'undefined' && H.service && H.Map) {
+        initMap();
+      }
       if (typeof H === 'undefined' || !H.map || !map) {
         setRouteStatus('Route and fare calculated. Map display is unavailable.');
         return;
@@ -4456,9 +4459,14 @@
       }
       platform = new H.service.Platform({apikey:HERE_API_KEY});
       const layers = platform.createDefaultLayers();
+      const baseLayer = (layers && layers.vector && layers.vector.normal && layers.vector.normal.map)
+        || (layers && layers.raster && layers.raster.normal && layers.raster.normal.map);
+      if (!baseLayer) {
+        throw new Error('No base map layer available from HERE platform.');
+      }
       map = new H.Map(
         $('map'),
-        layers.vector.normal.map,
+        baseLayer,
         {
           zoom:11,
           center:{lat:3.139000,lng:101.686900},
@@ -4468,8 +4476,12 @@
       window.addEventListener('resize',() => {
         if (map) map.getViewPort().resize();
       });
-      new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
-      H.ui.UI.createDefault(map,layers);
+      if (window.H.mapevents && H.mapevents.MapEvents && H.mapevents.Behavior) {
+        new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
+      }
+      if (window.H.ui && H.ui.UI && typeof H.ui.UI.createDefault === 'function') {
+        try { H.ui.UI.createDefault(map,layers); } catch (_) {}
+      }
 
       map.addEventListener('tap',evt => {
         if (!evt.currentPointer) return;
@@ -4479,9 +4491,15 @@
         }
       });
 
+      requestAnimationFrame(() => {
+        if (map) map.getViewPort().resize();
+      });
+
       return true;
-    } catch (_) {
-      showError('Unable to initialise HERE Maps. Check API key, permissions and internet connection.');
+    } catch (err) {
+      map = null;
+      const reason = err && err.message ? ` (${err.message})` : '';
+      showError(`Unable to initialise HERE Maps${reason}. Check API key, referrer settings, and connection.`);
       return false;
     }
   }
