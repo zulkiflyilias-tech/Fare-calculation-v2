@@ -889,7 +889,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.6.7</span>
+      <span class="version">PERSONAL EDITION v6.6.8</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -1124,7 +1124,7 @@
   /* =========================================================
      1. CONFIGURATION & MERGED CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.6.7';
+  const APP_VERSION = '6.6.8';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -1397,6 +1397,10 @@
     'plus-jalan-duta|plus-juru':35.51,
     'plus-sungai-buloh|plus-juru':34.19,
     'nkve-setia-alam|nkve-shah-alam':1.15,
+    'nkve-setia-alam|plus-jalan-duta':3.60,
+    'nkve-setia-alam|nkve-subang':2.30,
+    'nkve-setia-alam|nkve-damansara':2.70,
+    'nkve-setia-alam|nkve-kota-damansara':3.10,
     'wce-bbrs|wce-assam-jawa':5.05,
     'wce-bbru|wce-assam-jawa':4.12,
     'wce-bbrs|wce-bbru':1.50,
@@ -3117,7 +3121,7 @@
       if (requestId !== routeRequestId) return;
 
       try {
-        const buildRouteUrl = (modeParam, altCount) => {
+        const buildRouteUrl = (modeParam, altCount, tollFree = false) => {
           const url = new URL('https://router.hereapi.com/v8/routes');
           url.searchParams.set('transportMode','car');
           url.searchParams.set('routingMode',modeParam);
@@ -3131,7 +3135,7 @@
           validVias.forEach(v => {
             url.searchParams.append('via',`${v.coords.lat.toFixed(6)},${v.coords.lng.toFixed(6)}`);
           });
-          if (avoidTolls) {
+          if (tollFree) {
             url.searchParams.set('avoid[features]','tollRoad');
           }
           return url.toString();
@@ -3140,11 +3144,13 @@
         const controller = new AbortController();
         activeRouteController = controller;
         const timeoutId = setTimeout(() => controller.abort(),20000);
-        let fastRes, shortRes;
+        let fastRes, shortRes, noTollFastRes, noTollShortRes;
         try {
-          [fastRes, shortRes] = await Promise.all([
-            fetch(buildRouteUrl('fast', 3),{signal:controller.signal}).catch(() => null),
-            fetch(buildRouteUrl('short', 1),{signal:controller.signal}).catch(() => null)
+          [fastRes, shortRes, noTollFastRes, noTollShortRes] = await Promise.all([
+            fetch(buildRouteUrl('fast', 3, false),{signal:controller.signal}).catch(() => null),
+            fetch(buildRouteUrl('short', 1, false),{signal:controller.signal}).catch(() => null),
+            fetch(buildRouteUrl('fast', 2, true),{signal:controller.signal}).catch(() => null),
+            fetch(buildRouteUrl('short', 1, true),{signal:controller.signal}).catch(() => null)
           ]);
         } finally {
           clearTimeout(timeoutId);
@@ -3156,50 +3162,68 @@
 
         const fastJson = fastRes && fastRes.ok ? await fastRes.json().catch(() => ({})) : {};
         const shortJson = shortRes && shortRes.ok ? await shortRes.json().catch(() => ({})) : {};
-        const fastHasRoutes = Array.isArray(fastJson.routes) && fastJson.routes.length > 0;
-        const shortHasRoutes = Array.isArray(shortJson.routes) && shortJson.routes.length > 0;
+        const noTollFastJson = noTollFastRes && noTollFastRes.ok ? await noTollFastRes.json().catch(() => ({})) : {};
+        const noTollShortJson = noTollShortRes && noTollShortRes.ok ? await noTollShortRes.json().catch(() => ({})) : {};
 
-        if (!fastHasRoutes && !shortHasRoutes) {
-          const failedRes = (fastRes && !fastRes.ok) ? fastRes : ((shortRes && !shortRes.ok) ? shortRes : null);
+        const wrapRoutes = (json) => Array.isArray(json.routes)
+          ? json.routes.map(route => ({
+              route,
+              tollSystems: Array.isArray(json.tollSystems) ? json.tollSystems : []
+            }))
+          : [];
+
+        const tolledUnique = deduplicateRoutes([
+          ...wrapRoutes(fastJson),
+          ...wrapRoutes(shortJson)
+        ]);
+        const noTollUnique = deduplicateRoutes([
+          ...wrapRoutes(noTollFastJson),
+          ...wrapRoutes(noTollShortJson)
+        ]);
+
+        if (!tolledUnique.length && !noTollUnique.length) {
+          const failedRes = [fastRes, shortRes, noTollFastRes, noTollShortRes].find(r => r && !r.ok) || null;
           const apiDetail = failedRes ? await extractApiErrorMessage(failedRes) : 'No valid route response';
           throw new Error(apiDetail);
         }
 
-        const combinedRoutes = [
-          ...(Array.isArray(fastJson.routes) ? fastJson.routes.map(route => ({
-            route,
-            tollSystems:Array.isArray(fastJson.tollSystems) ? fastJson.tollSystems : []
-          })) : []),
-          ...(Array.isArray(shortJson.routes) ? shortJson.routes.map(route => ({
-            route,
-            tollSystems:Array.isArray(shortJson.tollSystems) ? shortJson.tollSystems : []
-          })) : [])
-        ];
+        const pickShortestAndLongest = (entries, isTollFreeGroup) => {
+          const sorted = [...entries].sort((a, b) => a.metrics.km - b.metrics.km);
+          if (!sorted.length) return [];
+          const picked = sorted.length === 1
+            ? [{ entry: sorted[0], rangeTag: 'Shortest km' }]
+            : [
+                { entry: sorted[0], rangeTag: 'Shortest km' },
+                { entry: sorted[sorted.length - 1], rangeTag: 'Longest km' }
+              ];
+          return picked.map(({ entry, rangeTag }) => {
+            const sections = Array.isArray(entry.route.sections) ? entry.route.sections : [];
+            return {
+              route: entry.route,
+              metrics: entry.metrics,
+              corridorLabel: extractRouteCorridorSummary(entry.route),
+              tollSystems: entry.tollSystems,
+              tollSummary: extractTollsFromSections(sections, entry.tollSystems, currentRouteSnapshot),
+              isTollFreeGroup,
+              rangeTag
+            };
+          });
+        };
 
-        const uniqueCandidates = deduplicateRoutes(combinedRoutes);
-        if (!uniqueCandidates.length) {
-          showError('No route found for the selected locations.',true);
-          return;
-        }
+        const tolledTwo = pickShortestAndLongest(tolledUnique, false);
+        const noTollTwo = pickShortestAndLongest(noTollUnique, true);
 
-        candidateRoutesCache = uniqueCandidates.slice(0,4).map((entry, idx) => {
-          const sections = Array.isArray(entry.route.sections) ? entry.route.sections : [];
-          return {
-            index:idx,
-            route:entry.route,
-            metrics:entry.metrics,
-            corridorLabel:extractRouteCorridorSummary(entry.route),
-            tollSystems:entry.tollSystems,
-            tollSummary:extractTollsFromSections(sections, entry.tollSystems, currentRouteSnapshot)
-          };
-        });
+        candidateRoutesCache = [...tolledTwo, ...noTollTwo].map((item, idx) => ({
+          ...item,
+          index: idx
+        }));
 
         selectedCandidateIndex = 0;
         renderRouteSelectorCards();
         applySelectedCandidateRoute(0);
         recordRecentRoute();
         updatePinButtonState();
-        setRouteStatus(`${candidateRoutesCache.length} route option(s) available — tap a route to compare.`);
+        setRouteStatus(`${candidateRoutesCache.length} route option(s) available (Shortest & Longest km) — tap a route to compare.`);
       } catch(error) {
         if (requestId !== routeRequestId) return;
         setLoading(false);
@@ -3246,7 +3270,9 @@
 
       const title = document.createElement('div');
       title.className = 'route-opt-title';
-      title.textContent = `Route ${idx + 1} · ${cand.metrics.km.toFixed(1)} km (${cand.metrics.mins} min)`;
+      const tollModeTag = cand.isTollFreeGroup ? 'Without Toll' : 'With Toll';
+      const rangeSuffix = cand.rangeTag ? ` · ${cand.rangeTag} (${tollModeTag})` : '';
+      title.textContent = `Route ${idx + 1} · ${cand.metrics.km.toFixed(1)} km (${cand.metrics.mins} min)${rangeSuffix}`;
 
       const corridor = document.createElement('div');
       corridor.className = 'route-opt-corridor';
@@ -4603,33 +4629,3 @@
 </script>
 </body>
 </html>
-
-// 1. Sort fetched routes strictly from shortest distance to longest distance
-// Call this right after receiving routes from HERE / OpenRouteService, retaining all other route fields
-function sortRoutesByShortestDistance(routes) {
-  return [...routes].sort((a, b) => {
-    const distA = a.distanceMeters ?? a.distance ?? Infinity;
-    const distB = b.distanceMeters ?? b.distance ?? Infinity;
-    return distA - distB;
-  });
-}
-
-// 2. Corrected bidirectional toll tariff entries for your local tariff lookup table
-const E8_E33_E1_TARIFFS = {
-  // LPT1 + LPT2 Closed System (Symmetrical both ways)
-  "Kuala Terengganu|Karak": 39.24,
-  "Karak|Kuala Terengganu": 39.24,
-  "Ajil|Karak": 35.88,
-  "Karak|Ajil": 35.88,
-
-  // KL-Karak Open Plazas
-  "Bentong": 3.50,
-  "Gombak": 6.00,
-
-  // DUKE E33 Open Barrier (Flat rate regardless of direction)
-  "DUKE_E33": 2.50,
-
-  // NKVE E1 Closed System (Symmetrical both ways)
-  "Jalan Duta|Setia Alam": 3.60,
-  "Setia Alam|Jalan Duta": 3.60
-};
