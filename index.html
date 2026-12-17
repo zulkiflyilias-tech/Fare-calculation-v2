@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and merged Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.6.7</title>
+<title>Rideshare MY Personal Edition v6.6.9</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -1124,7 +1124,7 @@
   /* =========================================================
      1. CONFIGURATION & MERGED CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.6.8';
+  const APP_VERSION = '6.6.9';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -1578,11 +1578,8 @@
     if (Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, forward)) {
       return CLOSED_PAIR_TARIFFS[forward];
     }
-    // Closed-system Class 1 matrices are direction-independent unless the source
-    // explicitly supplies a directional distinction.
-    if (Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, reverse)) {
-      return CLOSED_PAIR_TARIFFS[reverse];
-    }
+    // Do not assume reverse-direction symmetry. A tariff is verified only
+    // when the exact entry -> exit pair exists in the local source matrix.
     return null;
   }
 
@@ -1756,7 +1753,7 @@
   }
 
   function isValidSavedRoute(r) {
-    const validPoint = p => p && p.lat != null && p.lng != null && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
+    const validPoint = p => p && p.lat != null && p.lng != null && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) && Number(p.lat) >= -90 && Number(p.lat) <= 90 && Number(p.lng) >= -180 && Number(p.lng) <= 180;
     if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
     const pickupLabel = typeof r.pickupLabel === 'string' ? r.pickupLabel : r.pickup;
     const dropoffLabel = typeof r.dropoffLabel === 'string' ? r.dropoffLabel : r.dropoff;
@@ -2006,6 +2003,10 @@
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
+      const oldSettings = settings;
+      const oldRoutes = savedRoutes;
+      let oldSettingsRaw = null;
+      let oldRoutesRaw = null;
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Backup must be a JSON object.');
@@ -2013,33 +2014,47 @@
           throw new Error('Backup was created by a newer app version.');
         }
         const nextSettings = parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)
-          ? sanitizeSettings(parsed.settings) : null;
+          ? sanitizeSettings(parsed.settings) : oldSettings;
         const routeBlock = parsed.savedRoutes && typeof parsed.savedRoutes === 'object' && !Array.isArray(parsed.savedRoutes)
           ? parsed.savedRoutes : null;
         const validList = list => list == null || (Array.isArray(list) && list.every(isValidSavedRoute));
         if (routeBlock && (!validList(routeBlock.pinned) || !validList(routeBlock.recent))) {
           throw new Error('Backup contains invalid saved routes.');
         }
-        if (nextSettings) {
-          settings = nextSettings;
-          if (!persistSettings()) throw new Error('Could not save imported settings.');
-          populateSettingsForm();
-        }
-        if (routeBlock) {
-          savedRoutes = {
-            pinned:Array.isArray(routeBlock.pinned) ? routeBlock.pinned.map(normalizeSavedRoute).slice(0,MAX_PINNED_ROUTES) : [],
-            recent:Array.isArray(routeBlock.recent) ? routeBlock.recent.map(normalizeSavedRoute).slice(0,MAX_RECENT_ROUTES) : []
-          };
-          persistSavedRoutes();
-          updatePinButtonState();
-        }
+        const nextRoutes = routeBlock ? {
+          pinned:Array.isArray(routeBlock.pinned) ? routeBlock.pinned.map(normalizeSavedRoute).slice(0,MAX_PINNED_ROUTES) : [],
+          recent:Array.isArray(routeBlock.recent) ? routeBlock.recent.map(normalizeSavedRoute).slice(0,MAX_RECENT_ROUTES) : []
+        } : oldRoutes;
+
+        // Snapshot storage and commit both keys; roll back if either write fails.
+        oldSettingsRaw = localStorage.getItem(SETTINGS_KEY);
+        oldRoutesRaw = localStorage.getItem(ROUTES_STORAGE_KEY);
+        localStorage.setItem(SETTINGS_KEY,JSON.stringify(nextSettings));
+        localStorage.setItem(ROUTES_STORAGE_KEY,JSON.stringify(nextRoutes));
+
+        settings = nextSettings;
+        savedRoutes = nextRoutes;
+        populateSettingsForm();
+        renderQuickBar();
+        updatePinButtonState();
         if (pickupCoords && dropoffCoords) calculateRoute();
         clearError();
         setRouteStatus('Imported backup JSON successfully.');
-      } catch (_) {
-        showError('Invalid backup JSON file.');
+      } catch (error) {
+        try {
+          if (oldSettingsRaw === null) localStorage.removeItem(SETTINGS_KEY);
+          else if (oldSettingsRaw !== null) localStorage.setItem(SETTINGS_KEY,oldSettingsRaw);
+          if (oldRoutesRaw === null) localStorage.removeItem(ROUTES_STORAGE_KEY);
+          else if (oldRoutesRaw !== null) localStorage.setItem(ROUTES_STORAGE_KEY,oldRoutesRaw);
+        } catch (_) {}
+        settings = oldSettings;
+        savedRoutes = oldRoutes;
+        populateSettingsForm();
+        renderQuickBar();
+        showError(error && error.message ? `Backup import failed: ${error.message}` : 'Invalid backup JSON file.');
       }
     };
+    reader.onerror = () => showError('Unable to read the selected backup file.');
     reader.readAsText(file);
   }
 
@@ -3141,20 +3156,35 @@
           return url.toString();
         };
 
+        const controllers = [];
+        const requestJson = async (url) => {
+          const controller = new AbortController();
+          controllers.push(controller);
+          const timeoutId = setTimeout(() => controller.abort(), 25000);
+          try {
+            return await fetch(url,{signal:controller.signal});
+          } catch (_) {
+            return null;
+          } finally {
+            clearTimeout(timeoutId);
+          }
+        };
+        // Keep a parent abort handle so a newer route request cancels all four.
         const controller = new AbortController();
         activeRouteController = controller;
-        const timeoutId = setTimeout(() => controller.abort(),20000);
+        const abortChildren = () => controllers.forEach(c => c.abort());
+        controller.signal.addEventListener('abort', abortChildren, {once:true});
         let fastRes, shortRes, noTollFastRes, noTollShortRes;
         try {
           [fastRes, shortRes, noTollFastRes, noTollShortRes] = await Promise.all([
-            fetch(buildRouteUrl('fast', 3, false),{signal:controller.signal}).catch(() => null),
-            fetch(buildRouteUrl('short', 1, false),{signal:controller.signal}).catch(() => null),
-            fetch(buildRouteUrl('fast', 2, true),{signal:controller.signal}).catch(() => null),
-            fetch(buildRouteUrl('short', 1, true),{signal:controller.signal}).catch(() => null)
+            requestJson(buildRouteUrl('fast', 3, false)),
+            requestJson(buildRouteUrl('short', 1, false)),
+            requestJson(buildRouteUrl('fast', 2, true)),
+            requestJson(buildRouteUrl('short', 1, true))
           ]);
         } finally {
-          clearTimeout(timeoutId);
           if (activeRouteController === controller) activeRouteController = null;
+          controller.signal.removeEventListener('abort', abortChildren);
         }
 
         if (requestId !== routeRequestId) return;
@@ -3223,7 +3253,11 @@
         applySelectedCandidateRoute(0);
         recordRecentRoute();
         updatePinButtonState();
-        setRouteStatus(`${candidateRoutesCache.length} route option(s) available (Shortest & Longest km) — tap a route to compare.`);
+        const failedRequestCount = [fastRes,shortRes,noTollFastRes,noTollShortRes].filter(r => !r || !r.ok).length;
+        const routeStatusSuffix = failedRequestCount
+          ? ` ${failedRequestCount} route request(s) failed; displayed options are partial.`
+          : '';
+        setRouteStatus(`${candidateRoutesCache.length} route option(s) available (Shortest & Longest km) — tap a route to compare.${routeStatusSuffix}`);
       } catch(error) {
         if (requestId !== routeRequestId) return;
         setLoading(false);
@@ -3384,19 +3418,21 @@
      ========================================================= */
   function selectPreferredFare(fares) {
     if (!Array.isArray(fares) || !fares.length) return null;
-    const validFares = fares.filter(f => f.price && Number.isFinite(Number(f.price.value)));
-    if (!validFares.length) return null;
-
-    const carFares = validFares.filter(f =>
-      !/taxi|lorry|truck|bus|motorcycle|class\s*[2345]/i.test(`${f.name || ''} ${f.reason || ''}`)
-    );
-    const pool = carFares.length ? carFares : validFares;
-
-    const transponder = pool.find(f =>
+    const classOneFares = fares.filter(f => {
+      if (!f || !f.price || !Number.isFinite(Number(f.price.value)) || Number(f.price.value) < 0) return false;
+      const descriptor = `${f.name || ''} ${f.reason || ''}`.toLowerCase();
+      // Explicitly reject every known non-Class-1 description.
+      if (/motorcycle|motorbike|taxi|lorry|truck|bus|class\s*[2-9]|\b(?:3|4|5)\s*axles?\b/.test(descriptor)) return false;
+      // Do not fall back to an arbitrary fare. Accept only an explicitly
+      // identifiable passenger-car/Class-1 fare from HERE.
+      return /\bclass\s*1\b|\bclass\s*i\b|\bcar\b|passenger\s*car|private\s*car|sedan/.test(descriptor);
+    });
+    if (!classOneFares.length) return null;
+    const electronic = classOneFares.find(f =>
       Array.isArray(f.paymentMethods) &&
-      f.paymentMethods.some(m => /transponder|pass|electronic/i.test(m))
+      f.paymentMethods.some(m => /transponder|touch\s*'?n\s*go|tng|rfid|electronic|pass/i.test(String(m)))
     );
-    return transponder || pool[0];
+    return electronic || classOneFares[0];
   }
 
   function decodePolylineWithCumulativeKm(encodedPolyline) {
@@ -3473,7 +3509,7 @@
     return text.replace(/[^A-Z0-9]/g, '');
   }
 
-  function matchNearestKnownPlaza(point, consumedPlazaIds, maxRadiusKm = 1.15, allowedHighwayCodes = null) {
+  function matchNearestKnownPlaza(point, consumedPlazaIds, maxRadiusKm = 0.55, allowedHighwayCodes = null) {
     if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return null;
     const allowedSet = allowedHighwayCodes && allowedHighwayCodes.size
       ? new Set(Array.from(allowedHighwayCodes).map(normalizeHighwayCode).filter(Boolean))
@@ -3485,7 +3521,7 @@
     for (const plaza of KNOWN_MY_TOLL_PLAZAS) {
       if (consumedPlazaIds.has(plaza.id)) continue;
       const d = calculateHaversineDistance(point.lat,point.lng,plaza.lat,plaza.lng);
-      const limit = Math.min(maxRadiusKm, Number(plaza.radiusKm) || 0.65);
+      const limit = Math.min(0.55, Math.max(0.20, Number(maxRadiusKm) || 0.55), Number(plaza.radiusKm) || 0.45);
       if (d > limit) continue;
 
       const plazaCode = normalizeHighwayCode(plaza.highwayCode);
@@ -3579,9 +3615,11 @@
           ? `${entryShort} → ${exitShort} (Closed Ticket)`
           : `${exitShort || entryShort} (Closed Ticket)`;
         prev.amountCents = mergedCents;
-        prev.priced = true;
-        prev.tariffVerified = pairTariff !== null ? true : (prev.tariffVerified && item.tariffVerified);
-        prev.sourceTag = pairTariff !== null ? 'Local tariff reference' : 'Merged closed corridor';
+        // A merge is verified only by an exact local entry -> exit matrix hit.
+        // Summed HERE amounts remain estimates, never become verified by merging.
+        prev.priced = pairTariff !== null || (prev.priced && item.priced);
+        prev.tariffVerified = pairTariff !== null;
+        prev.sourceTag = pairTariff !== null ? 'Verified local Class 1 entry/exit matrix' : 'Unverified merged HERE estimate';
         if (item.coords) prev.coords = item.coords;
       } else {
         out.push({ ...item });
@@ -3663,8 +3701,8 @@
           const loc = b && (b.location || b.position || b);
           if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
             const proj = projectPointOntoPolyline(loc, sectionPoints);
-            if (proj && proj.distKm <= 0.65) {
-              let matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 1.15, spanHighwayCodes);
+            if (proj && proj.distKm <= 0.55) {
+              let matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 0.55, spanHighwayCodes);
               if (matched && boothMatchedPlazaIds.has(matched.id)) matched = null;
               if (matched) boothMatchedPlazaIds.add(matched.id);
               boothHits.push({
@@ -3697,7 +3735,7 @@
           const nearestPolyPt = sectionPoints.reduce((best, pt) =>
             Math.abs(pt.cumKm - localKm) < Math.abs(best.cumKm - localKm) ? pt : best
           , sectionPoints[0]);
-          directPlaza = matchNearestKnownPlaza(nearestPolyPt, consumedPlazaIds, 0.90, spanHighwayCodes);
+          directPlaza = matchNearestKnownPlaza(nearestPolyPt, consumedPlazaIds, 0.55, spanHighwayCodes);
           if (!anchorCoords) anchorCoords = {lat:nearestPolyPt.lat,lng:nearestPolyPt.lng};
         }
 
@@ -3714,7 +3752,12 @@
         const boothNamesJoined = boothHits.map(b => b.boothName).join(' ');
         const matchedNamesJoined = boothHits.map(b => b.matchedPlaza ? `${b.matchedPlaza.name} ${b.matchedPlaza.highwayCode}` : '').join(' ');
         const combinedMeta = `${matchedNamesJoined} ${directPlaza ? `${directPlaza.name} ${directPlaza.highwayCode}` : ''} ${routeTags} ${roadTags} ${rawSystemName} ${rawFareName} ${boothNamesJoined}`;
-        const closedGroup = detectClosedCorridorGroup(combinedMeta);
+        const hasClosedSystemEvidence = Boolean(
+          (directPlaza && directPlaza.type === 'closed') ||
+          boothHits.some(hit => hit.matchedPlaza && hit.matchedPlaza.type === 'closed') ||
+          /closed/i.test(String(rawSystemName || ''))
+        );
+        const closedGroup = hasClosedSystemEvidence ? detectClosedCorridorGroup(combinedMeta) : null;
 
         let resolvedPlazaName = '';
         let resolvedSystemName = directPlaza
@@ -3745,7 +3788,7 @@
           if (!entryMatchedPlaza) {
             const entryRoutePoint = nearestRoutePointAt(first.cumKm);
             if (entryRoutePoint) {
-              entryMatchedPlaza = matchNearestKnownPlaza(entryRoutePoint, consumedPlazaIds, 0.90, spanHighwayCodes);
+              entryMatchedPlaza = matchNearestKnownPlaza(entryRoutePoint, consumedPlazaIds, 0.55, spanHighwayCodes);
             }
           }
           if (entryMatchedPlaza) {
@@ -3757,7 +3800,7 @@
           if (!exitMatchedPlaza) {
             const exitRoutePoint = nearestRoutePointAt(last.cumKm);
             if (exitRoutePoint) {
-              exitMatchedPlaza = matchNearestKnownPlaza(exitRoutePoint, consumedPlazaIds, 0.90, spanHighwayCodes);
+              exitMatchedPlaza = matchNearestKnownPlaza(exitRoutePoint, consumedPlazaIds, 0.55, spanHighwayCodes);
             }
           }
           if (exitMatchedPlaza) {
@@ -3873,28 +3916,29 @@
         if (Number.isFinite(mergedPairRm)) {
           prev.amountCents = toCents(mergedPairRm);
           prev.tariffVerified = true;
+          prev.priced = true;
+          prev.sourceTag = 'Verified local Class 1 entry/exit matrix';
         } else {
           prev.amountCents += item.amountCents;
+          prev.tariffVerified = false;
+          prev.priced = Boolean(prev.priced && item.priced);
+          prev.sourceTag = 'Unverified merged HERE estimate';
         }
         prev.exitPlazaId = item.exitPlazaId;
-        prev.priced = prev.priced && item.priced;
-        prev.tariffVerified = prev.tariffVerified || item.tariffVerified;
         prev.sequenceKm = Math.max(prev.sequenceKm, item.sequenceKm);
         if (item.coords) prev.coords = item.coords;
       } else if (
         prev &&
         prev.legIndex === item.legIndex &&
-        gapKm < 0.45
+        gapKm < 0.20 &&
+        prev.entryPlazaId && item.entryPlazaId &&
+        prev.entryPlazaId === item.entryPlazaId &&
+        prev.exitPlazaId === item.exitPlazaId
       ) {
+        // Deduplicate only when the registry identity is identical; proximity
+        // alone is insufficient because adjacent/parallel toll facilities exist.
         if (item.tariffVerified && !prev.tariffVerified) {
-          prev.plazaName = item.plazaName;
-          prev.systemName = item.systemName;
-          prev.tollType = item.tollType;
-          prev.tariffVerified = true;
-          prev.amountCents = item.amountCents;
-          if (item.coords) prev.coords = item.coords;
-        } else if (item.amountCents > prev.amountCents && !prev.tariffVerified) {
-          prev.amountCents = item.amountCents;
+          Object.assign(prev, item);
         }
         prev.sequenceKm = Math.max(prev.sequenceKm, item.sequenceKm);
       } else {
@@ -4004,6 +4048,9 @@
     }
     if (tollSummary.tollDataUnavailable) {
       reasons.push('HERE toll data was unavailable for part of the route');
+    }
+    if (!tollSummary.items.length && !tollSummary.tollDataUnavailable) {
+      reasons.push('HERE returned no toll charges; zero toll has not been independently verified');
     }
     const unv = (tollSummary.unverifiedCount || 0) + (tollSummary.unpricedCount || 0);
     if (unv > 0) {
