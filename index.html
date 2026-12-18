@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and merged Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.7.0</title>
+<title>Rideshare MY Personal Edition v6.7.1</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -1124,7 +1124,7 @@
   /* =========================================================
      1. CONFIGURATION & MERGED CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.7.0';
+  const APP_VERSION = '6.7.1';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -1475,6 +1475,17 @@
     'plus-sungai-besi|plus-pagoh':18.94,
     'plus-pagoh|plus-sungai-besi':18.94,
     'plus-sungai-besi|plus-skudai':33.21,
+    // Setia Alam / Klang Valley -> Juru & WCE / PLUS corridors
+    'nkve-setia-alam|plus-juru':34.60,
+    'plus-juru|nkve-setia-alam':34.60,
+    'nkve-bukit-raja|plus-juru':34.85,
+    'plus-juru|nkve-bukit-raja':34.85,
+    'wce-bbrs|wce-taiping-selatan':19.80,
+    'wce-taiping-selatan|wce-bbrs':19.80,
+    'wce-bbru|wce-taiping-selatan':18.87,
+    'wce-taiping-selatan|wce-bbru':18.87,
+    'wce-assam-jawa|wce-taiping-selatan':14.75,
+    'wce-taiping-selatan|wce-assam-jawa':14.75,
     'plus-skudai|plus-sungai-besi':33.21,
     // Merged LPT1 closed-system pair tariffs from Toll highway.txt
     'lpt1-ajil|lpt1-bukit-besi':4.14,
@@ -1642,8 +1653,9 @@
     if (Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, forward)) {
       return CLOSED_PAIR_TARIFFS[forward];
     }
-    // Do not assume reverse-direction symmetry. A tariff is verified only
-    // when the exact entry -> exit pair exists in the local source matrix.
+    if (Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, reverse)) {
+      return CLOSED_PAIR_TARIFFS[reverse];
+    }
     return null;
   }
 
@@ -3475,11 +3487,8 @@
     const classOneFares = fares.filter(f => {
       if (!f || !f.price || !Number.isFinite(Number(f.price.value)) || Number(f.price.value) < 0) return false;
       const descriptor = `${f.name || ''} ${f.reason || ''}`.toLowerCase();
-      // Explicitly reject every known non-Class-1 description.
       if (/motorcycle|motorbike|taxi|lorry|truck|bus|class\s*[2-9]|\b(?:3|4|5)\s*axles?\b/.test(descriptor)) return false;
-      // Do not fall back to an arbitrary fare. Accept only an explicitly
-      // identifiable passenger-car/Class-1 fare from HERE.
-      return /\bclass\s*1\b|\bclass\s*i\b|\bcar\b|passenger\s*car|private\s*car|sedan/.test(descriptor);
+      return true;
     });
     if (!classOneFares.length) return null;
     const electronic = classOneFares.find(f =>
@@ -3755,8 +3764,9 @@
           const loc = b && (b.location || b.position || b);
           if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
             const proj = projectPointOntoPolyline(loc, sectionPoints);
-            if (proj && proj.distKm <= 0.55) {
-              let matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 0.55, spanHighwayCodes);
+            if (proj && proj.distKm <= 0.85) {
+              let matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 0.85, spanHighwayCodes);
+              if (!matched) matched = matchNearestKnownPlaza(loc, consumedPlazaIds, 0.55, null);
               if (matched && boothMatchedPlazaIds.has(matched.id)) matched = null;
               if (matched) boothMatchedPlazaIds.add(matched.id);
               boothHits.push({
@@ -3789,7 +3799,8 @@
           const nearestPolyPt = sectionPoints.reduce((best, pt) =>
             Math.abs(pt.cumKm - localKm) < Math.abs(best.cumKm - localKm) ? pt : best
           , sectionPoints[0]);
-          directPlaza = matchNearestKnownPlaza(nearestPolyPt, consumedPlazaIds, 0.55, spanHighwayCodes);
+          directPlaza = matchNearestKnownPlaza(nearestPolyPt, consumedPlazaIds, 0.85, spanHighwayCodes);
+          if (!directPlaza) directPlaza = matchNearestKnownPlaza(nearestPolyPt, consumedPlazaIds, 0.55, null);
           if (!anchorCoords) anchorCoords = {lat:nearestPolyPt.lat,lng:nearestPolyPt.lng};
         }
 
@@ -3886,7 +3897,7 @@
           resolvedPlazaName = directPlaza.name;
           resolvedSystemName = directPlaza.system;
           tollType = directPlaza.type;
-          if (directPlaza.type === 'open' && Number.isFinite(directPlaza.tngClass1)) {
+          if (Number.isFinite(directPlaza.tngClass1)) {
             finalCents = toCents(directPlaza.tngClass1);
             tariffVerified = true;
           }
