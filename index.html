@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and merged Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.8.0</title>
+<title>Rideshare MY Personal Edition v6.8.2</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -889,7 +889,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.8.0</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.8.2</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -1576,8 +1576,8 @@ async function calculateRouteTolls(route, plusLookup = null) {
   /* =========================================================
      1. CONFIGURATION & MERGED CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.8.1';
-  // v6.8.0: directional closed-pair tariff enforcement, plaza-radius calibration,
+  const APP_VERSION = '6.8.2';
+  // v6.8.2: directional closed-pair tariff enforcement, plaza-radius calibration,
   // and fastest-vs-shortest route ranking. Missing matrix pairs remain unverified.
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
@@ -4554,6 +4554,97 @@ async function calculateRouteTolls(route, plusLookup = null) {
     consolidated.forEach(item => {
       if (item.sequenceKm < maxKmSoFar) item.sequenceKm = maxKmSoFar;
       else maxKmSoFar = item.sequenceKm;
+    });
+
+    // --- Hardcoded Polyline-First Fallback & Override (v6.8.2) ---
+    // Prioritize local KNOWN_MY_TOLL_PLAZAS + CLOSED_PAIR_TARIFFS / MY_TOLL_BRIDGE
+    // when HERE omits tolls (e.g., Juru -> Setia Alam returning RM 0.00) or leaves
+    // a closed-corridor trip unverified.
+    sections.forEach((section, secIdx) => {
+      const secPts = decodePolylineWithCumulativeKm(section.polyline);
+      if (secPts.length < 2) return;
+
+      const secStartOffsetKm = (() => {
+        let off = 0;
+        for (let i = 0; i < secIdx; i++) {
+          const p = decodePolylineWithCumulativeKm(sections[i].polyline);
+          off += p.length ? p[p.length - 1].cumKm : (Number(sections[i].summary && sections[i].summary.length || 0) / 1000);
+        }
+        return off;
+      })();
+
+      // Scan known closed-system plazas along this section's polyline
+      const polylineHits = [];
+      for (const plaza of KNOWN_MY_TOLL_PLAZAS) {
+        if (plaza.type !== 'closed') continue;
+        const proj = projectPointOntoPolyline({lat: plaza.lat, lng: plaza.lng}, secPts);
+        const radiusLimit = Number.isFinite(Number(plaza.radiusKm))
+          ? Math.min(0.95, Math.max(0.35, Number(plaza.radiusKm)))
+          : 0.75;
+        if (proj && proj.distKm <= radiusLimit) {
+          polylineHits.push({
+            plaza,
+            distKm: proj.distKm,
+            cumKm: proj.point.cumKm
+          });
+        }
+      }
+      polylineHits.sort((a, b) => a.cumKm - b.cumKm);
+
+      // Deduplicate consecutive hits for the same plaza
+      const dedupHits = [];
+      for (const h of polylineHits) {
+        const last = dedupHits[dedupHits.length - 1];
+        if (!last || last.plaza.id !== h.plaza.id) {
+          dedupHits.push(h);
+        } else if (h.distKm < last.distKm) {
+          dedupHits[dedupHits.length - 1] = h;
+        }
+      }
+
+      if (dedupHits.length >= 2) {
+        const firstHit = dedupHits[0];
+        const lastHit = dedupHits[dedupHits.length - 1];
+        const pairRm = getClosedPairTariffRm(firstHit.plaza.id, lastHit.plaza.id);
+        if (Number.isFinite(pairRm)) {
+          const entryShort = firstHit.plaza.name.replace(/\s*Toll Plaza.*$/i, '').replace(/\s*\(.*?\)/g, '').trim();
+          const exitShort = lastHit.plaza.name.replace(/\s*Toll Plaza.*$/i, '').replace(/\s*\(.*?\)/g, '').trim();
+          const existingClosedIdx = consolidated.findIndex(it =>
+            it.legIndex === secIdx &&
+            it.tollType === 'closed' &&
+            (it.highwayCode === firstHit.plaza.highwayCode || it.highwayCode === lastHit.plaza.highwayCode)
+          );
+          const alreadyVerifiedExact = existingClosedIdx >= 0 &&
+            consolidated[existingClosedIdx].tariffVerified &&
+            consolidated[existingClosedIdx].entryPlazaId === firstHit.plaza.id &&
+            consolidated[existingClosedIdx].exitPlazaId === lastHit.plaza.id;
+
+          if (!alreadyVerifiedExact) {
+            const overrideItem = {
+              legIndex: secIdx,
+              legTitle: `Leg ${secIdx + 1}: ${legLabels[secIdx] || 'Start'} → ${legLabels[secIdx + 1] || 'End'}`,
+              systemName: firstHit.plaza.system,
+              plazaName: `${entryShort} → ${exitShort} (Closed Ticket)`,
+              tollType: 'closed',
+              highwayCode: firstHit.plaza.highwayCode,
+              tariffVerified: true,
+              closedGroupKey: firstHit.plaza.highwayCode === 'E32' ? 'WCE_E32_NETWORK' : 'NKVE_E1_NETWORK',
+              entryPlazaId: firstHit.plaza.id,
+              exitPlazaId: lastHit.plaza.id,
+              amountCents: toCents(pairRm),
+              priced: true,
+              sourceTag: 'Verified local Class 1 entry/exit matrix',
+              sequenceKm: secStartOffsetKm + lastHit.cumKm,
+              coords: {lat: lastHit.plaza.lat, lng: lastHit.plaza.lng}
+            };
+            if (existingClosedIdx >= 0) {
+              consolidated[existingClosedIdx] = overrideItem;
+            } else {
+              consolidated.push(overrideItem);
+            }
+          }
+        }
+      }
     });
 
     const corridorMerged = consolidateClosedCorridorItems(consolidated);
