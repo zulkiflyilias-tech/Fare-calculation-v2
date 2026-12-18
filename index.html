@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and merged Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.7.1</title>
+<title>Rideshare MY Personal Edition v6.8.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -889,7 +889,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.7.0</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.8.0</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -940,7 +940,7 @@
     <!-- SELECTABLE MULTIPLE ROUTES -->
     <div id="route-selector-container" aria-label="Available routes">
       <div class="route-selector-header">
-        <span>Select Route Option</span>
+        <span>Fastest / Shortest · With / Without Toll</span>
         <span id="route-count-badge"></span>
       </div>
       <div id="route-options-list"></div>
@@ -1124,7 +1124,9 @@
   /* =========================================================
      1. CONFIGURATION & MERGED CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.7.1';
+  const APP_VERSION = '6.8.0';
+  // v6.8.0: directional closed-pair tariff enforcement, plaza-radius calibration,
+  // and fastest-vs-shortest route ranking. Missing matrix pairs remain unverified.
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -1646,17 +1648,14 @@
     'lpt1-kuantan|lpt1-temerloh':18.87
   });
 
-  function getClosedPairTariffRm(idA, idB) {
-    if (!idA || !idB) return null;
-    const forward = `${idA}|${idB}`;
-    const reverse = `${idB}|${idA}`;
-    if (Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, forward)) {
-      return CLOSED_PAIR_TARIFFS[forward];
-    }
-    if (Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, reverse)) {
-      return CLOSED_PAIR_TARIFFS[reverse];
-    }
-    return null;
+  function getClosedPairTariffRm(entryId, exitId) {
+    // Closed-system tariffs are directional. Never substitute exit->entry
+    // when entry->exit is missing: the reverse journey may have a different rate.
+    if (!entryId || !exitId || entryId === exitId) return null;
+    const directionalKey = `${entryId}|${exitId}`;
+    if (!Object.prototype.hasOwnProperty.call(CLOSED_PAIR_TARIFFS, directionalKey)) return null;
+    const rate = Number(CLOSED_PAIR_TARIFFS[directionalKey]);
+    return Number.isFinite(rate) && rate >= 0 ? rate : null;
   }
 
   const KNOWN_MY_TOLL_PLAZAS = RAW_MY_TOLL_PLAZAS.filter(p =>
@@ -3206,7 +3205,7 @@
 
     setLoading(true);
     clearError();
-    setRouteStatus('Searching available route options…');
+    setRouteStatus('Comparing fastest and shortest route options…');
 
     routeDebounce = setTimeout(async () => {
       if (requestId !== routeRequestId) return;
@@ -3283,31 +3282,34 @@
           throw new Error(apiDetail);
         }
 
-        const pickShortestAndLongest = (entries, isTollFreeGroup) => {
-          const sorted = [...entries].sort((a, b) => a.metrics.km - b.metrics.km);
-          if (!sorted.length) return [];
-          const picked = sorted.length === 1
-            ? [{ entry: sorted[0], rangeTag: 'Shortest km' }]
-            : [
-                { entry: sorted[0], rangeTag: 'Shortest km' },
-                { entry: sorted[sorted.length - 1], rangeTag: 'Longest km' }
-              ];
-          return picked.map(({ entry, rangeTag }) => {
+        const pickFastestAndShortest = (entries, isTollFreeGroup) => {
+          if (!entries.length) return [];
+          // HERE's fast-mode alternatives are ranked independently by duration and distance.
+          // Do not label the longest route as a user preference or imply it is optimal.
+          const fastest = [...entries].sort((a,b) =>
+            a.metrics.mins - b.metrics.mins || a.metrics.km - b.metrics.km
+          )[0];
+          const shortest = [...entries].sort((a,b) =>
+            a.metrics.km - b.metrics.km || a.metrics.mins - b.metrics.mins
+          )[0];
+          const picked = [{entry:fastest,rangeTag:'Fastest time'}];
+          if (shortest !== fastest) picked.push({entry:shortest,rangeTag:'Shortest distance'});
+          return picked.map(({entry,rangeTag}) => {
             const sections = Array.isArray(entry.route.sections) ? entry.route.sections : [];
             return {
-              route: entry.route,
-              metrics: entry.metrics,
-              corridorLabel: extractRouteCorridorSummary(entry.route),
-              tollSystems: entry.tollSystems,
-              tollSummary: extractTollsFromSections(sections, entry.tollSystems, currentRouteSnapshot),
+              route:entry.route,
+              metrics:entry.metrics,
+              corridorLabel:extractRouteCorridorSummary(entry.route),
+              tollSystems:entry.tollSystems,
+              tollSummary:extractTollsFromSections(sections,entry.tollSystems,currentRouteSnapshot),
               isTollFreeGroup,
               rangeTag
             };
           });
         };
 
-        const tolledTwo = pickShortestAndLongest(tolledUnique, false);
-        const noTollTwo = pickShortestAndLongest(noTollUnique, true);
+        const tolledTwo = pickFastestAndShortest(tolledUnique, false);
+        const noTollTwo = pickFastestAndShortest(noTollUnique, true);
 
         candidateRoutesCache = [...tolledTwo, ...noTollTwo].map((item, idx) => ({
           ...item,
@@ -3323,7 +3325,7 @@
         const routeStatusSuffix = failedRequestCount
           ? ` ${failedRequestCount} route request(s) failed; displayed options are partial.`
           : '';
-        setRouteStatus(`${candidateRoutesCache.length} route option(s) available (Shortest & Longest km) — tap a route to compare.${routeStatusSuffix}`);
+        setRouteStatus(`${candidateRoutesCache.length} route option(s) available (Fastest time & Shortest distance) — tap a route to compare.${routeStatusSuffix}`);
       } catch(error) {
         if (requestId !== routeRequestId) return;
         setLoading(false);
@@ -3584,7 +3586,17 @@
     for (const plaza of KNOWN_MY_TOLL_PLAZAS) {
       if (consumedPlazaIds.has(plaza.id)) continue;
       const d = calculateHaversineDistance(point.lat,point.lng,plaza.lat,plaza.lng);
-      const limit = Math.min(0.55, Math.max(0.20, Number(maxRadiusKm) || 0.55), Number(plaza.radiusKm) || 0.45);
+      // Plaza-specific surveyed radius is authoritative within a bounded envelope.
+      // maxRadiusKm remains a caller-supplied ceiling; 0.85 km is the global hard cap.
+      const requestedLimit = Number(maxRadiusKm);
+      const plazaLimit = Number(plaza.radiusKm);
+      const callerCeiling = Number.isFinite(requestedLimit) && requestedLimit > 0
+        ? Math.min(0.85, Math.max(0.20, requestedLimit))
+        : 0.55;
+      const configuredRadius = Number.isFinite(plazaLimit) && plazaLimit > 0
+        ? Math.min(0.85, Math.max(0.20, plazaLimit))
+        : 0.45;
+      const limit = Math.min(callerCeiling, configuredRadius);
       if (d > limit) continue;
 
       const plazaCode = normalizeHighwayCode(plaza.highwayCode);
