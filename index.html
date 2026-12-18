@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE routing and audited Malaysian Class 1 toll registry/rate matrices">
-<title>Rideshare MY Personal Edition v6.6.9</title>
+<title>Rideshare MY Personal Edition v6.7.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -889,7 +889,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.6.9</span>
+      <span class="version">PERSONAL EDITION v6.7.0</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -1124,7 +1124,7 @@
   /* =========================================================
      1. CONFIGURATION & MERGED CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.6.9';
+  const APP_VERSION = '6.7.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -2866,11 +2866,14 @@
         const timeoutId = setTimeout(() => controller.abort(),20000);
         let fastRes, shortRes, noTollFastRes, noTollShortRes;
         try {
+          // Request the maximum alternatives supported by HERE Routing API.
+          // Keep all distinct returned routes; do not reduce them to shortest/longest.
+          const HERE_MAX_ALTERNATIVES = 6;
           [fastRes, shortRes, noTollFastRes, noTollShortRes] = await Promise.all([
-            fetch(buildRouteUrl('fast', 3, false),{signal:controller.signal}).catch(() => null),
-            fetch(buildRouteUrl('short', 1, false),{signal:controller.signal}).catch(() => null),
-            fetch(buildRouteUrl('fast', 2, true),{signal:controller.signal}).catch(() => null),
-            fetch(buildRouteUrl('short', 1, true),{signal:controller.signal}).catch(() => null)
+            fetch(buildRouteUrl('fast', HERE_MAX_ALTERNATIVES, false),{signal:controller.signal}).catch(() => null),
+            fetch(buildRouteUrl('short', HERE_MAX_ALTERNATIVES, false),{signal:controller.signal}).catch(() => null),
+            fetch(buildRouteUrl('fast', HERE_MAX_ALTERNATIVES, true),{signal:controller.signal}).catch(() => null),
+            fetch(buildRouteUrl('short', HERE_MAX_ALTERNATIVES, true),{signal:controller.signal}).catch(() => null)
           ]);
         } finally {
           clearTimeout(timeoutId);
@@ -2907,43 +2910,36 @@
           throw new Error(apiDetail);
         }
 
-        const pickShortestAndLongest = (entries, isTollFreeGroup) => {
-          const sorted = [...entries].sort((a, b) => a.metrics.km - b.metrics.km);
-          if (!sorted.length) return [];
-          const picked = sorted.length === 1
-            ? [{ entry: sorted[0], rangeTag: 'Shortest km' }]
-            : [
-                { entry: sorted[0], rangeTag: 'Shortest km' },
-                { entry: sorted[sorted.length - 1], rangeTag: 'Longest km' }
-              ];
-          return picked.map(({ entry, rangeTag }) => {
-            const sections = Array.isArray(entry.route.sections) ? entry.route.sections : [];
-            return {
-              route: entry.route,
-              metrics: entry.metrics,
-              corridorLabel: extractRouteCorridorSummary(entry.route),
-              tollSystems: entry.tollSystems,
-              tollSummary: extractTollsFromSections(sections, entry.tollSystems, currentRouteSnapshot),
-              isTollFreeGroup,
-              rangeTag
-            };
-          });
-        };
+        const buildCandidates = (entries, isTollFreeGroup) => entries.map(entry => {
+          const sections = Array.isArray(entry.route.sections) ? entry.route.sections : [];
+          return {
+            route: entry.route,
+            metrics: entry.metrics,
+            corridorLabel: extractRouteCorridorSummary(entry.route),
+            tollSystems: entry.tollSystems,
+            tollSummary: extractTollsFromSections(sections, entry.tollSystems, currentRouteSnapshot),
+            isTollFreeGroup,
+            rangeTag: ''
+          };
+        });
 
-        const tolledTwo = pickShortestAndLongest(tolledUnique, false);
-        const noTollTwo = pickShortestAndLongest(noTollUnique, true);
-
-        candidateRoutesCache = [...tolledTwo, ...noTollTwo].map((item, idx) => ({
-          ...item,
-          index: idx
-        }));
+        // Preserve every unique route returned by the fast/short and toll/toll-free
+        // requests, then present the complete set in ascending distance order.
+        candidateRoutesCache = [
+          ...buildCandidates(tolledUnique, false),
+          ...buildCandidates(noTollUnique, true)
+        ].sort((a, b) =>
+          (a.metrics.km - b.metrics.km) ||
+          (a.metrics.mins - b.metrics.mins) ||
+          String(a.corridorLabel || '').localeCompare(String(b.corridorLabel || ''))
+        ).map((item, idx) => ({...item, index:idx}));
 
         selectedCandidateIndex = 0;
         renderRouteSelectorCards();
         applySelectedCandidateRoute(0);
         recordRecentRoute();
         updatePinButtonState();
-        setRouteStatus(`${candidateRoutesCache.length} route option(s) available (Shortest & Longest km) — tap a route to compare.`);
+        setRouteStatus(`${candidateRoutesCache.length} distinct route option(s) available, sorted by shortest distance — tap a route to compare.`);
       } catch(error) {
         if (requestId !== routeRequestId) return;
         setLoading(false);
