@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE toll data, and merged Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.6.9</title>
+<title>Rideshare MY Personal Edition v6.7.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -889,7 +889,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.6.8</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.7.0</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -1124,7 +1124,7 @@
   /* =========================================================
      1. CONFIGURATION & MERGED CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.6.9';
+  const APP_VERSION = '6.7.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -1412,6 +1412,70 @@
     'wce-trong|wce-taiping-selatan':1.88,
     'plus-changkat-jering|plus-bandar-cassia':13.72,
     'plus-rawang-selatan|plus-bandar-cassia':38.48,
+    // Verified bidirectional ELITE (E6) & PLUS (E1/E2) Class 1 pairs (KLIA & Klang Valley corridors)
+    'nkve-setia-alam|elite-klia':6.06,
+    'elite-klia|nkve-setia-alam':6.06,
+    'nkve-bukit-raja|elite-klia':6.15,
+    'elite-klia|nkve-bukit-raja':6.15,
+    'nkve-shah-alam|elite-klia':4.92,
+    'elite-klia|nkve-shah-alam':4.92,
+    'nkve-subang|elite-klia':5.66,
+    'elite-klia|nkve-subang':5.66,
+    'nkve-damansara|elite-klia':6.06,
+    'elite-klia|nkve-damansara':6.06,
+    'nkve-kota-damansara|elite-klia':6.31,
+    'elite-klia|nkve-kota-damansara':6.31,
+    'plus-jalan-duta|elite-klia':7.46,
+    'elite-klia|plus-jalan-duta':7.46,
+    'plus-sungai-buloh|elite-klia':7.13,
+    'elite-klia|plus-sungai-buloh':7.13,
+    'elite-ebor-selatan|elite-klia':4.34,
+    'elite-klia|elite-ebor-selatan':4.34,
+    'elite-ebor-utara|elite-klia':4.34,
+    'elite-klia|elite-ebor-utara':4.34,
+    'elite-seafield|elite-klia':4.26,
+    'elite-klia|elite-seafield':4.26,
+    'elite-usj|elite-klia':3.93,
+    'elite-klia|elite-usj':3.93,
+    'plus-putra-heights|elite-klia':3.52,
+    'elite-klia|plus-putra-heights':3.52,
+    'plus-bandar-saujana-putra|elite-klia':2.95,
+    'elite-klia|plus-bandar-saujana-putra':2.95,
+    'elite-putrajaya|elite-klia':3.53,
+    'elite-klia|elite-putrajaya':3.53,
+    'plus-bandar-gamuda-cove|elite-klia':2.21,
+    'elite-klia|plus-bandar-gamuda-cove':2.21,
+    'plus-bandar-serenia|elite-klia':1.64,
+    'elite-klia|plus-bandar-serenia':1.64,
+    'plus-nilai-u|elite-klia':3.36,
+    'elite-klia|plus-nilai-u':3.36,
+    'plus-seremban|elite-klia':5.41,
+    'elite-klia|plus-seremban':5.41,
+    'plus-kajang|elite-klia':4.92,
+    'elite-klia|plus-kajang':4.92,
+    'plus-sungai-besi|elite-klia':6.06,
+    'elite-klia|plus-sungai-besi':6.06,
+    'plus-ayer-keroh|elite-klia':13.04,
+    'elite-klia|plus-ayer-keroh':13.04,
+    'plus-tapah|elite-klia':21.24,
+    'elite-klia|plus-tapah':21.24,
+    'plus-simpang-pulai|elite-klia':25.67,
+    'elite-klia|plus-simpang-pulai':25.67,
+    'plus-bsi|elite-klia':37.46,
+    'elite-klia|plus-bsi':37.46,
+    'plus-juru|elite-klia':40.75,
+    'elite-klia|plus-juru':40.75,
+    // Major PLUS North & South trunk pairs
+    'plus-jalan-duta|plus-ipoh-s':21.73,
+    'plus-ipoh-s|plus-jalan-duta':21.73,
+    'plus-sungai-besi|plus-seremban':5.25,
+    'plus-seremban|plus-sungai-besi':5.25,
+    'plus-sungai-besi|plus-ayer-keroh':12.87,
+    'plus-ayer-keroh|plus-sungai-besi':12.87,
+    'plus-sungai-besi|plus-pagoh':18.94,
+    'plus-pagoh|plus-sungai-besi':18.94,
+    'plus-sungai-besi|plus-skudai':33.21,
+    'plus-skudai|plus-sungai-besi':33.21,
     // Merged LPT1 closed-system pair tariffs from Toll highway.txt
     'lpt1-ajil|lpt1-bukit-besi':4.14,
     'lpt1-ajil|lpt1-cheneh':13.26,
@@ -3174,13 +3238,11 @@
         activeRouteController = controller;
         const abortChildren = () => controllers.forEach(c => c.abort());
         controller.signal.addEventListener('abort', abortChildren, {once:true});
-        let fastRes, shortRes, noTollFastRes, noTollShortRes;
+        let fastRes, noTollFastRes;
         try {
-          [fastRes, shortRes, noTollFastRes, noTollShortRes] = await Promise.all([
-            requestJson(buildRouteUrl('fast', 3, false)),
-            requestJson(buildRouteUrl('short', 1, false)),
-            requestJson(buildRouteUrl('fast', 2, true)),
-            requestJson(buildRouteUrl('short', 1, true))
+          [fastRes, noTollFastRes] = await Promise.all([
+            requestJson(buildRouteUrl('fast', 4, false)),
+            requestJson(buildRouteUrl('fast', 2, true))
           ]);
         } finally {
           if (activeRouteController === controller) activeRouteController = null;
@@ -3191,9 +3253,7 @@
         setLoading(false);
 
         const fastJson = fastRes && fastRes.ok ? await fastRes.json().catch(() => ({})) : {};
-        const shortJson = shortRes && shortRes.ok ? await shortRes.json().catch(() => ({})) : {};
         const noTollFastJson = noTollFastRes && noTollFastRes.ok ? await noTollFastRes.json().catch(() => ({})) : {};
-        const noTollShortJson = noTollShortRes && noTollShortRes.ok ? await noTollShortRes.json().catch(() => ({})) : {};
 
         const wrapRoutes = (json) => Array.isArray(json.routes)
           ? json.routes.map(route => ({
@@ -3202,17 +3262,11 @@
             }))
           : [];
 
-        const tolledUnique = deduplicateRoutes([
-          ...wrapRoutes(fastJson),
-          ...wrapRoutes(shortJson)
-        ]);
-        const noTollUnique = deduplicateRoutes([
-          ...wrapRoutes(noTollFastJson),
-          ...wrapRoutes(noTollShortJson)
-        ]);
+        const tolledUnique = deduplicateRoutes(wrapRoutes(fastJson));
+        const noTollUnique = deduplicateRoutes(wrapRoutes(noTollFastJson));
 
         if (!tolledUnique.length && !noTollUnique.length) {
-          const failedRes = [fastRes, shortRes, noTollFastRes, noTollShortRes].find(r => r && !r.ok) || null;
+          const failedRes = [fastRes, noTollFastRes].find(r => r && !r.ok) || null;
           const apiDetail = failedRes ? await extractApiErrorMessage(failedRes) : 'No valid route response';
           throw new Error(apiDetail);
         }
@@ -3253,7 +3307,7 @@
         applySelectedCandidateRoute(0);
         recordRecentRoute();
         updatePinButtonState();
-        const failedRequestCount = [fastRes,shortRes,noTollFastRes,noTollShortRes].filter(r => !r || !r.ok).length;
+        const failedRequestCount = [fastRes,noTollFastRes].filter(r => !r || !r.ok).length;
         const routeStatusSuffix = failedRequestCount
           ? ` ${failedRequestCount} route request(s) failed; displayed options are partial.`
           : '';
@@ -4660,6 +4714,8 @@
   }
 
   function bootstrap() {
+    const versionBadge = $('app-version-badge');
+    if (versionBadge) versionBadge.textContent = `PERSONAL EDITION v${APP_VERSION}`;
     populateSettingsForm();
     renderQuickBar();
     updateAddStopButton();
