@@ -1147,9 +1147,17 @@
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
   }
 
+  function isValidRouteItem(r) {
+    return !!(r && r.pickup && r.pickup.title && r.dropoff && r.dropoff.title);
+  }
+
   function loadSavedRoutes() {
     try {
-      return JSON.parse(localStorage.getItem(ROUTES_STORAGE_KEY) || '{"pinned":[],"recent":[]}');
+      const parsed = JSON.parse(localStorage.getItem(ROUTES_STORAGE_KEY) || '{"pinned":[],"recent":[]}');
+      return {
+        pinned: Array.isArray(parsed.pinned) ? parsed.pinned.filter(isValidRouteItem) : [],
+        recent: Array.isArray(parsed.recent) ? parsed.recent.filter(isValidRouteItem) : []
+      };
     } catch {
       return { pinned: [], recent: [] };
     }
@@ -1170,7 +1178,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip-btn' + (item.pinned ? '' : ' recent');
-      b.textContent = (item.pinned ? '📌 ' : '↺ ') + (item.label || (item.pickup.title.split(',')[0] + ' → ' + item.dropoff.title.split(',')[0]));
+      b.textContent = (item.pinned ? '📌 ' : '↺ ') + (item.label || ((item.pickup?.title || 'Pickup').split(',')[0] + ' → ' + (item.dropoff?.title || 'Drop-off').split(',')[0]));
       b.onclick = () => {
         state.pickup = item.pickup;
         state.dropoff = item.dropoff;
@@ -1394,7 +1402,7 @@
 
       const saved = loadSavedRoutes();
       const recentEntry = { pickup: state.pickup, dropoff: state.dropoff };
-      saved.recent = [recentEntry, ...(saved.recent || []).filter(r => r.pickup.title !== state.pickup.title || r.dropoff.title !== state.dropoff.title)].slice(0, MAX_RECENT_ROUTES);
+      saved.recent = [recentEntry, ...(saved.recent || []).filter(r => isValidRouteItem(r) && (r.pickup.title !== state.pickup.title || r.dropoff.title !== state.dropoff.title))].slice(0, MAX_RECENT_ROUTES);
       saveSavedRoutes(saved);
     } catch (err) {
       showError('Route fetch failed: ' + err.message);
