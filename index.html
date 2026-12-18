@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector, HERE routing and audited Malaysian Class 1 toll registry/rate matrices">
-<title>Rideshare MY Personal Edition v6.7.0</title>
+<title>Rideshare MY Personal Edition v6.7.1</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -889,7 +889,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.7.0</span>
+      <span class="version">PERSONAL EDITION v6.7.1</span>
     </div>
 
     <!-- QUICK PINS & RECENT ROUTES -->
@@ -970,7 +970,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the local Malaysian plaza registry using HERE route geometry and toll events. Closed-system fares are applied only when the directional entry/exit pair exists in the local matrix; otherwise the result remains an estimate or unpriced. Confirm actual TnG/RFID deductions before travel.
+          Class 1 tolls use the embedded script registry and rate matrix first. HERE toll estimates are used only when the matching local rate or closed-system entry/exit pair is unavailable. Unpriced events are flagged; confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -1124,7 +1124,7 @@
   /* =========================================================
      1. CONFIGURATION & MERGED CLASS 1 TOLL REFERENCE REGISTRY
      ========================================================= */
-  const APP_VERSION = '6.7.0';
+  const APP_VERSION = '6.7.1';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const TOLL_CONFIG = Object.freeze({
@@ -3448,8 +3448,12 @@
               ? rawSystemName.trim()
               : (routeTags ? `Highway ${routeTags}` : 'Expressway Segment'));
         let tollType = closedGroup ? 'closed' : (directPlaza ? directPlaza.type : 'open');
-        let finalCents = toCents(hereAmountRm);
+        // Price precedence is deliberate: the embedded Malaysian Class 1
+        // registry/rate matrix is authoritative for this app; HERE is fallback
+        // only when the script has no applicable tariff for the matched event.
+        let finalCents = 0;
         let tariffVerified = false;
+        let sourceTag = '';
         let entryPlazaId = directPlaza ? directPlaza.id : null;
         let exitPlazaId = directPlaza ? directPlaza.id : null;
         const highwayCode = directPlaza ? directPlaza.highwayCode : (Array.from(spanHighwayCodes)[0] || '');
@@ -3508,15 +3512,19 @@
           if (Number.isFinite(pairRm)) {
             finalCents = toCents(pairRm);
             tariffVerified = true;
+            sourceTag = 'Local Class 1 matrix';
           }
         } else if (directPlaza) {
           consumedPlazaIds.add(directPlaza.id);
           resolvedPlazaName = directPlaza.name;
           resolvedSystemName = directPlaza.system;
           tollType = directPlaza.type;
-          if (directPlaza.type === 'open' && Number.isFinite(directPlaza.tngClass1)) {
-            finalCents = toCents(directPlaza.tngClass1);
+          if (directPlaza.type === 'open' &&
+              Number.isFinite(Number(directPlaza.tngClass1)) &&
+              Number(directPlaza.tngClass1) >= 0) {
+            finalCents = toCents(Number(directPlaza.tngClass1));
             tariffVerified = true;
+            sourceTag = 'Local Class 1 rate';
           }
         } else if (boothHits.length && boothHits[0].boothName) {
           resolvedPlazaName = cleanBoothDisplayName(boothHits[0].boothName, null) || boothHits[0].boothName;
@@ -3527,8 +3535,22 @@
           resolvedPlazaName = `${cleanHwy || 'Expressway'} Gantry #${tIdx + 1}`;
         }
 
-        const hasPrice = Boolean(tariffVerified || (chosenFare && Number.isFinite(hereAmountRm) && hereAmountRm > 0));
-        if (!hasPrice) unpricedCount++;
+        // HERE estimate is consulted only when no matching local tariff was
+        // found. Never replace a valid local RM0.00 tariff with a HERE amount.
+        const hasHereEstimate = Boolean(
+          chosenFare &&
+          Number.isFinite(hereAmountRm) &&
+          hereAmountRm > 0
+        );
+        if (!tariffVerified && hasHereEstimate) {
+          finalCents = toCents(hereAmountRm);
+          sourceTag = 'HERE estimate (local rate unavailable)';
+        }
+        const hasPrice = tariffVerified || (!tariffVerified && hasHereEstimate);
+        if (!hasPrice) {
+          unpricedCount++;
+          sourceTag = 'Unpriced — no local rate or HERE estimate';
+        }
 
         rawItems.push({
           legIndex:secIdx,
@@ -3538,6 +3560,7 @@
           tollType,
           highwayCode,
           tariffVerified,
+          sourceTag,
           closedGroupKey:closedGroup ? closedGroup.key : null,
           entryPlazaId,
           exitPlazaId,
@@ -3597,12 +3620,18 @@
         const mergedPairRm = getClosedPairTariffRm(prev.entryPlazaId, item.exitPlazaId);
         if (Number.isFinite(mergedPairRm)) {
           prev.amountCents = toCents(mergedPairRm);
+          prev.priced = true;
           prev.tariffVerified = true;
+          prev.sourceTag = 'Local Class 1 matrix';
         } else {
+          // The local pair is absent: retain HERE fallback estimates only.
           prev.amountCents += item.amountCents;
+          prev.priced = prev.priced && item.priced;
+          if (prev.sourceTag !== 'Local Class 1 matrix') {
+            prev.sourceTag = 'HERE estimate (local pair unavailable)';
+          }
         }
         prev.exitPlazaId = item.exitPlazaId;
-        prev.priced = prev.priced && item.priced;
         prev.tariffVerified = prev.tariffVerified || item.tariffVerified;
         prev.sequenceKm = Math.max(prev.sequenceKm, item.sequenceKm);
         if (item.coords) prev.coords = item.coords;
@@ -3617,9 +3646,13 @@
           prev.tollType = item.tollType;
           prev.tariffVerified = true;
           prev.amountCents = item.amountCents;
+          prev.sourceTag = item.sourceTag || 'Local Class 1 rate';
           if (item.coords) prev.coords = item.coords;
-        } else if (item.amountCents > prev.amountCents && !prev.tariffVerified) {
+        } else if (item.priced && !prev.tariffVerified &&
+                   (!prev.priced || item.amountCents > prev.amountCents)) {
           prev.amountCents = item.amountCents;
+          prev.priced = true;
+          prev.sourceTag = item.sourceTag || 'HERE estimate (local rate unavailable)';
         }
         prev.sequenceKm = Math.max(prev.sequenceKm, item.sequenceKm);
       } else {
@@ -3682,6 +3715,7 @@
         plazaName:'Genting Highlands Road Entry Charge (Class 1)',
         tollType:'open',
         tariffVerified:true,
+        sourceTag:'Script fixed Class 1 rate',
         closedGroupKey:null,
         amountCents:TOLL_CONFIG.gentingAccessCents,
         priced:true,
