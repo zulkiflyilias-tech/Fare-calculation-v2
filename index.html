@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.9.5</title>
+<title>Rideshare MY Personal Edition v6.9.6</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -728,7 +728,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.5</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.6</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -804,7 +804,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.5). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.6). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -948,7 +948,7 @@
           ['SETIA ALAM','DAMANSARA',2.53],['SETIA ALAM','JALAN DUTA',3.17],['SETIA ALAM','KLIA',7.90],
           ['SETIA ALAM','PUTRAJAYA',6.80],['SETIA ALAM','SUNGAI BESI',5.50],['SETIA ALAM','KAJANG',6.50],
           ['SETIA ALAM','BANGI',7.60],['SETIA ALAM','SEREMBAN',10.60],['SETIA ALAM','AYER KEROH',19.80],
-          ['SETIA ALAM','IPOH (S)',26.50],['SETIA ALAM','JURU',37.06],['SETIA ALAM','SKUDAI',41.20],
+          ['SETIA ALAM','IPOH (S)',26.50],['SETIA ALAM','JURU',37.06],['SETIA ALAM','SUNGAI PETANI (U)',41.60],['SETIA ALAM','ALOR SETAR (S)',46.85],['SETIA ALAM','ALOR SETAR (U)',47.51],['SETIA ALAM','HUTAN KAMPUNG',48.17],['SETIA ALAM','SKUDAI',41.20],
           ['SHAH ALAM','SUBANG',0.86],['SHAH ALAM','DAMANSARA',1.15],['SHAH ALAM','JALAN DUTA',1.79],
           ['SHAH ALAM','KLIA',6.52],['SHAH ALAM','PUTRAJAYA',5.42],
           ['SUBANG','DAMANSARA',0.57],['SUBANG','JALAN DUTA',1.21],['SUBANG','KLIA',5.90],['SUBANG','SUNGAI BESI',3.80],
@@ -988,8 +988,7 @@
           ['KARAK',102.04312,3.41215],['LANCHANG',102.18124,3.45812],['TEMERLOH',102.41982,3.45123],
           ['CHENOR',102.59312,3.52412],['MARAN',102.77124,3.58912],['SRI JAYA',102.88214,3.67123],
           ['GAMBANG',103.10124,3.70412],['KUANTAN',103.24206,3.87018],['JABUR',103.32000,3.95000],
-          ['CUKAI',103.38214,4.24123],['KERTEH',103.42812,4.51823],['DUNGUN',103.37214,4.76123],
-          ['KUALA TERENGGANU',103.02157,5.33666]
+          ['CHENEH',103.24950,4.11560],['CUKAI',103.38214,4.24123],['KIJAL',103.44820,4.34250],['KERTEH',103.42812,4.51823],['DUNGUN',103.37214,4.76123],['BUKIT BESI',103.16650,4.76420],['AJIL',103.08940,5.08410],['KUALA TERENGGANU',103.02157,5.33666]
         ],
         rates: [
           ['KARAK','LANCHANG',2.50],['KARAK','TEMERLOH',6.00],['KARAK','CHENOR',8.30],
@@ -1001,7 +1000,7 @@
           ['GAMBANG','KUALA TERENGGANU',22.54],['JABUR','KUALA TERENGGANU',18.64]
         ]
       },
-      { id:'1b', short:'PLUS-BARRIER', system:'open', plazas:[['JITRA',100.435204,6.252118,1.31],['KEMPAS',103.701317,1.554169,1.72]] },
+      { id:'1b', short:'PLUS-BARRIER', system:'open', radiusKm:0.5, plazas:[['JITRA',100.435204,6.252118,1.31],['KEMPAS',103.701317,1.554169,1.72]] },
       { id:'2', short:'KESAS', system:'open', plazas:[['KEMUNING',101.522277,2.997187,2.00],['SUNWAY',101.608165,3.058392,2.00],['AWAN BESAR BARAT',101.679189,3.063471,2.00],['AWAN BESAR TIMUR',101.664795,3.06661,2.00]] },
       { id:'4', short:'LDP', system:'open', plazas:[['PENCHALA',101.619045,3.177639,2.10],['PETALING JAYA',101.61406,3.060556,2.10],['PUCHONG BARAT',101.60225,3.021183,2.10],['PUCHONG SELATAN',101.636162,2.981087,2.10]] },
       { id:'7', short:'KLK', system:'open', plazas:[['BENTONG',101.904735,3.469664,3.50],['GOMBAK',101.727227,3.24193,6.00]] },
@@ -1244,7 +1243,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.5';
+  const APP_VERSION = '6.9.6';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
