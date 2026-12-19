@@ -2388,7 +2388,19 @@
       {"id": "bke", "short": "BKE", "system": "open", "plazas": [["KUBANG SEMANG", 100.4601, 5.4052, 1.31], ["LUNAS", 100.5312, 5.4241, 1.31]]},
       {"id": "linkedua", "short": "LINKEDUA", "system": "open", "plazas": [["LIMA KEDAI", 103.5952, 1.4912, 3.19], ["PERLING", 103.6812, 1.4885, 1.88], ["TG KUPANG", 103.5621, 1.3812, 6.14]]},
       {"id": "borr", "short": "BORR", "system": "open", "plazas": [["BAGAN AJAM", 100.3812, 5.4412, 1.3], ["PERAI", 100.3891, 5.3892, 1.5], ["SG NYIOR", 100.3712, 5.4125, 1.2]]},
-      {"id": "jk2pp", "short": "JK2PP", "system": "open", "singleChargePerTrip": true, "direction": "westbound", "radiusKm": 0.85, "plazas": [["PB2X (SECOND PENANG BRIDGE - TO ISLAND)", 100.4328, 5.2392, 5.74]]},
+      {
+        "id": "jk2pp",
+        "short": "JK2PP",
+        "system": "open",
+        "singleChargePerTrip": true,
+        "direction": "westbound",
+        "radiusKm": 1.25,
+        "plazas": [
+          ["PB2X (SECOND PENANG BRIDGE - TO ISLAND)", 100.4328, 5.2392, 5.74],
+          ["PB2X BRIDGE DECK (MAINLAND APPROACH)", 100.4150, 5.2420, 5.74],
+          ["PB2X BRIDGE MIDSPAN (TO ISLAND)", 100.3450, 5.2520, 5.74]
+        ]
+      },
       {"id": "jpp", "short": "JPP", "system": "open", "singleChargePerTrip": true, "direction": "westbound", "radiusKm": 0.5, "plazas": [["JAMBATAN PULAU PINANG (FIRST BRIDGE - TO ISLAND)", 100.39431, 5.3585, 5.74]]},
       {"id": "genting", "short": "GENTING-LCSB", "system": "open", "singleChargePerTrip": true, "direction": "uphill", "radiusKm": 0.45, "plazas": [["GENTING SEMPAH ENTRANCE", 101.7875, 3.3562, 5.0], ["GOHTONG JAYA ENTRANCE", 101.7712, 3.4018, 5.0]]},
       {
@@ -2546,11 +2558,12 @@
 
   function passesDirectionCheck(hw, points, cumDists, hitOffsetKm) {
     if (!hw.direction) return true;
-    const pBefore = getPolylinePointAtDist(hitOffsetKm - 0.5, points, cumDists);
-    const pAfter = getPolylinePointAtDist(hitOffsetKm + 0.5, points, cumDists);
+    const span = hw.id === 'jk2pp' ? 1.0 : 0.5;
+    const pBefore = getPolylinePointAtDist(hitOffsetKm - span, points, cumDists);
+    const pAfter = getPolylinePointAtDist(hitOffsetKm + span, points, cumDists);
     if (!pBefore || !pAfter) return true;
     if (hw.direction === 'westbound') {
-      return pAfter.lng < pBefore.lng - 0.001;
+      return pAfter.lng < pBefore.lng - 0.0005;
     }
     if (hw.direction === 'uphill') {
       return pAfter.lat > pBefore.lat + 0.001;
@@ -3274,7 +3287,6 @@
       const baseUrl = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}${viaParams}&return=summary,polyline&apiKey=${HERE_API_KEY}`;
 
       const reqs = [fetch(`${baseUrl}&alternatives=3`, { signal: ctrl.signal })];
-      // Also query shortest-distance mode so short local/toll-free paths aren't missed by fast-routing
       if (!activeVias.length) {
         reqs.push(fetch(`${baseUrl}&routingMode=short`, { signal: ctrl.signal }).catch(() => null));
       }
@@ -3300,7 +3312,6 @@
 
       const processed = processHereRoutes(combinedRaw, activeVias);
 
-      // SORT STRICTLY BY DISTANCE ONLY (ascending, ignoring with or without toll)
       processed.sort((a, b) => a.distanceKm - b.distanceKm);
 
       state.routes = processed;
