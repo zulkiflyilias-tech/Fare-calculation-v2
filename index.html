@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.9.2</title>
+<title>Rideshare MY Personal Edition v6.9.3</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -728,7 +728,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.2</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.3</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -804,7 +804,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.2). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.3). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -1078,7 +1078,7 @@
     const dLat = (b.lat - a.lat) * Math.PI / 180;
     const dLng = (b.lng - a.lng) * Math.PI / 180;
     const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
-    return 2 * R * Math.asin(Math.sqrt(x));
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(Math.max(0, x))));
   }
 
   function pointToSegmentDistKm(p, a, b) {
@@ -1230,7 +1230,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.2';
+  const APP_VERSION = '6.9.3';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -1498,11 +1498,14 @@
     el.clearDropoff.style.display = el.dropoff.value ? 'inline-flex' : 'none';
   }
 
+  let revGeoSeq = 0;
   async function reverseGeocode(lat, lng, target) {
+    const mySeq = ++revGeoSeq;
     try {
       const url = `https://revgeocode.search.hereapi.com/v1/revgeocode?at=${lat},${lng}&lang=en-US&apiKey=${HERE_API_KEY}`;
       const res = await fetch(url);
       const data = await res.json();
+      if (mySeq !== revGeoSeq) return;
       const item = data.items && data.items[0];
       const title = item ? (item.title || item.address?.label || 'Pinned location') : 'Pinned location';
       const point = { title, lat, lng };
@@ -1802,7 +1805,7 @@
     const deduction = Math.max(s.adminMinimum, transportFare * (s.adminPercent / 100));
     const driverFareNet = transportFare - deduction;
     const driverGross = customerTotal - deduction;
-    const driverPocket = driverGross - tollTotal;
+    const driverPocket = s.includeTollsInQuote ? (driverGross - tollTotal) : driverGross;
     return { distanceFare, hillSurcharge, urbanSurcharge, longHaul, transportFare, tollTotal, exactGrand, customerTotal, deduction, driverFareNet, driverGross, driverPocket };
   }
 
@@ -2001,11 +2004,10 @@
 
   function buildCustomerQuote() {
     const rt = state.lastCalc;
-    if (!rt) return '';
+    if (!rt || !state.pickup || !state.dropoff) return '';
     const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
     const viaLines = activeVias.length
-      ? '
-Stops: ' + activeVias.map((v, i) => `(${i + 1}) ${v.title.split(',')[0]}`).join(' → ')
+      ? '\nStops: ' + activeVias.map((v, i) => `(${i + 1}) ${v.title.split(',')[0]}`).join(' → ')
       : '';
     const tollNote = state.settings.includeTollsInQuote
       ? `incl. Class 1 Tolls: ${rm(rt.fare.tollTotal)}`
@@ -2029,11 +2031,9 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
     const rt = state.lastCalc;
     if (!rt) return;
     const tollBreakdown = rt.tolls.length
-      ? '
-Tolls: ' + rt.tolls.map(t => `${t.name} ${rm(t.amount)}`).join(', ')
+      ? '\nTolls: ' + rt.tolls.map(t => `${t.name} ${rm(t.amount)}`).join(', ')
       : '';
-    await copyTextSafe(buildCustomerQuote() + tollBreakdown + `
-Driver Net Pocket: ${rm(rt.fare.driverPocket)}`);
+    await copyTextSafe(buildCustomerQuote() + tollBreakdown + `\nDriver Net Pocket: ${rm(rt.fare.driverPocket)}`);
     flashCopied(shareDriverBtn, '📋 Copy Driver Log');
   };
   $('whatsapp-customer-btn').onclick = () => {
@@ -2075,9 +2075,11 @@ Driver Net Pocket: ${rm(rt.fare.driverPocket)}`);
   }
 
   $('save-settings-btn').onclick = () => {
-    const numVal = (id, fallback) => {
-      const v = $('setting-' + id).value;
-      return v === '' ? fallback : Number(v);
+    const numVal = (id, fallback, maxVal = Infinity) => {
+      const raw = $('setting-' + id).value;
+      const n = raw === '' ? fallback : Number(raw);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(maxVal, Math.max(0, n));
     };
     saveSettings({
       ratePerKm: numVal('rate', DEFAULT_SETTINGS.ratePerKm),
@@ -2085,25 +2087,35 @@ Driver Net Pocket: ${rm(rt.fare.driverPocket)}`);
       urbanSurcharge: numVal('urban', 0),
       hillSurcharge: numVal('hill', 0),
       longHaulTriggerKm: numVal('longhaul-km', 0),
-      longHaulPercent: numVal('longhaul-percent', 0),
+      longHaulPercent: numVal('longhaul-percent', 0, 100),
       longHaulCap: numVal('longhaul-cap', 0),
-      adminPercent: numVal('admin-percent', 0),
+      adminPercent: numVal('admin-percent', 0, 100),
       adminMinimum: numVal('admin-min', 0),
       roundingUnit: Number($('setting-rounding').value) || 1,
       includeTollsInQuote: $('setting-include-tolls').checked
     });
-    if (state.routes.length) {
+    if (state.routes.length && state.pickup && state.dropoff) {
       const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
       const viaTitles = activeVias.map(v => v.title);
       state.routes.forEach(rt => { rt.fare = calcFare(rt.distanceKm, rt.tolls, state.pickup.title, state.dropoff.title, viaTitles); });
       renderRouteOptions();
       selectRoute(state.selectedRouteIndex);
     }
+    const saveBtn = $('save-settings-btn');
+    saveBtn.textContent = '✓ Saved';
+    setTimeout(() => { saveBtn.textContent = 'Save settings'; }, 1200);
   };
   $('reset-settings-btn').onclick = () => {
     showConfirm('Restore all fare settings to defaults?', () => {
       saveSettings({ ...DEFAULT_SETTINGS });
       populateSettingsForm();
+      if (state.routes.length && state.pickup && state.dropoff) {
+        const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
+        const viaTitles = activeVias.map(v => v.title);
+        state.routes.forEach(rt => { rt.fare = calcFare(rt.distanceKm, rt.tolls, state.pickup.title, state.dropoff.title, viaTitles); });
+        renderRouteOptions();
+        selectRoute(state.selectedRouteIndex);
+      }
     });
   };
   $('clear-history-btn').onclick = () => {
@@ -2113,10 +2125,12 @@ Driver Net Pocket: ${rm(rt.fare.driverPocket)}`);
   };
   $('export-backup-btn').onclick = () => {
     const blob = new Blob([JSON.stringify({ settings: state.settings, routes: loadSavedRoutes() }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = 'rideshare-my-backup.json';
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   $('import-backup-btn').onclick = () => $('import-backup-file').click();
   $('import-backup-file').onchange = e => {
@@ -2132,6 +2146,7 @@ Driver Net Pocket: ${rm(rt.fare.driverPocket)}`);
       } catch { showError('Invalid backup JSON file.'); }
     };
     reader.readAsText(f);
+    e.target.value = '';
   };
 
   populateSettingsForm();
