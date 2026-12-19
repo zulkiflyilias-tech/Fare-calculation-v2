@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.8.5</title>
+<title>Rideshare MY Personal Edition v6.8.6</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -618,9 +618,11 @@
     align-items:center;
     justify-content:center;
     gap:5px;
+    transition:opacity .15s ease;
   }
   .share-btn.secondary {background:#3a3a3c;color:#fff}
   .share-btn.whatsapp-full {grid-column:1 / -1;background:#128c7e}
+  .share-btn.copied {opacity:.85;background:#2e7d32 !important}
   .settings-grid {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
   .setting-field {display:flex;flex-direction:column;gap:4px;font-size:11px;color:#555}
   .setting-field.full-span {grid-column:1 / -1}
@@ -685,7 +687,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.8.5</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.8.6</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -761,7 +763,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.8.5 TollGuru-audited). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.8.6 TollGuru-audited). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -838,13 +840,11 @@
 <script id="my-tolls-dataset">
 (function(global) {
   'use strict';
-  // Unified Malaysian Class 1 Toll Dataset (v6.8.5 Forensic Audit Corrections)
-  // 1. Fixed PLUS SETIA ALAM <-> JURU: RM 45.40 -> RM 37.06 (matches ALOR PONGSU 32.88 + 4.18 & TollGuru)
-  // 2. Updated JPP (First Penang Bridge): RM 7.00 -> RM 5.74 (TollGuru standardized Class 1 rate)
-  // 3. Widened open-system plaza matching radius: 0.12 km -> 0.25 km (prevents missed bridge/mountain tolls)
-  // 4. Added single-charge deduplication per trip for GENTING-LCSB (prevents double-charging RM 10.00)
+  // Unified Malaysian Class 1 Toll Dataset (v6.8.6 Forensic Audit Corrections)
+  // - Fixed PLUS HUTAN KAMPONG -> HUTAN KAMPUNG typo in ALOR SETAR (S)/(U) rates (prevented silent fallback)
+  // - Retains v6.8.5 fixes: PLUS SETIA ALAM <-> JURU RM 37.06, JPP RM 5.74, open radius 0.25 km, GENTING-LCSB singleChargePerTrip
   const TOLL_RATES = {
-    builtAt: '2026-12-19',
+    builtAt: '2026-12-20',
     vehicleClass: 1,
     source: 'LLM calculator, TollGuru MY (2026), PLUS API, Genting LCSB (May 2026), JPP/JK2PP (2026)',
     highways: [
@@ -933,9 +933,9 @@
           ['BANDAR SAUJANA PUTRA','PUTRAJAYA',1.80],['BANDAR SAUJANA PUTRA','SOUTHVILLE CITY',4.76],['BANDAR SERENIA','PUTRAJAYA',2.87],
           ['BANDAR SERENIA','SOUTHVILLE CITY',2.54],['KLIA','SOUTHVILLE CITY',3.94],['PUTRAJAYA','SOUTHVILLE CITY',5.17],
           ['ALOR SETAR (S)','ALOR SETAR (U)',0.98],['ALOR SETAR (S)','BERTAM',8.28],['ALOR SETAR (S)','GURUN',3.93],
-          ['ALOR SETAR (S)','HUTAN KAMPONG',1.14],['ALOR SETAR (S)','PENDANG',1.96],['ALOR SETAR (S)','SUNGAI DUA',9.34],
+          ['ALOR SETAR (S)','HUTAN KAMPUNG',1.14],['ALOR SETAR (S)','PENDANG',1.96],['ALOR SETAR (S)','SUNGAI DUA',9.34],
           ['ALOR SETAR (S)','SUNGAI PETANI (S)',6.97],['ALOR SETAR (S)','SUNGAI PETANI (U)',5.90],['ALOR SETAR (U)','BERTAM',8.85],
-          ['ALOR SETAR (U)','GURUN',4.59],['ALOR SETAR (U)','HUTAN KAMPONG',0.32],['ALOR SETAR (U)','PENDANG',2.54],
+          ['ALOR SETAR (U)','GURUN',4.59],['ALOR SETAR (U)','HUTAN KAMPUNG',0.32],['ALOR SETAR (U)','PENDANG',2.54],
           ['ALOR SETAR (U)','SUNGAI DUA',10.00],['ALOR SETAR (U)','SUNGAI PETANI (S)',7.62],['ALOR SETAR (U)','SUNGAI PETANI (U)',6.56],
           ['KLIA','SEREMBAN',6.20],['KLIA','SUNGAI BESI',5.90],['KLIA','SHAH ALAM',6.52],
           ['PUTRAJAYA','USJ',2.30],['PUTRAJAYA','SEAFIELD',2.70],['PUTRAJAYA','BANDAR SAUJANA PUTRA',1.50],['PUTRAJAYA','SUNGAI BESI',3.10]
@@ -1107,7 +1107,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.8.5';
+  const APP_VERSION = '6.8.6';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -1158,10 +1158,12 @@
     pickup: null,
     dropoff: null,
     vias: [],
+    viaSeq: 0,
     routes: [],
     selectedRouteIndex: 0,
     activeField: 'pickup',
-    lastCalc: null
+    lastCalc: null,
+    pendingConfirm: null
   };
 
   const $ = id => document.getElementById(id);
@@ -1173,8 +1175,13 @@
     pickupSug: $('pickup-suggestions'),
     dropoffSug: $('dropoff-suggestions'),
     viaList: $('via-list'),
+    addViaBtn: $('add-via-btn'),
     loading: $('loading-msg'),
     error: $('error-msg'),
+    confirmBar: $('inline-confirm-bar'),
+    confirmText: $('inline-confirm-text'),
+    confirmYes: $('inline-confirm-yes'),
+    confirmNo: $('inline-confirm-no'),
     status: $('route-status'),
     retryBtn: $('retry-route-btn'),
     routeBox: $('route-selector-container'),
@@ -1186,6 +1193,34 @@
 
   function rm(n) { return 'RM ' + Number(n || 0).toFixed(2); }
   function roundBy(val, unit) { return unit <= 0.01 ? Math.round(val * 100) / 100 : Math.round(val / unit) * unit; }
+  function escHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function showConfirm(message, onYes) {
+    el.confirmText.textContent = message;
+    state.pendingConfirm = onYes;
+    el.confirmBar.style.display = 'flex';
+  }
+  el.confirmYes.onclick = () => {
+    const fn = state.pendingConfirm;
+    state.pendingConfirm = null;
+    el.confirmBar.style.display = 'none';
+    if (fn) fn();
+  };
+  el.confirmNo.onclick = () => {
+    state.pendingConfirm = null;
+    el.confirmBar.style.display = 'none';
+  };
+
+  function flashCopied(btn, originalText) {
+    btn.classList.add('copied');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.textContent = originalText;
+    }, 1500);
+  }
 
   function loadSettings() {
     try {
@@ -1294,9 +1329,11 @@
         state.dropoff = point;
         el.dropoff.value = title;
       }
+      el.status.textContent = '';
       toggleClearBtns();
       if (state.pickup && state.dropoff) fetchRoutes();
     } catch {
+      el.status.textContent = '';
       showError('Unable to resolve street address for this pin.');
     }
   }
@@ -1322,13 +1359,14 @@
     }
   }
 
-  function bindAutocomplete(inputEl, sugEl, field) {
+  function bindAutocomplete(inputEl, sugEl, onSelect, onClear, onFocus) {
     let timer;
-    inputEl.addEventListener('focus', () => { state.activeField = field; });
+    if (onFocus) inputEl.addEventListener('focus', onFocus);
+    inputEl.addEventListener('keydown', e => {
+      if (e.key === 'Escape') sugEl.style.display = 'none';
+    });
     inputEl.addEventListener('input', () => {
-      toggleClearBtns();
-      if (field === 'pickup') state.pickup = null;
-      else state.dropoff = null;
+      if (onClear) onClear();
       clearTimeout(timer);
       timer = setTimeout(async () => {
         const items = await searchPlaces(inputEl.value);
@@ -1339,14 +1377,11 @@
           items.forEach(item => {
             const div = document.createElement('div');
             div.className = 'suggestion-item';
-            div.innerHTML = `<span class="suggestion-title">${item.title}</span><span class="suggestion-sub">${item.cat || 'Malaysia'}</span>`;
+            div.innerHTML = `<span class="suggestion-title">${escHtml(item.title)}</span><span class="suggestion-sub">${escHtml(item.cat || 'Malaysia')}</span>`;
             div.onclick = () => {
               inputEl.value = item.title;
               sugEl.style.display = 'none';
-              if (field === 'pickup') state.pickup = item;
-              else state.dropoff = item;
-              toggleClearBtns();
-              if (state.pickup && state.dropoff) fetchRoutes();
+              onSelect(item);
             };
             sugEl.appendChild(div);
           });
@@ -1359,8 +1394,20 @@
     });
   }
 
-  bindAutocomplete(el.pickup, el.pickupSug, 'pickup');
-  bindAutocomplete(el.dropoff, el.dropoffSug, 'dropoff');
+  bindAutocomplete(
+    el.pickup,
+    el.pickupSug,
+    item => { state.pickup = item; toggleClearBtns(); if (state.pickup && state.dropoff) fetchRoutes(); },
+    () => { state.pickup = null; toggleClearBtns(); },
+    () => { state.activeField = 'pickup'; }
+  );
+  bindAutocomplete(
+    el.dropoff,
+    el.dropoffSug,
+    item => { state.dropoff = item; toggleClearBtns(); if (state.pickup && state.dropoff) fetchRoutes(); },
+    () => { state.dropoff = null; toggleClearBtns(); },
+    () => { state.activeField = 'dropoff'; }
+  );
 
   el.clearPickup.onclick = () => { el.pickup.value = ''; state.pickup = null; toggleClearBtns(); el.resultCard.style.display = 'none'; el.routeBox.style.display = 'none'; };
   el.clearDropoff.onclick = () => { el.dropoff.value = ''; state.dropoff = null; toggleClearBtns(); el.resultCard.style.display = 'none'; el.routeBox.style.display = 'none'; };
@@ -1377,19 +1424,81 @@
     el.status.textContent = 'Getting current GPS address…';
     navigator.geolocation.getCurrentPosition(
       pos => reverseGeocode(pos.coords.latitude, pos.coords.longitude, 'pickup'),
-      () => showError('Could not retrieve current GPS location.')
+      () => {
+        el.status.textContent = '';
+        showError('Could not retrieve current GPS location.');
+      }
     );
   };
 
-  $('add-via-btn').onclick = () => {
+  function updateViaBadges() {
+    Array.from(el.viaList.children).forEach((row, i) => {
+      const badge = row.querySelector('.via-badge');
+      if (badge) badge.textContent = 'Stop ' + (i + 1);
+    });
+    el.addViaBtn.disabled = state.vias.length >= MAX_VIA_STOPS;
+  }
+
+  el.addViaBtn.onclick = () => {
     if (state.vias.length >= MAX_VIA_STOPS) return;
-    const idx = state.vias.length;
-    state.vias.push({ title: '', lat: null, lng: null });
+    const id = ++state.viaSeq;
+    const viaObj = { id, title: '', lat: null, lng: null };
+    state.vias.push(viaObj);
+
     const row = document.createElement('div');
     row.className = 'via-row';
-    row.innerHTML = `<span class="via-badge">Stop ${idx + 1}</span><div class="via-input-wrap"><input class="via-input" placeholder="Intermediate stop..."></div><button type="button" class="remove-via-btn">&times;</button>`;
-    row.querySelector('.remove-via-btn').onclick = () => { row.remove(); state.vias.splice(idx, 1); };
+    row.innerHTML = `
+      <span class="via-badge">Stop ${state.vias.length}</span>
+      <div class="via-input-wrap">
+        <input class="via-input" type="text" placeholder="Intermediate stop..." autocomplete="off">
+        <button type="button" class="via-clear-btn" title="Clear stop">&times;</button>
+        <div class="suggestions" role="listbox"></div>
+      </div>
+      <button type="button" class="remove-via-btn" title="Remove stop">&times;</button>
+    `;
+
+    const inputEl = row.querySelector('.via-input');
+    const clearBtn = row.querySelector('.via-clear-btn');
+    const sugEl = row.querySelector('.suggestions');
+
+    bindAutocomplete(
+      inputEl,
+      sugEl,
+      item => {
+        viaObj.title = item.title;
+        viaObj.lat = item.lat;
+        viaObj.lng = item.lng;
+        clearBtn.style.display = 'inline-flex';
+        if (state.pickup && state.dropoff) fetchRoutes();
+      },
+      () => {
+        viaObj.title = '';
+        viaObj.lat = null;
+        viaObj.lng = null;
+        clearBtn.style.display = inputEl.value ? 'inline-flex' : 'none';
+      }
+    );
+
+    clearBtn.onclick = () => {
+      inputEl.value = '';
+      viaObj.title = '';
+      viaObj.lat = null;
+      viaObj.lng = null;
+      clearBtn.style.display = 'none';
+      if (state.pickup && state.dropoff) fetchRoutes();
+    };
+
+    row.querySelector('.remove-via-btn').onclick = () => {
+      row.remove();
+      const idx = state.vias.findIndex(v => v.id === id);
+      if (idx !== -1) state.vias.splice(idx, 1);
+      updateViaBadges();
+      if (state.pickup && state.dropoff) fetchRoutes();
+    };
+
     el.viaList.appendChild(row);
+    updateViaBadges();
+    inputEl.focus();
   };
 
   function calcFare(distanceKm, tolls, pickupTitle, dropoffTitle) {
@@ -1422,7 +1531,9 @@
     try {
       const origin = `${state.pickup.lat},${state.pickup.lng}`;
       const dest = `${state.dropoff.lat},${state.dropoff.lng}`;
-      const url = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}&alternatives=3&return=summary,polyline&apiKey=${HERE_API_KEY}`;
+      const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
+      const viaParams = activeVias.map(v => `&via=${v.lat},${v.lng}`).join('');
+      const url = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}${viaParams}&alternatives=3&return=summary,polyline&apiKey=${HERE_API_KEY}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error('HERE Routing HTTP ' + res.status);
       const data = await res.json();
@@ -1491,6 +1602,11 @@
     });
   }
 
+  function makeSvgIcon(label, bg) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><circle cx="13" cy="13" r="11" fill="${bg}" stroke="#fff" stroke-width="2"/><text x="13" y="17" font-size="11" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle" fill="#fff">${label}</text></svg>`;
+    return new H.map.Icon(svg, { anchor: { x: 13, y: 13 } });
+  }
+
   function selectRoute(idx) {
     state.selectedRouteIndex = idx;
     const rt = state.routes[idx];
@@ -1524,7 +1640,7 @@
     $('toll-details-summary').textContent = `🛣️ Toll Sequence Along Route (${rt.tolls.length} charge${rt.tolls.length === 1 ? '' : 's'})`;
     const listEl = $('toll-breakdown-list');
     if (!rt.tolls.length) {
-      listEl.innerHTML = '<div class="toll-empty">No open-system tolls detected along this route.</div>';
+      listEl.innerHTML = '<div class="toll-empty">No tolls detected along this route.</div>';
     } else {
       let running = 0;
       listEl.innerHTML = rt.tolls.map((t, i) => {
@@ -1532,7 +1648,7 @@
         return `<div class="toll-step">
           <div class="toll-step-track"><span class="toll-step-num">${i + 1}</span><div class="toll-step-line"></div></div>
           <div class="toll-step-body">
-            <div><span class="toll-item-title">${t.name}</span><div class="toll-tags-row"><span class="toll-item-km">km ${t.atKm.toFixed(1)}</span><span class="toll-type-badge ${t.type === 'closed' ? 'closed' : ''}">${t.type}</span></div></div>
+            <div><span class="toll-item-title">${escHtml(t.name)}</span><div class="toll-tags-row"><span class="toll-item-km">km ${t.atKm.toFixed(1)}</span><span class="toll-type-badge ${t.type === 'closed' ? 'closed' : ''}">${escHtml(t.type)}</span></div></div>
             <div class="toll-item-right"><span class="toll-item-price">${rm(t.amount)}</span><span class="toll-item-cum">Cum: ${rm(running)}</span></div>
           </div>
         </div>`;
@@ -1544,7 +1660,17 @@
       const line = new H.geo.LineString();
       rt.points.forEach(p => line.pushLatLngAlt(p.lat, p.lng, 0));
       mapGroup.addObject(new H.map.Polyline(line, { style: { lineWidth: 5, strokeColor: '#8e24aa' } }));
-      map.getViewModel().setLookAtData({ bounds: mapGroup.getBoundingBox() });
+      if (state.pickup) {
+        mapGroup.addObject(new H.map.Marker({ lat: state.pickup.lat, lng: state.pickup.lng }, { icon: makeSvgIcon('A', '#2e7d32') }));
+      }
+      state.vias.filter(v => v.lat != null && v.lng != null).forEach((v, i) => {
+        mapGroup.addObject(new H.map.Marker({ lat: v.lat, lng: v.lng }, { icon: makeSvgIcon(String(i + 1), '#f57c00') }));
+      });
+      if (state.dropoff) {
+        mapGroup.addObject(new H.map.Marker({ lat: state.dropoff.lat, lng: state.dropoff.lng }, { icon: makeSvgIcon('B', '#c62828') }));
+      }
+      const bbox = mapGroup.getBoundingBox();
+      if (bbox) map.getViewModel().setLookAtData({ bounds: bbox, padding: { top: 24, right: 24, bottom: 24, left: 24 } });
     }
     state.lastCalc = rt;
   }
@@ -1559,12 +1685,20 @@ Distance: ${rt.distanceKm.toFixed(1)} km (~${rt.durationMin} mins)
 Estimated Fare: ${rm(rt.fare.customerTotal)} (Class 1 Tolls: ${rm(rt.fare.tollTotal)})`;
   }
 
-  $('copy-customer-btn').onclick = () => navigator.clipboard?.writeText(buildCustomerQuote());
-  $('share-btn').onclick = () => {
+  const copyCustBtn = $('copy-customer-btn');
+  const shareDriverBtn = $('share-btn');
+  copyCustBtn.onclick = async () => {
+    const txt = buildCustomerQuote();
+    if (!txt) return;
+    await navigator.clipboard?.writeText(txt);
+    flashCopied(copyCustBtn, '💬 Copy Customer Quote');
+  };
+  shareDriverBtn.onclick = async () => {
     const rt = state.lastCalc;
     if (!rt) return;
-    navigator.clipboard?.writeText(buildCustomerQuote() + `
+    await navigator.clipboard?.writeText(buildCustomerQuote() + `
 Driver Net Pocket: ${rm(rt.fare.driverPocket)}`);
+    flashCopied(shareDriverBtn, '📋 Copy Driver Log');
   };
   $('whatsapp-customer-btn').onclick = () => {
     const txt = buildCustomerQuote();
@@ -1604,16 +1738,20 @@ Driver Net Pocket: ${rm(rt.fare.driverPocket)}`);
   }
 
   $('save-settings-btn').onclick = () => {
+    const numVal = (id, fallback) => {
+      const v = $('setting-' + id).value;
+      return v === '' ? fallback : Number(v);
+    };
     saveSettings({
-      ratePerKm: Number($('setting-rate').value) || DEFAULT_SETTINGS.ratePerKm,
-      minimumFare: Number($('setting-minimum').value) || DEFAULT_SETTINGS.minimumFare,
-      urbanSurcharge: Number($('setting-urban').value) || 0,
-      hillSurcharge: Number($('setting-hill').value) || 0,
-      longHaulTriggerKm: Number($('setting-longhaul-km').value) || 0,
-      longHaulPercent: Number($('setting-longhaul-percent').value) || 0,
-      longHaulCap: Number($('setting-longhaul-cap').value) || 0,
-      adminPercent: Number($('setting-admin-percent').value) || 0,
-      adminMinimum: Number($('setting-admin-min').value) || 0,
+      ratePerKm: numVal('rate', DEFAULT_SETTINGS.ratePerKm),
+      minimumFare: numVal('minimum', DEFAULT_SETTINGS.minimumFare),
+      urbanSurcharge: numVal('urban', 0),
+      hillSurcharge: numVal('hill', 0),
+      longHaulTriggerKm: numVal('longhaul-km', 0),
+      longHaulPercent: numVal('longhaul-percent', 0),
+      longHaulCap: numVal('longhaul-cap', 0),
+      adminPercent: numVal('admin-percent', 0),
+      adminMinimum: numVal('admin-min', 0),
       roundingUnit: Number($('setting-rounding').value) || 1,
       includeTollsInQuote: $('setting-include-tolls').checked
     });
@@ -1623,8 +1761,17 @@ Driver Net Pocket: ${rm(rt.fare.driverPocket)}`);
       selectRoute(state.selectedRouteIndex);
     }
   };
-  $('reset-settings-btn').onclick = () => { saveSettings({ ...DEFAULT_SETTINGS }); populateSettingsForm(); };
-  $('clear-history-btn').onclick = () => saveSavedRoutes({ pinned: [], recent: [] });
+  $('reset-settings-btn').onclick = () => {
+    showConfirm('Restore all fare settings to defaults?', () => {
+      saveSettings({ ...DEFAULT_SETTINGS });
+      populateSettingsForm();
+    });
+  };
+  $('clear-history-btn').onclick = () => {
+    showConfirm('Clear all pinned and recent routes?', () => {
+      saveSavedRoutes({ pinned: [], recent: [] });
+    });
+  };
   $('export-backup-btn').onclick = () => {
     const blob = new Blob([JSON.stringify({ settings: state.settings, routes: loadSavedRoutes() }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
