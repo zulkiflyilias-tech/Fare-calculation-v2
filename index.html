@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#8e24aa">
-<meta name="description" content="Private Malaysian Class 1 Car transport fare estimator">
-<title>Rideshare MY Personal Edition v6.0.0</title>
+<meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with coordinate-free toll engine">
+<title>Rideshare MY Personal Edition v6.1.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -526,6 +526,48 @@
     font-size:11px;
     cursor:pointer;
   }
+  .settings-actions button.primary-btn {
+    background:var(--primary);
+    color:#fff;
+    border-color:var(--primary);
+    font-weight:650;
+  }
+  .toll-leg-list {
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    margin:8px 0;
+  }
+  .toll-leg-item {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    background:#f8f6fb;
+    border:1px solid #e6dff0;
+    border-radius:8px;
+    padding:7px 10px;
+    font-size:12px;
+  }
+  .toll-leg-meta {
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    min-width:0;
+  }
+  .toll-leg-title {
+    font-weight:650;
+    color:#212529;
+  }
+  .toll-leg-sub {
+    font-size:10px;
+    color:#666;
+  }
+  .toll-leg-amount {
+    font-weight:750;
+    color:var(--primary);
+    white-space:nowrap;
+  }
   .small-muted {
     font-size:10px;
     color:#888;
@@ -566,7 +608,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v6.0.0</span>
+      <span class="version">PERSONAL EDITION v6.1.0</span>
     </div>
 
     <!-- QUICK PINS, PRESETS & RECENT ROUTES -->
@@ -650,6 +692,10 @@
           <span>Transport fare (commissionable)</span>
           <span id="calc-transport-fare">RM 0.00</span>
         </div>
+        <div class="detail-row" id="toll-pass-through-row" style="display:none">
+          <span id="toll-pass-through-label">Tolls (pass-through, 0% comm.)</span>
+          <span id="calc-toll-total">RM 0.00</span>
+        </div>
         <div class="detail-row total-bold">
           <span>Exact calculated total</span>
           <span id="calc-grand" style="color:var(--primary-light)">RM 0.00</span>
@@ -685,6 +731,43 @@
         </button>
       </div>
     </section>
+
+    <!-- COORDINATE-FREE TOLL ENGINE PANEL -->
+    <details id="toll-engine-panel">
+      <summary>🛣️ Toll Engine (Class 1 · Coordinate-Free)</summary>
+      <p class="small-muted" id="toll-dataset-status" style="margin:2px 0 8px">
+        No toll dataset loaded yet. Load <code>toll-rates.json</code> to enable highway &amp; plaza lookups.
+      </p>
+      <div class="settings-actions" style="margin-bottom:8px">
+        <input type="file" id="toll-file-input" accept=".json,.txt" style="display:none">
+        <button id="load-toll-file-btn" class="primary-btn" type="button">Load toll-rates.json</button>
+        <button id="clear-toll-dataset-btn" type="button">Unload Dataset</button>
+        <button id="clear-toll-legs-btn" type="button">Clear Trip Tolls</button>
+      </div>
+
+      <div id="toll-builder" style="display:none">
+        <div class="settings-grid">
+          <label class="setting-field full-span">
+            Highway
+            <select class="setting-input" id="toll-highway-select"></select>
+          </label>
+          <label class="setting-field" id="toll-entry-wrap">
+            Entry / Plaza
+            <select class="setting-input" id="toll-entry-select"></select>
+          </label>
+          <label class="setting-field" id="toll-exit-wrap">
+            Exit Plaza
+            <select class="setting-input" id="toll-exit-select"></select>
+          </label>
+        </div>
+        <div class="settings-actions" style="align-items:center;justify-content:space-between">
+          <span id="toll-leg-preview" class="small-muted" style="font-weight:650;color:#4a148c">Est. leg toll: RM 0.00</span>
+          <button id="add-toll-leg-btn" class="primary-btn" type="button">+ Add Toll Leg</button>
+        </div>
+      </div>
+
+      <div id="toll-leg-list" class="toll-leg-list"></div>
+    </details>
 
     <!-- SETTINGS -->
     <details id="settings-panel">
@@ -746,7 +829,7 @@
         <button id="clear-history-btn" type="button">Clear saved routes</button>
       </div>
       <p class="small-muted">
-        Car-only mode. Settings and saved routes are stored locally on this device. Commission applies to transport fare.
+        Car-only mode. Settings, saved routes, and toll dataset are stored locally on this device. Commission applies only to transport fare (tolls are pass-through).
       </p>
     </details>
 
@@ -763,7 +846,7 @@
   /* =========================================================
      1. CONFIGURATION & PRESETS
      ========================================================= */
-  const APP_VERSION = '6.0.0';
+  const APP_VERSION = '6.1.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -782,6 +865,7 @@
 
   const SETTINGS_KEY = 'rideshareMY.settings';
   const ROUTES_STORAGE_KEY = 'rideshareMY.routes';
+  const TOLL_DATASET_KEY = 'rideshareMY.tollDataset';
   const MAX_PINNED_ROUTES = 6;
   const MAX_RECENT_ROUTES = 5;
   const MAX_VIA_STOPS = 5;
@@ -867,6 +951,7 @@
   let routeRequestId = 0;
   let routeDebounce = null;
   let latestCalculation = null;
+  let latestRouteData = null;
   let gpsAccuracy = null;
   let gpsRequestId = 0;
 
@@ -874,6 +959,360 @@
     pickup:{controller:null,sequence:0,timer:null},
     dropoff:{controller:null,sequence:0,timer:null}
   };
+
+  /* =========================================================
+     2B. COORDINATE-FREE TOLL ENGINE
+     ========================================================= */
+  function buildTollEngine(dataset) {
+    const norm = s => String(s || '').trim().toUpperCase().replace(/\s+/g,' ');
+    const highways = new Map();
+    const openCents = new Map();
+    const closedCents = new Map();
+    const byName = new Map();
+
+    for (const h of (dataset && Array.isArray(dataset.highways) ? dataset.highways : [])) {
+      const plazas = (h.plazas || []).map((p,index) => {
+        const name = Array.isArray(p) ? p[0] : String(p || '');
+        const rec = {
+          key:`${h.id}:${index}`,
+          highwayId:String(h.id),
+          short:h.short || String(h.id),
+          system:h.system,
+          index,
+          name,
+          normName:norm(name)
+        };
+        const list = byName.get(rec.normName) || [];
+        list.push(rec);
+        byName.set(rec.normName,list);
+        return rec;
+      });
+
+      highways.set(String(h.id),{
+        id:String(h.id),
+        name:h.name || h.short || String(h.id),
+        short:h.short || String(h.id),
+        operator:h.operator || '',
+        system:h.system === 'closed' ? 'closed' : 'open',
+        confidence:h.confidence || '',
+        plazas
+      });
+
+      for (const entry of (h.rates || [])) {
+        if (!Array.isArray(entry) || entry.length < 3) continue;
+        const [fromIdx,toIdx,rm] = entry;
+        if (h.system === 'open' && fromIdx === toIdx) {
+          openCents.set(`${h.id}:${fromIdx}`,toCents(rm));
+        } else {
+          closedCents.set(`${h.id}:${fromIdx}->${toIdx}`,toCents(rm));
+        }
+      }
+    }
+
+    function calcClosedLegCents(highwayId,entryIdx,exitIdx) {
+      const direct = closedCents.get(`${highwayId}:${entryIdx}->${exitIdx}`);
+      if (typeof direct === 'number') return {cents:direct,exact:true};
+      return {cents:0,exact:false};
+    }
+
+    function calcOpenPlazasCents(highwayId,plazaIndices) {
+      let totalCents = 0;
+      const missing = [];
+      for (const idx of plazaIndices) {
+        const v = openCents.get(`${highwayId}:${idx}`);
+        if (typeof v === 'number') totalCents += v;
+        else missing.push(idx);
+      }
+      return {cents:totalCents,missing};
+    }
+
+    function sumTripTollsCents(legs) {
+      let totalCents = 0;
+      const breakdown = [];
+      const warnings = [];
+
+      for (const leg of (legs || [])) {
+        const h = highways.get(String(leg.highwayId));
+        if (!h) {
+          warnings.push(`Unknown highwayId: ${leg.highwayId}`);
+          continue;
+        }
+        if (h.system === 'closed') {
+          const res = calcClosedLegCents(h.id,leg.entryIdx,leg.exitIdx);
+          totalCents += res.cents;
+          breakdown.push({
+            highwayId:h.id,
+            short:h.short,
+            system:'closed',
+            cents:res.cents,
+            exact:res.exact
+          });
+          if (!res.exact) warnings.push(`Missing OD rate for ${h.short} ${leg.entryIdx}->${leg.exitIdx}`);
+        } else {
+          const res = calcOpenPlazasCents(h.id,leg.plazaIndices || []);
+          totalCents += res.cents;
+          breakdown.push({
+            highwayId:h.id,
+            short:h.short,
+            system:'open',
+            cents:res.cents,
+            missing:res.missing
+          });
+          if (res.missing.length) warnings.push(`Missing open rates on ${h.short}: ${res.missing.join(',')}`);
+        }
+      }
+
+      return {totalCents,breakdown,warnings};
+    }
+
+    return {
+      meta:{
+        builtAt:dataset && dataset.builtAt ? dataset.builtAt : '',
+        class:dataset && dataset.class ? dataset.class : 1,
+        source:dataset && dataset.source ? dataset.source : ''
+      },
+      highways,
+      byName,
+      calcClosedLegCents,
+      calcOpenPlazasCents,
+      sumTripTollsCents
+    };
+  }
+
+  let tollEngine = null;
+  let tripTollLegs = [];
+  let tollLegCounter = 0;
+
+  function loadStoredTollDataset() {
+    try {
+      const raw = localStorage.getItem(TOLL_DATASET_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.highways) && parsed.highways.length) {
+        return buildTollEngine(parsed);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function persistTollDataset(dataset) {
+    try {
+      localStorage.setItem(TOLL_DATASET_KEY,JSON.stringify(dataset));
+      return true;
+    } catch (_) {
+      showError('Toll dataset loaded for this session (too large for browser localStorage).');
+      return false;
+    }
+  }
+
+  function getActiveTollSummary() {
+    if (!tollEngine || !tripTollLegs.length) {
+      return {totalCents:0,breakdown:[],warnings:[]};
+    }
+    return tollEngine.sumTripTollsCents(tripTollLegs);
+  }
+
+  function renderTollUI() {
+    const status = $('toll-dataset-status');
+    const builder = $('toll-builder');
+    const hwSelect = $('toll-highway-select');
+
+    if (!tollEngine || !tollEngine.highways.size) {
+      status.innerHTML = 'No toll dataset loaded yet. Load <code>toll-rates.json</code> to enable highway &amp; plaza lookups.';
+      builder.style.display = 'none';
+      renderTollLegList();
+      return;
+    }
+
+    const hwCount = tollEngine.highways.size;
+    const builtTag = tollEngine.meta.builtAt ? ` · built ${tollEngine.meta.builtAt}` : '';
+    status.textContent = `Loaded ${hwCount} highways (Class ${tollEngine.meta.class}${builtTag} · coordinate-free).`;
+    builder.style.display = 'block';
+
+    const prevHw = hwSelect.value;
+    hwSelect.innerHTML = '';
+    tollEngine.highways.forEach(h => {
+      const opt = document.createElement('option');
+      opt.value = h.id;
+      opt.textContent = `${h.short} (${h.system})`;
+      hwSelect.appendChild(opt);
+    });
+    if (prevHw && tollEngine.highways.has(prevHw)) hwSelect.value = prevHw;
+    renderTollPlazaSelects();
+    renderTollLegList();
+  }
+
+  function renderTollPlazaSelects() {
+    if (!tollEngine) return;
+    const hwId = $('toll-highway-select').value;
+    const h = tollEngine.highways.get(String(hwId));
+    const entrySel = $('toll-entry-select');
+    const exitSel = $('toll-exit-select');
+    const exitWrap = $('toll-exit-wrap');
+    const entryWrap = $('toll-entry-wrap');
+
+    entrySel.innerHTML = '';
+    exitSel.innerHTML = '';
+    if (!h) return;
+
+    h.plazas.forEach(p => {
+      const o1 = document.createElement('option');
+      o1.value = String(p.index);
+      o1.textContent = `${p.index}: ${p.name}`;
+      entrySel.appendChild(o1);
+
+      const o2 = document.createElement('option');
+      o2.value = String(p.index);
+      o2.textContent = `${p.index}: ${p.name}`;
+      exitSel.appendChild(o2);
+    });
+
+    if (h.system === 'closed') {
+      entryWrap.classList.remove('full-span');
+      exitWrap.style.display = 'flex';
+      if (exitSel.options.length > 1) exitSel.selectedIndex = 1;
+    } else {
+      entryWrap.classList.add('full-span');
+      exitWrap.style.display = 'none';
+    }
+    updateTollLegPreview();
+  }
+
+  function updateTollLegPreview() {
+    const preview = $('toll-leg-preview');
+    if (!tollEngine) {
+      preview.textContent = 'Est. leg toll: RM 0.00';
+      return;
+    }
+    const h = tollEngine.highways.get(String($('toll-highway-select').value));
+    if (!h) return;
+    const entryIdx = Number($('toll-entry-select').value);
+    const exitIdx = Number($('toll-exit-select').value);
+
+    if (h.system === 'closed') {
+      const res = tollEngine.calcClosedLegCents(h.id,entryIdx,exitIdx);
+      preview.textContent = res.exact
+        ? `OD Toll: ${moneyFromCents(res.cents)}`
+        : 'OD Toll: Not in table (check pair)';
+    } else {
+      const res = tollEngine.calcOpenPlazasCents(h.id,[entryIdx]);
+      preview.textContent = res.missing.length
+        ? 'Plaza Toll: Missing rate'
+        : `Plaza Toll: ${moneyFromCents(res.cents)}`;
+    }
+  }
+
+  function addSelectedTollLeg() {
+    if (!tollEngine) return;
+    const h = tollEngine.highways.get(String($('toll-highway-select').value));
+    if (!h) return;
+    const entryIdx = Number($('toll-entry-select').value);
+    const exitIdx = Number($('toll-exit-select').value);
+    const id = ++tollLegCounter;
+
+    if (h.system === 'closed') {
+      if (entryIdx === exitIdx) {
+        showError('Entry and exit plaza cannot be the same for a closed highway.');
+        return;
+      }
+      const pEntry = h.plazas[entryIdx] ? h.plazas[entryIdx].name : `#${entryIdx}`;
+      const pExit = h.plazas[exitIdx] ? h.plazas[exitIdx].name : `#${exitIdx}`;
+      tripTollLegs.push({
+        id,
+        highwayId:h.id,
+        short:h.short,
+        system:'closed',
+        entryIdx,
+        exitIdx,
+        label:`${pEntry} → ${pExit}`
+      });
+    } else {
+      const pName = h.plazas[entryIdx] ? h.plazas[entryIdx].name : `#${entryIdx}`;
+      tripTollLegs.push({
+        id,
+        highwayId:h.id,
+        short:h.short,
+        system:'open',
+        plazaIndices:[entryIdx],
+        label:`${pName}`
+      });
+    }
+
+    clearError();
+    renderTollLegList();
+    recalculateFareOnly();
+  }
+
+  function removeTollLeg(id) {
+    tripTollLegs = tripTollLegs.filter(l => l.id !== id);
+    renderTollLegList();
+    recalculateFareOnly();
+  }
+
+  function renderTollLegList() {
+    const list = $('toll-leg-list');
+    list.innerHTML = '';
+    if (!tripTollLegs.length) return;
+
+    tripTollLegs.forEach(leg => {
+      const row = document.createElement('div');
+      row.className = 'toll-leg-item';
+
+      const meta = document.createElement('div');
+      meta.className = 'toll-leg-meta';
+
+      const title = document.createElement('span');
+      title.className = 'toll-leg-title';
+      title.textContent = `${leg.short} (${leg.system})`;
+
+      const sub = document.createElement('span');
+      sub.className = 'toll-leg-sub';
+      sub.textContent = leg.label;
+
+      meta.appendChild(title);
+      meta.appendChild(sub);
+
+      let amountText = 'RM 0.00';
+      if (tollEngine) {
+        if (leg.system === 'closed') {
+          const r = tollEngine.calcClosedLegCents(leg.highwayId,leg.entryIdx,leg.exitIdx);
+          amountText = r.exact ? moneyFromCents(r.cents) : 'Missing';
+        } else {
+          const r = tollEngine.calcOpenPlazasCents(leg.highwayId,leg.plazaIndices || []);
+          amountText = r.missing.length ? 'Missing' : moneyFromCents(r.cents);
+        }
+      }
+
+      const rightWrap = document.createElement('div');
+      rightWrap.style.display = 'flex';
+      rightWrap.style.alignItems = 'center';
+      rightWrap.style.gap = '6px';
+
+      const amt = document.createElement('span');
+      amt.className = 'toll-leg-amount';
+      amt.textContent = amountText;
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'remove-via-btn';
+      del.title = 'Remove toll leg';
+      del.textContent = '×';
+      del.addEventListener('click',() => removeTollLeg(leg.id));
+
+      rightWrap.appendChild(amt);
+      rightWrap.appendChild(del);
+
+      row.appendChild(meta);
+      row.appendChild(rightWrap);
+      list.appendChild(row);
+    });
+  }
+
+  function recalculateFareOnly() {
+    if (latestRouteData) {
+      latestCalculation = processCalculations(latestRouteData);
+    }
+  }
 
   /* =========================================================
      3. SETTINGS & ROUTE HISTORY STORAGE
@@ -1295,6 +1734,7 @@
       clearRouteObjects();
       $('result-card').style.display = 'none';
       latestCalculation = null;
+      latestRouteData = null;
       setRouteStatus('');
     }
   }
@@ -1786,7 +2226,6 @@
     }
   }
 
-
   /* =========================================================
      11. ROUTE CALCULATION (HERE ROUTING API v8 · CAR ONLY)
      ========================================================= */
@@ -1910,11 +2349,12 @@
       }
     }
 
-    const calculation = processCalculations({
+    latestRouteData = {
       distance:distanceKm,
       duration:durationMins,
       sectionsCount:sections.length
-    });
+    };
+    const calculation = processCalculations(latestRouteData);
 
     latestCalculation = calculation;
     recordRecentRoute();
@@ -1949,7 +2389,10 @@
     const minimumFareCents = toCents(settings.minimumFare);
     const transportFareCents = Math.max(minimumFareCents,transportSubtotalCents);
 
-    const exactTotalCents = transportFareCents;
+    const tollSummary = getActiveTollSummary();
+    const tollTotalCents = tollSummary.totalCents;
+
+    const exactTotalCents = transportFareCents + tollTotalCents;
     const customerTotalCents = roundCentsToUnit(exactTotalCents,settings.roundingUnit);
 
     const adminThresholdCents = toCents(settings.adminFlatThreshold);
@@ -1969,6 +2412,8 @@
     $('hill-surcharge-row').style.display = hillSurchargeCents > 0 ? 'flex' : 'none';
     $('hill-surcharge-label').textContent = highlandZone ? `Highland surcharge (${highlandZone.name})` : 'Highland surcharge';
     $('long-haul-incentive-row').style.display = longHaulIncentiveCents > 0 ? 'flex' : 'none';
+    $('toll-pass-through-row').style.display = tollTotalCents > 0 ? 'flex' : 'none';
+    $('toll-pass-through-label').textContent = `Tolls (${tripTollLegs.length} leg${tripTollLegs.length === 1 ? '' : 's'}, pass-through)`;
     $('admin-deduction-row').style.display = adminDeductionCents > 0 ? 'flex' : 'none';
 
     $('total-fare').textContent = moneyFromCents(customerTotalCents);
@@ -1979,6 +2424,7 @@
     $('calc-hill-surcharge').textContent = moneyFromCents(hillSurchargeCents);
     $('calc-long-haul-incentive').textContent = moneyFromCents(longHaulIncentiveCents);
     $('calc-transport-fare').textContent = moneyFromCents(transportFareCents);
+    $('calc-toll-total').textContent = moneyFromCents(tollTotalCents);
     $('calc-grand').textContent = moneyFromCents(exactTotalCents);
     $('calc-customer-total').textContent = moneyFromCents(customerTotalCents);
     $('calc-deduction').textContent = `-${moneyFromCents(adminDeductionCents)}`;
@@ -1989,6 +2435,7 @@
       `Minimum transport fare: ${money(settings.minimumFare)}. ` +
       `Admin commission: ${settings.adminPercent}% of transport fare, ` +
       `or ${money(settings.adminMinimum)} below ${money(settings.adminFlatThreshold)}. ` +
+      `Tolls (0% commission): ${moneyFromCents(tollTotalCents)}. ` +
       `Rounding adjustment: ${moneyFromCents(roundingAdjustmentCents)}.`;
 
     $('result-card').style.display = 'block';
@@ -2008,6 +2455,8 @@
       longHaulIncentive:fromCents(longHaulIncentiveCents),
       transportSubtotal:fromCents(transportSubtotalCents),
       transportFare:fromCents(transportFareCents),
+      tollTotal:fromCents(tollTotalCents),
+      tollLegs:tripTollLegs.map(l => `${l.short}: ${l.label}`),
       exactTotal:fromCents(exactTotalCents),
       customerTotal:fromCents(customerTotalCents),
       roundingAdjustment:fromCents(roundingAdjustmentCents),
@@ -2048,6 +2497,9 @@
     }
     lines.push(`To: ${data.dropoff}`);
     lines.push(`Est. Distance: ${data.distance.toFixed(1)} km (~${formatDuration(data.duration)})`);
+    if (data.tollTotal > 0) {
+      lines.push(`Est. Tolls (included): ${money(data.tollTotal)}`);
+    }
     lines.push(`*Total Fare: ${money(data.customerTotal)}*`);
     lines.push('_Cashless (TnG eWallet / DuitNow QR) preferred._');
     return lines.join('\n');
@@ -2075,6 +2527,12 @@
       `Long-haul contribution: ${money(data.longHaulIncentive)}`,
       `Transport subtotal: ${money(data.transportSubtotal)}`,
       `Minimum-adjusted transport fare: ${money(data.transportFare)}`,
+      `Tolls (pass-through): ${money(data.tollTotal)}`
+    );
+    if (data.tollLegs && data.tollLegs.length) {
+      data.tollLegs.forEach(l => lines.push(`  • ${l}`));
+    }
+    lines.push(
       '------------------------------------------------',
       `Exact total: ${money(data.exactTotal)}`,
       `Rounding adjustment: ${money(data.roundingAdjustment)}`,
@@ -2206,6 +2664,50 @@
     );
     $('whatsapp-customer-btn').addEventListener('click',sendCustomerWhatsApp);
 
+    // Toll Engine events
+    $('load-toll-file-btn').addEventListener('click',() => $('toll-file-input').click());
+    $('toll-file-input').addEventListener('change',async event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (!parsed || !Array.isArray(parsed.highways)) {
+          throw new Error('Invalid toll dataset JSON (missing highways array).');
+        }
+        tollEngine = buildTollEngine(parsed);
+        persistTollDataset(parsed);
+        renderTollUI();
+        recalculateFareOnly();
+        clearError();
+        setRouteStatus(`Toll engine loaded: ${tollEngine.highways.size} highways.`);
+      } catch(err) {
+        showError(`Failed to load toll dataset: ${err.message}`);
+      } finally {
+        event.target.value = '';
+      }
+    });
+
+    $('clear-toll-dataset-btn').addEventListener('click',() => {
+      localStorage.removeItem(TOLL_DATASET_KEY);
+      tollEngine = null;
+      tripTollLegs = [];
+      renderTollUI();
+      recalculateFareOnly();
+      setRouteStatus('Toll dataset unloaded.');
+    });
+
+    $('clear-toll-legs-btn').addEventListener('click',() => {
+      tripTollLegs = [];
+      renderTollLegList();
+      recalculateFareOnly();
+    });
+
+    $('toll-highway-select').addEventListener('change',renderTollPlazaSelects);
+    $('toll-entry-select').addEventListener('change',updateTollLegPreview);
+    $('toll-exit-select').addEventListener('change',updateTollLegPreview);
+    $('add-toll-leg-btn').addEventListener('click',addSelectedTollLeg);
+
     $('save-settings-btn').addEventListener('click',() => {
       try {
         const next = readSettingsForm();
@@ -2245,6 +2747,8 @@
     populateSettingsForm();
     renderQuickBar();
     updateAddStopButton();
+    tollEngine = loadStoredTollDataset();
+    renderTollUI();
     bindEvents();
     initMap();
     if (!isApiKeyConfigured()) {
