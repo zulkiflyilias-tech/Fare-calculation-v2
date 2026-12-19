@@ -890,6 +890,7 @@
         id: "1",
         short: "PLUS",
         system: "closed",
+        radiusKm: 0.45,
         plazas: [
           ["ALOR PONGSU", 100.594589, 5.068439],
           ["ALOR SETAR (S)", 100.37394, 6.082455],
@@ -976,9 +977,9 @@
           ["USJ", 101.579124, 3.025489],
           ["YONG PENG (S)", 103.078484, 1.998226],
           ["YONG PENG (U)", 103.046234, 2.002915],
-          ["BANDAR CASSIA (PLAZA A BCS)", null, null],
-          ["BANDAR CASSIA (PLAZA C BCS)", null, null],
-          ["BATU KAWAN", null, null],
+          ["BANDAR CASSIA (PLAZA A BCS)", 100.4352, 5.2422],
+          ["BANDAR CASSIA (PLAZA C BCS)", 100.4398, 5.2448],
+          ["BATU KAWAN", 100.4455, 5.2528],
           ["NILAI (U)", null, null]
         ],
         rates: [
@@ -2583,6 +2584,19 @@
       cumDists.push(cumKm);
     }
 
+    // Detect if the route starts north via Guthrie Corridor (Bukit Jelutong -> Elmina -> Lagong)
+    const guthrieHw = TOLL_RATES.highways.find(h => h.short === 'GUTHRIE');
+    let guthrieLagongAtKm = null;
+    if (guthrieHw) {
+      const lagong = guthrieHw.plazas.find(p => p[0] === 'LAGONG');
+      if (lagong) {
+        const { bestDist, bestOffset } = findClosestOnPolyline({ lat: lagong[2], lng: lagong[1] }, points, cumDists);
+        if (bestDist <= (guthrieHw.radiusKm || 0.25)) {
+          guthrieLagongAtKm = bestOffset;
+        }
+      }
+    }
+
     for (const hw of TOLL_RATES.highways) {
       if (hw.system === 'closed') {
         const hits = [];
@@ -2591,6 +2605,10 @@
           if (lat == null || lng == null) continue;
           const { bestDist, bestOffset } = findClosestOnPolyline({ lat, lng }, points, cumDists);
           if (bestDist <= (hw.radiusKm || 0.35)) {
+            // Skip false-positive PLUS hits near the start of a Guthrie-northbound route
+            if (hw.short === 'PLUS' && guthrieLagongAtKm != null && bestOffset < guthrieLagongAtKm) {
+              continue;
+            }
             hits.push({ name, atKm: bestOffset, dist: bestDist });
           }
         }
