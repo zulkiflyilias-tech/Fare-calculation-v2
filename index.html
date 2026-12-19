@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.8.6</title>
+<title>Rideshare MY Personal Edition v6.9.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -656,6 +656,47 @@
     cursor:pointer;
   }
   .small-muted {font-size:10px;color:#888;line-height:1.5;flex-shrink:0}
+  .chip-wrap {
+    display:inline-flex;
+    align-items:center;
+    border:1px solid var(--border);
+    background:#f5f3f7;
+    border-radius:16px;
+    overflow:hidden;
+    flex-shrink:0;
+  }
+  .chip-wrap.recent {background:#f1f3f5}
+  .chip-wrap .chip-btn {
+    border:none;
+    border-radius:0;
+    background:transparent;
+    padding-right:8px;
+  }
+  .chip-unpin {
+    border:0;
+    background:transparent;
+    color:#8e8e93;
+    font-size:13px;
+    font-weight:700;
+    padding:4px 8px 4px 2px;
+    cursor:pointer;
+    line-height:1;
+  }
+  .chip-unpin:hover {color:var(--danger)}
+  .route-badge-shortest {
+    background:#e8f5e9;
+    color:#1b5e20;
+    font-size:10px;
+    font-weight:750;
+    padding:1px 6px;
+    border-radius:4px;
+  }
+  .fare-policy-note-box {
+    font-size:10px;
+    color:#aeb0b5;
+    line-height:1.45;
+    margin:4px 0 7px;
+  }
   @media(min-width:768px) {
     #container {flex-direction:row-reverse}
     #map {height:100%;min-height:0;flex:1}
@@ -687,7 +728,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.8.6</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.0</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -763,7 +804,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.8.6 TollGuru-audited). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.0 TollGuru-audited). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -840,7 +881,7 @@
 <script id="my-tolls-dataset">
 (function(global) {
   'use strict';
-  // Unified Malaysian Class 1 Toll Dataset (v6.8.6 Forensic Audit Corrections)
+  // Unified Malaysian Class 1 Toll Dataset (v6.9.0 Forensic Audit Corrections)
   // - Fixed PLUS HUTAN KAMPONG -> HUTAN KAMPUNG typo in ALOR SETAR (S)/(U) rates (prevented silent fallback)
   // - Retains v6.8.5 fixes: PLUS SETIA ALAM <-> JURU RM 37.06, JPP RM 5.74, open radius 0.25 km, GENTING-LCSB singleChargePerTrip
   const TOLL_RATES = {
@@ -1044,23 +1085,35 @@
             if (d < bestDist) { bestDist = d; bestOffset = cumDists[i]; }
           }
           if (bestDist <= 0.35) {
-            hits.push({ name, atKm: bestOffset });
+            hits.push({ name, atKm: bestOffset, dist: bestDist });
           }
         }
         hits.sort((a, b) => a.atKm - b.atKm);
-        if (hits.length >= 2) {
-          const entry = hits[0];
-          const exit = hits[hits.length - 1];
+        // Deduplicate closely spaced parallel plazas (e.g. (U)/(S)) keeping closest match
+        const cleanHits = [];
+        for (const h of hits) {
+          const prev = cleanHits[cleanHits.length - 1];
+          if (prev && Math.abs(h.atKm - prev.atKm) < 1.2) {
+            if (h.dist < prev.dist) cleanHits[cleanHits.length - 1] = h;
+          } else {
+            cleanHits.push(h);
+          }
+        }
+        if (cleanHits.length >= 2) {
+          const entry = cleanHits[0];
+          const exit = cleanHits[cleanHits.length - 1];
           if (entry.name !== exit.name) {
             const rateRow = (hw.rates || []).find(r =>
               (r[0] === entry.name && r[1] === exit.name) ||
               (r[0] === exit.name && r[1] === entry.name)
             );
+            const estimated = !rateRow;
             const amount = rateRow ? Number(rateRow[2]) : Number(((exit.atKm - entry.atKm) * 0.136).toFixed(2));
             found.push({
-              name: entry.name + ' → ' + exit.name + ' (' + hw.short + ')',
+              name: entry.name + ' → ' + exit.name + ' (' + hw.short + (estimated ? ' ~est' : '') + ')',
               system: hw.short,
               type: 'closed',
+              estimated,
               amount: Math.max(0.50, amount),
               atKm: exit.atKm
             });
@@ -1107,7 +1160,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.8.6';
+  const APP_VERSION = '6.9.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -1257,26 +1310,77 @@
     renderQuickBar();
   }
 
+  function copyTextSafe(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch {}
+    document.body.removeChild(ta);
+  }
+
+  function syncInputStates() {
+    el.pickup.classList.toggle('unconfirmed', Boolean(el.pickup.value.trim()) && !state.pickup);
+    el.dropoff.classList.toggle('unconfirmed', Boolean(el.dropoff.value.trim()) && !state.dropoff);
+  }
+
   function renderQuickBar() {
     const data = loadSavedRoutes();
-    const all = [...(data.pinned || []).map(r => ({ ...r, pinned: true })), ...(data.recent || []).map(r => ({ ...r, pinned: false }))];
+    const all = [
+      ...(data.pinned || []).map((r, i) => ({ ...r, pinned: true, pinIdx: i })),
+      ...(data.recent || []).map(r => ({ ...r, pinned: false }))
+    ];
     if (!all.length) { el.quickBar.style.display = 'none'; return; }
     el.quickBar.style.display = 'flex';
     el.quickBar.innerHTML = '';
     all.forEach(item => {
+      const wrap = document.createElement('div');
+      wrap.className = 'chip-wrap' + (item.pinned ? '' : ' recent');
+
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'chip-btn' + (item.pinned ? '' : ' recent');
-      b.textContent = (item.pinned ? '📌 ' : '↺ ') + (item.label || ((item.pickup?.title || 'Pickup').split(',')[0] + ' → ' + (item.dropoff?.title || 'Drop-off').split(',')[0]));
+      b.className = 'chip-btn';
+      const defaultTitle = (item.pickup?.title || 'Pickup').split(',')[0] + ' → ' + (item.dropoff?.title || 'Drop-off').split(',')[0];
+      b.textContent = (item.pinned ? '📌 ' : '↺ ') + (item.label || defaultTitle);
       b.onclick = () => {
         state.pickup = item.pickup;
         state.dropoff = item.dropoff;
         el.pickup.value = item.pickup.title;
         el.dropoff.value = item.dropoff.title;
+        clearAllVias();
+        if (Array.isArray(item.vias)) {
+          item.vias.forEach(v => addViaStop(v));
+        }
         toggleClearBtns();
+        syncInputStates();
         fetchRoutes();
       };
-      el.quickBar.appendChild(b);
+      wrap.appendChild(b);
+
+      if (item.pinned) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'chip-unpin';
+        del.title = 'Remove pinned route';
+        del.setAttribute('aria-label', 'Remove pinned route');
+        del.innerHTML = '&times;';
+        del.onclick = e => {
+          e.stopPropagation();
+          const cur = loadSavedRoutes();
+          cur.pinned.splice(item.pinIdx, 1);
+          saveSavedRoutes(cur);
+        };
+        wrap.appendChild(del);
+      }
+      el.quickBar.appendChild(wrap);
     });
   }
 
@@ -1331,6 +1435,7 @@
       }
       el.status.textContent = '';
       toggleClearBtns();
+      syncInputStates();
       if (state.pickup && state.dropoff) fetchRoutes();
     } catch {
       el.status.textContent = '';
@@ -1361,15 +1466,61 @@
 
   function bindAutocomplete(inputEl, sugEl, onSelect, onClear, onFocus) {
     let timer;
+    let currentItems = [];
+    let activeIdx = -1;
+
+    function highlightItem(idx) {
+      const nodes = sugEl.querySelectorAll('.suggestion-item');
+      nodes.forEach((n, i) => n.classList.toggle('active-item', i === idx));
+    }
+
+    function chooseItem(item) {
+      inputEl.value = item.title;
+      sugEl.style.display = 'none';
+      activeIdx = -1;
+      onSelect(item);
+      syncInputStates();
+    }
+
     if (onFocus) inputEl.addEventListener('focus', onFocus);
-    inputEl.addEventListener('keydown', e => {
-      if (e.key === 'Escape') sugEl.style.display = 'none';
+    inputEl.addEventListener('keydown', async e => {
+      const nodes = sugEl.querySelectorAll('.suggestion-item');
+      if (e.key === 'ArrowDown' && nodes.length) {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % nodes.length;
+        highlightItem(activeIdx);
+      } else if (e.key === 'ArrowUp' && nodes.length) {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + nodes.length) % nodes.length;
+        highlightItem(activeIdx);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (activeIdx >= 0 && currentItems[activeIdx]) {
+          chooseItem(currentItems[activeIdx]);
+        } else if (currentItems[0]) {
+          chooseItem(currentItems[0]);
+        } else if (inputEl.value.trim().length >= 2) {
+          const quick = await searchPlaces(inputEl.value);
+          if (quick[0]) chooseItem(quick[0]);
+        }
+      } else if (e.key === 'Escape') {
+        sugEl.style.display = 'none';
+        activeIdx = -1;
+      }
     });
     inputEl.addEventListener('input', () => {
       if (onClear) onClear();
+      syncInputStates();
       clearTimeout(timer);
+      if (!inputEl.value.trim()) {
+        sugEl.style.display = 'none';
+        currentItems = [];
+        return;
+      }
       timer = setTimeout(async () => {
         const items = await searchPlaces(inputEl.value);
+        currentItems = items;
+        activeIdx = -1;
         sugEl.innerHTML = '';
         if (!items.length) {
           sugEl.innerHTML = '<div class="suggestion-empty">No matching places found.</div>';
@@ -1378,11 +1529,7 @@
             const div = document.createElement('div');
             div.className = 'suggestion-item';
             div.innerHTML = `<span class="suggestion-title">${escHtml(item.title)}</span><span class="suggestion-sub">${escHtml(item.cat || 'Malaysia')}</span>`;
-            div.onclick = () => {
-              inputEl.value = item.title;
-              sugEl.style.display = 'none';
-              onSelect(item);
-            };
+            div.onclick = () => chooseItem(item);
             sugEl.appendChild(div);
           });
         }
@@ -1409,13 +1556,14 @@
     () => { state.activeField = 'dropoff'; }
   );
 
-  el.clearPickup.onclick = () => { el.pickup.value = ''; state.pickup = null; toggleClearBtns(); el.resultCard.style.display = 'none'; el.routeBox.style.display = 'none'; };
-  el.clearDropoff.onclick = () => { el.dropoff.value = ''; state.dropoff = null; toggleClearBtns(); el.resultCard.style.display = 'none'; el.routeBox.style.display = 'none'; };
+  el.clearPickup.onclick = () => { el.pickup.value = ''; state.pickup = null; toggleClearBtns(); syncInputStates(); el.resultCard.style.display = 'none'; el.routeBox.style.display = 'none'; };
+  el.clearDropoff.onclick = () => { el.dropoff.value = ''; state.dropoff = null; toggleClearBtns(); syncInputStates(); el.resultCard.style.display = 'none'; el.routeBox.style.display = 'none'; };
 
   $('swap-locations-btn').onclick = () => {
     const tmpP = state.pickup; state.pickup = state.dropoff; state.dropoff = tmpP;
     const tmpV = el.pickup.value; el.pickup.value = el.dropoff.value; el.dropoff.value = tmpV;
     toggleClearBtns();
+    syncInputStates();
     if (state.pickup && state.dropoff) fetchRoutes();
   };
 
@@ -1439,10 +1587,21 @@
     el.addViaBtn.disabled = state.vias.length >= MAX_VIA_STOPS;
   }
 
-  el.addViaBtn.onclick = () => {
+  function clearAllVias() {
+    el.viaList.innerHTML = '';
+    state.vias = [];
+    updateViaBadges();
+  }
+
+  function addViaStop(prefill) {
     if (state.vias.length >= MAX_VIA_STOPS) return;
     const id = ++state.viaSeq;
-    const viaObj = { id, title: '', lat: null, lng: null };
+    const viaObj = {
+      id,
+      title: prefill?.title || '',
+      lat: prefill?.lat ?? null,
+      lng: prefill?.lng ?? null
+    };
     state.vias.push(viaObj);
 
     const row = document.createElement('div');
@@ -1450,7 +1609,7 @@
     row.innerHTML = `
       <span class="via-badge">Stop ${state.vias.length}</span>
       <div class="via-input-wrap">
-        <input class="via-input" type="text" placeholder="Intermediate stop..." autocomplete="off">
+        <input class="via-input" type="text" placeholder="Intermediate stop..." autocomplete="off" enterkeyhint="search">
         <button type="button" class="via-clear-btn" title="Clear stop">&times;</button>
         <div class="suggestions" role="listbox"></div>
       </div>
@@ -1461,6 +1620,11 @@
     const clearBtn = row.querySelector('.via-clear-btn');
     const sugEl = row.querySelector('.suggestions');
 
+    if (viaObj.title) {
+      inputEl.value = viaObj.title;
+      clearBtn.style.display = 'inline-flex';
+    }
+
     bindAutocomplete(
       inputEl,
       sugEl,
@@ -1469,6 +1633,7 @@
         viaObj.lat = item.lat;
         viaObj.lng = item.lng;
         clearBtn.style.display = 'inline-flex';
+        inputEl.classList.remove('unconfirmed');
         if (state.pickup && state.dropoff) fetchRoutes();
       },
       () => {
@@ -1476,6 +1641,7 @@
         viaObj.lat = null;
         viaObj.lng = null;
         clearBtn.style.display = inputEl.value ? 'inline-flex' : 'none';
+        inputEl.classList.toggle('unconfirmed', Boolean(inputEl.value.trim()));
       }
     );
 
@@ -1485,6 +1651,7 @@
       viaObj.lat = null;
       viaObj.lng = null;
       clearBtn.style.display = 'none';
+      inputEl.classList.remove('unconfirmed');
       if (state.pickup && state.dropoff) fetchRoutes();
     };
 
@@ -1498,8 +1665,10 @@
 
     el.viaList.appendChild(row);
     updateViaBadges();
-    inputEl.focus();
-  };
+    if (!prefill) inputEl.focus();
+  }
+
+  el.addViaBtn.onclick = () => addViaStop(null);
 
   function calcFare(distanceKm, tolls, pickupTitle, dropoffTitle) {
     const s = state.settings;
@@ -1566,7 +1735,8 @@
       selectRoute(0);
 
       const saved = loadSavedRoutes();
-      const recentEntry = { pickup: state.pickup, dropoff: state.dropoff };
+      const validVias = activeVias.map(v => ({ title: v.title, lat: v.lat, lng: v.lng }));
+      const recentEntry = { pickup: state.pickup, dropoff: state.dropoff, vias: validVias };
       saved.recent = [recentEntry, ...(saved.recent || []).filter(r => isValidRouteItem(r) && (r.pickup.title !== state.pickup.title || r.dropoff.title !== state.dropoff.title))].slice(0, MAX_RECENT_ROUTES);
       saveSavedRoutes(saved);
     } catch (err) {
@@ -1585,12 +1755,15 @@
     el.routeBox.style.display = state.routes.length ? 'flex' : 'none';
 
     state.routes.forEach((rt, idx) => {
+      const systems = [...new Set(rt.tolls.map(t => t.system))];
+      const viaCorridor = systems.length ? 'via ' + systems.join(' · ') : 'Toll-free / local roads';
+      const shortestBadge = idx === 0 ? '<span class="route-badge-shortest">Shortest</span>' : '';
       const card = document.createElement('div');
       card.className = 'route-option-card' + (idx === state.selectedRouteIndex ? ' selected' : '');
       card.innerHTML = `
         <div class="route-opt-left">
-          <div class="route-opt-title">Option ${idx + 1} · ${rt.distanceKm.toFixed(1)} km</div>
-          <div class="route-opt-corridor">${rt.durationMin} mins</div>
+          <div class="route-opt-title">Option ${idx + 1} · ${rt.distanceKm.toFixed(1)} km ${shortestBadge}</div>
+          <div class="route-opt-corridor">~${rt.durationMin} mins · ${escHtml(viaCorridor)}</div>
         </div>
         <div class="route-opt-right">
           <span class="route-opt-fare">${rm(rt.fare.customerTotal)}</span>
@@ -1636,6 +1809,8 @@
     $('driver-toll-outlay').textContent = '-' + rm(rt.fare.tollTotal);
     $('driver-net-fare').textContent = rm(rt.fare.driverGross);
     $('driver-net-pocket').textContent = rm(rt.fare.driverPocket);
+    const s = state.settings;
+    $('fare-policy-note').textContent = `Rate: RM ${Number(s.ratePerKm).toFixed(2)}/km (min RM ${Number(s.minimumFare).toFixed(2)}) · Comm: ${s.adminPercent}% (min RM ${Number(s.adminMinimum).toFixed(2)}) on transport fare only · Tolls: ${s.includeTollsInQuote ? 'Included in customer quote' : 'Excluded (billed separately)'}.`;
 
     $('toll-details-summary').textContent = `🛣️ Toll Sequence Along Route (${rt.tolls.length} charge${rt.tolls.length === 1 ? '' : 's'})`;
     const listEl = $('toll-breakdown-list');
@@ -1678,11 +1853,18 @@
   function buildCustomerQuote() {
     const rt = state.lastCalc;
     if (!rt) return '';
+    const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
+    const viaLines = activeVias.length
+      ? '\nStops: ' + activeVias.map((v, i) => `(${i + 1}) ${v.title.split(',')[0]}`).join(' → ')
+      : '';
+    const tollNote = state.settings.includeTollsInQuote
+      ? `incl. Class 1 Tolls: ${rm(rt.fare.tollTotal)}`
+      : `excl. Class 1 Tolls: ${rm(rt.fare.tollTotal)}`;
     return `Rideshare MY Quote
-From: ${state.pickup.title}
+From: ${state.pickup.title}${viaLines}
 To: ${state.dropoff.title}
 Distance: ${rt.distanceKm.toFixed(1)} km (~${rt.durationMin} mins)
-Estimated Fare: ${rm(rt.fare.customerTotal)} (Class 1 Tolls: ${rm(rt.fare.tollTotal)})`;
+Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
   }
 
   const copyCustBtn = $('copy-customer-btn');
@@ -1690,14 +1872,16 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (Class 1 Tolls: ${rm(rt.fare.tollTo
   copyCustBtn.onclick = async () => {
     const txt = buildCustomerQuote();
     if (!txt) return;
-    await navigator.clipboard?.writeText(txt);
+    await copyTextSafe(txt);
     flashCopied(copyCustBtn, '💬 Copy Customer Quote');
   };
   shareDriverBtn.onclick = async () => {
     const rt = state.lastCalc;
     if (!rt) return;
-    await navigator.clipboard?.writeText(buildCustomerQuote() + `
-Driver Net Pocket: ${rm(rt.fare.driverPocket)}`);
+    const tollBreakdown = rt.tolls.length
+      ? '\nTolls: ' + rt.tolls.map(t => `${t.name} ${rm(t.amount)}`).join(', ')
+      : '';
+    await copyTextSafe(buildCustomerQuote() + tollBreakdown + `\nDriver Net Pocket: ${rm(rt.fare.driverPocket)}`);
     flashCopied(shareDriverBtn, '📋 Copy Driver Log');
   };
   $('whatsapp-customer-btn').onclick = () => {
@@ -1716,7 +1900,8 @@ Driver Net Pocket: ${rm(rt.fare.driverPocket)}`);
   $('pin-inline-save').onclick = () => {
     const label = $('pin-label-input').value.trim();
     const saved = loadSavedRoutes();
-    saved.pinned = [{ label, pickup: state.pickup, dropoff: state.dropoff }, ...(saved.pinned || [])].slice(0, MAX_PINNED_ROUTES);
+    const validVias = state.vias.filter(v => v.lat != null && v.lng != null).map(v => ({ title: v.title, lat: v.lat, lng: v.lng }));
+    saved.pinned = [{ label, pickup: state.pickup, dropoff: state.dropoff, vias: validVias }, ...(saved.pinned || [])].slice(0, MAX_PINNED_ROUTES);
     saveSavedRoutes(saved);
     $('pin-inline-bar').style.display = 'none';
   };
