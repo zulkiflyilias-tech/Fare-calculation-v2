@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.9.4</title>
+<title>Rideshare MY Personal Edition v6.9.5</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -728,7 +728,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.4</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.5</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -804,7 +804,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.4). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.5). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -983,19 +983,22 @@
         id: '3',
         short: 'LPT1/LPT2',
         system: 'closed',
+        radiusKm: 1.5,
         plazas: [
           ['KARAK',102.04312,3.41215],['LANCHANG',102.18124,3.45812],['TEMERLOH',102.41982,3.45123],
           ['CHENOR',102.59312,3.52412],['MARAN',102.77124,3.58912],['SRI JAYA',102.88214,3.67123],
-          ['GAMBANG',103.10124,3.70412],['KUANTAN',103.26124,3.81214],['JABUR',103.32124,3.92124],
+          ['GAMBANG',103.10124,3.70412],['KUANTAN',103.24206,3.87018],['JABUR',103.32000,3.95000],
           ['CUKAI',103.38214,4.24123],['KERTEH',103.42812,4.51823],['DUNGUN',103.37214,4.76123],
-          ['KUALA TERENGGANU',103.05812,5.32123]
+          ['KUALA TERENGGANU',103.02157,5.33666]
         ],
         rates: [
           ['KARAK','LANCHANG',2.50],['KARAK','TEMERLOH',6.00],['KARAK','CHENOR',8.30],
           ['KARAK','MARAN',11.70],['KARAK','SRI JAYA',12.40],['KARAK','GAMBANG',16.90],
           ['KARAK','KUANTAN',19.60],['KARAK','JABUR',21.00],['KARAK','CUKAI',24.67],
           ['KARAK','KERTEH',27.92],['KARAK','DUNGUN',30.87],['KARAK','KUALA TERENGGANU',39.24],
-          ['TEMERLOH','MARAN',4.50],['TEMERLOH','KUANTAN',13.50],['GAMBANG','KUANTAN',3.80],['MARAN','KUANTAN',9.00]
+          ['TEMERLOH','MARAN',4.50],['TEMERLOH','KUANTAN',13.50],['GAMBANG','KUANTAN',3.80],
+          ['MARAN','KUANTAN',9.00],['KUANTAN','KUALA TERENGGANU',19.84],
+          ['GAMBANG','KUALA TERENGGANU',22.54],['JABUR','KUALA TERENGGANU',18.64]
         ]
       },
       { id:'1b', short:'PLUS-BARRIER', system:'open', plazas:[['JITRA',100.435204,6.252118,1.31],['KEMPAS',103.701317,1.554169,1.72]] },
@@ -1163,7 +1166,7 @@
           const [name, lng, lat] = p;
           if (lat == null || lng == null) continue;
           const { bestDist, bestOffset } = findClosestOnPolyline({ lat, lng }, points, cumDists);
-          if (bestDist <= 0.35) {
+          if (bestDist <= (hw.radiusKm || 0.35)) {
             hits.push({ name, atKm: bestOffset, dist: bestDist });
           }
         }
@@ -1241,7 +1244,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.4';
+  const APP_VERSION = '6.9.5';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
