@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.9.1</title>
+<title>Rideshare MY Personal Edition v6.9.2</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -723,12 +723,12 @@
 <body>
 <div id="container">
   <div id="map" aria-label="Route map">
-    <div class="map-hint-badge">Tap map to set active/next pin</div>
+    <div class="map-hint-badge" id="map-hint-badge">Tap map to set Pickup pin</div>
   </div>
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.1</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.2</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -804,7 +804,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.1 TollGuru-audited). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.2). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -881,12 +881,6 @@
 <script id="my-tolls-dataset">
 (function(global) {
   'use strict';
-  // Unified Malaysian Class 1 Toll Dataset (v6.9.1 Forensic Audit Corrections)
-  // - Fixed JPP (1st Penang Bridge) plaza coordinates to Plaza Tol Jambatan Pulau Pinang in Perai (100.39431, 5.3585)
-  // - Fixed JK2PP (2nd Penang Bridge) plaza coordinates to Plaza Tol Bersepadu Bandar Cassia (100.4328, 5.2392)
-  // - Added directional island-bound check (westbound only) for JPP & JK2PP so return trips to mainland do not overcharge RM 5.74
-  // - Fixed GENTING-LCSB gantry coordinates onto Jalan Genting Highlands (Genting Sempah ascent 101.7875,3.3562 & Gohtong Jaya 101.7712,3.4018) with directional uphill-only check
-  // - Added segment-to-point distance projection so sparse polyline vertices never miss a toll plaza
   const TOLL_RATES = {
     builtAt: '2026-12-20',
     vehicleClass: 1,
@@ -1034,14 +1028,14 @@
         id:'jk2pp',
         short:'JK2PP',
         system:'open',
-        direction:'westbound', // Penang Second Bridge toll is collected westbound (mainland -> Penang Island) at Plaza Tol Bersepadu Bandar Cassia
+        direction:'westbound',
         plazas:[['PB2X (SECOND PENANG BRIDGE - TO ISLAND)',100.4328,5.2392,5.74]]
       },
       {
         id:'jpp',
         short:'JPP',
         system:'open',
-        direction:'westbound', // Penang First Bridge toll is collected westbound (Perai -> Penang Island) at Plaza Tol Jambatan Pulau Pinang
+        direction:'westbound',
         plazas:[['JAMBATAN PULAU PINANG (FIRST BRIDGE - TO ISLAND)',100.39431,5.3585,5.74]]
       },
       {
@@ -1049,7 +1043,7 @@
         short:'GENTING-LCSB',
         system:'open',
         singleChargePerTrip:true,
-        direction:'uphill', // LCSB collects RM 5.00 once per uphill entry onto Jalan Genting Highlands (towards summit/Gohtong Jaya)
+        direction:'uphill',
         radiusKm:0.45,
         plazas:[
           ['GENTING SEMPAH ENTRANCE',101.7875,3.3562,5.00],
@@ -1087,7 +1081,6 @@
     return 2 * R * Math.asin(Math.sqrt(x));
   }
 
-  // Shortest distance (in km) from point P to polyline segment AB, plus interpolation fraction t in [0, 1]
   function pointToSegmentDistKm(p, a, b) {
     const cosLat = Math.cos(((a.lat + b.lat) * 0.5) * Math.PI / 180);
     const ax = a.lng * cosLat, ay = a.lat;
@@ -1116,19 +1109,32 @@
     return { bestDist, bestOffset, bestSegIdx };
   }
 
-  function passesDirectionCheck(hw, points, segIdx) {
+  function getPolylinePointAtDist(targetKm, points, cumDists) {
+    if (targetKm <= 0) return points[0];
+    const lastIdx = points.length - 1;
+    if (targetKm >= cumDists[lastIdx]) return points[lastIdx];
+    for (let i = 0; i < lastIdx; i++) {
+      if (cumDists[i + 1] >= targetKm) {
+        const segLen = cumDists[i + 1] - cumDists[i];
+        const t = segLen > 0 ? (targetKm - cumDists[i]) / segLen : 0;
+        return {
+          lat: points[i].lat + t * (points[i + 1].lat - points[i].lat),
+          lng: points[i].lng + t * (points[i + 1].lng - points[i].lng)
+        };
+      }
+    }
+    return points[lastIdx];
+  }
+
+  function passesDirectionCheck(hw, points, cumDists, hitOffsetKm) {
     if (!hw.direction) return true;
-    const lookBack = Math.max(0, segIdx - 3);
-    const lookAhead = Math.min(points.length - 1, segIdx + 4);
-    const pBefore = points[lookBack];
-    const pAfter = points[lookAhead];
+    const pBefore = getPolylinePointAtDist(hitOffsetKm - 0.5, points, cumDists);
+    const pAfter = getPolylinePointAtDist(hitOffsetKm + 0.5, points, cumDists);
     if (!pBefore || !pAfter) return true;
     if (hw.direction === 'westbound') {
-      // Penang Bridge / Second Bridge: charged only heading west (mainland -> Penang Island)
       return pAfter.lng < pBefore.lng - 0.001;
     }
     if (hw.direction === 'uphill') {
-      // Genting Highlands LCSB: charged only heading uphill/north-northeast towards summit (lat increases towards 3.425)
       return pAfter.lat > pBefore.lat + 0.001;
     }
     return true;
@@ -1194,9 +1200,9 @@
       for (const p of hw.plazas) {
         const [name, lng, lat, rate] = p;
         if (lat == null || lng == null || !Number.isFinite(rate)) continue;
-        const { bestDist, bestOffset, bestSegIdx } = findClosestOnPolyline({ lat, lng }, points, cumDists);
+        const { bestDist, bestOffset } = findClosestOnPolyline({ lat, lng }, points, cumDists);
         if (bestDist <= radius) {
-          if (!passesDirectionCheck(hw, points, bestSegIdx)) continue;
+          if (!passesDirectionCheck(hw, points, cumDists, bestOffset)) continue;
           if (hw.singleChargePerTrip && seenSingleTripSystem.has(hw.short)) continue;
           const key = hw.short + ':' + name;
           if (!seen.has(key)) {
@@ -1224,7 +1230,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.1';
+  const APP_VERSION = '6.9.2';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -1280,7 +1286,8 @@
     selectedRouteIndex: 0,
     activeField: 'pickup',
     lastCalc: null,
-    pendingConfirm: null
+    pendingConfirm: null,
+    fetchAbortCtrl: null
   };
 
   const $ = id => document.getElementById(id);
@@ -1305,13 +1312,23 @@
     routeList: $('route-options-list'),
     routeCount: $('route-count-badge'),
     resultCard: $('result-card'),
-    quickBar: $('quick-bar')
+    quickBar: $('quick-bar'),
+    mapHintBadge: $('map-hint-badge')
   };
 
   function rm(n) { return 'RM ' + Number(n || 0).toFixed(2); }
   function roundBy(val, unit) { return unit <= 0.01 ? Math.round(val * 100) / 100 : Math.round(val / unit) * unit; }
   function escHtml(str) {
     return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function setActiveField(field) {
+    state.activeField = field === 'dropoff' ? 'dropoff' : 'pickup';
+    if (el.mapHintBadge) {
+      el.mapHintBadge.textContent = state.activeField === 'dropoff'
+        ? 'Tap map to set Drop-off pin'
+        : 'Tap map to set Pickup pin';
+    }
   }
 
   function showConfirm(message, onYes) {
@@ -1492,7 +1509,7 @@
       if (target === 'pickup') {
         state.pickup = point;
         el.pickup.value = title;
-        state.activeField = 'dropoff';
+        setActiveField('dropoff');
       } else {
         state.dropoff = point;
         el.dropoff.value = title;
@@ -1511,8 +1528,11 @@
     const q = query.trim().toLowerCase();
     const local = MY_QUICK_PLACES.filter(p => p.title.toLowerCase().includes(q)).slice(0, 5);
     if (q.length < 3) return local;
+    const bias = state.pickup
+      ? `${state.pickup.lat},${state.pickup.lng}`
+      : '3.139,101.6869';
     try {
-      const url = `https://autosuggest.search.hereapi.com/v1/autosuggest?q=${encodeURIComponent(query)}&at=3.139,101.6869&in=countryCode:MYS&limit=6&apiKey=${HERE_API_KEY}`;
+      const url = `https://autosuggest.search.hereapi.com/v1/autosuggest?q=${encodeURIComponent(query)}&at=${bias}&in=countryCode:MYS&limit=6&apiKey=${HERE_API_KEY}`;
       const res = await fetch(url);
       const data = await res.json();
       const remote = (data.items || [])
@@ -1608,24 +1628,55 @@
   bindAutocomplete(
     el.pickup,
     el.pickupSug,
-    item => { state.pickup = item; toggleClearBtns(); if (state.pickup && state.dropoff) fetchRoutes(); },
+    item => {
+      state.pickup = item;
+      setActiveField('dropoff');
+      toggleClearBtns();
+      if (state.pickup && state.dropoff) fetchRoutes();
+    },
     () => { state.pickup = null; toggleClearBtns(); },
-    () => { state.activeField = 'pickup'; }
+    () => { setActiveField('pickup'); }
   );
   bindAutocomplete(
     el.dropoff,
     el.dropoffSug,
-    item => { state.dropoff = item; toggleClearBtns(); if (state.pickup && state.dropoff) fetchRoutes(); },
+    item => {
+      state.dropoff = item;
+      toggleClearBtns();
+      if (state.pickup && state.dropoff) fetchRoutes();
+    },
     () => { state.dropoff = null; toggleClearBtns(); },
-    () => { state.activeField = 'dropoff'; }
+    () => { setActiveField('dropoff'); }
   );
 
-  el.clearPickup.onclick = () => { el.pickup.value = ''; state.pickup = null; toggleClearBtns(); syncInputStates(); el.resultCard.style.display = 'none'; el.routeBox.style.display = 'none'; };
-  el.clearDropoff.onclick = () => { el.dropoff.value = ''; state.dropoff = null; toggleClearBtns(); syncInputStates(); el.resultCard.style.display = 'none'; el.routeBox.style.display = 'none'; };
+  el.clearPickup.onclick = () => {
+    el.pickup.value = '';
+    state.pickup = null;
+    setActiveField('pickup');
+    toggleClearBtns();
+    syncInputStates();
+    el.resultCard.style.display = 'none';
+    el.routeBox.style.display = 'none';
+  };
+  el.clearDropoff.onclick = () => {
+    el.dropoff.value = '';
+    state.dropoff = null;
+    setActiveField('dropoff');
+    toggleClearBtns();
+    syncInputStates();
+    el.resultCard.style.display = 'none';
+    el.routeBox.style.display = 'none';
+  };
 
   $('swap-locations-btn').onclick = () => {
     const tmpP = state.pickup; state.pickup = state.dropoff; state.dropoff = tmpP;
     const tmpV = el.pickup.value; el.pickup.value = el.dropoff.value; el.dropoff.value = tmpV;
+    if (state.vias.length > 1) {
+      state.vias.reverse();
+      const rows = Array.from(el.viaList.children).reverse();
+      rows.forEach(r => el.viaList.appendChild(r));
+      updateViaBadges();
+    }
     toggleClearBtns();
     syncInputStates();
     if (state.pickup && state.dropoff) fetchRoutes();
@@ -1639,7 +1690,8 @@
       () => {
         el.status.textContent = '';
         showError('Could not retrieve current GPS location.');
-      }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
   };
 
@@ -1734,12 +1786,13 @@
 
   el.addViaBtn.onclick = () => addViaStop(null);
 
-  function calcFare(distanceKm, tolls, pickupTitle, dropoffTitle) {
+  function calcFare(distanceKm, tolls, pickupTitle, dropoffTitle, viaTitles = []) {
     const s = state.settings;
     const distanceFare = Math.max(s.minimumFare, distanceKm * s.ratePerKm);
-    const isHill = /genting|cameron|fraser/i.test(pickupTitle + ' ' + dropoffTitle);
+    const combinedNames = [pickupTitle, ...viaTitles, dropoffTitle].join(' ');
+    const isHill = /genting|cameron|fraser/i.test(combinedNames);
     const hillSurcharge = isHill ? s.hillSurcharge : 0;
-    const isUrban = /klcc|kl sentral|mid valley|klia/i.test(pickupTitle + ' ' + dropoffTitle);
+    const isUrban = /klcc|kl sentral|mid valley|klia/i.test(combinedNames);
     const urbanSurcharge = isUrban ? s.urbanSurcharge : 0;
     const longHaul = distanceKm >= s.longHaulTriggerKm ? Math.min(s.longHaulCap, distanceFare * (s.longHaulPercent / 100)) : 0;
     const transportFare = distanceFare + hillSurcharge + urbanSurcharge + longHaul;
@@ -1753,8 +1806,32 @@
     return { distanceFare, hillSurcharge, urbanSurcharge, longHaul, transportFare, tollTotal, exactGrand, customerTotal, deduction, driverFareNet, driverGross, driverPocket };
   }
 
+  function processHereRoutes(rawRoutes, activeVias) {
+    const viaTitles = activeVias.map(v => v.title);
+    return rawRoutes.map(r => {
+      const secs = r.sections || [];
+      const distanceM = secs.reduce((sum, s) => sum + (s.summary?.length || 0), 0);
+      const durationS = secs.reduce((sum, s) => sum + (s.summary?.duration || 0), 0);
+      const distanceKm = distanceM / 1000;
+      const points = [];
+      secs.forEach(s => {
+        if (s.polyline && typeof H !== 'undefined') {
+          const line = H.geo.LineString.fromFlexiblePolyline(s.polyline);
+          line.eachLatLngAlt((lat, lng) => points.push({ lat, lng }));
+        }
+      });
+      const tolls = window.MY_TOLL_ENGINE.matchRouteTolls(points);
+      const fare = calcFare(distanceKm, tolls, state.pickup.title, state.dropoff.title, viaTitles);
+      return { distanceKm, durationMin: Math.round(durationS / 60), points, tolls, fare, raw: r };
+    });
+  }
+
   async function fetchRoutes() {
     if (!state.pickup || !state.dropoff) return;
+    if (state.fetchAbortCtrl) state.fetchAbortCtrl.abort();
+    const ctrl = new AbortController();
+    state.fetchAbortCtrl = ctrl;
+
     showError('');
     el.loading.style.display = 'block';
     el.routeBox.style.display = 'none';
@@ -1765,30 +1842,35 @@
       const origin = `${state.pickup.lat},${state.pickup.lng}`;
       const dest = `${state.dropoff.lat},${state.dropoff.lng}`;
       const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
-      const viaParams = activeVias.map(v => `&via=${v.lat},${v.lng}`).join('');
-      const url = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}${viaParams}&alternatives=3&return=summary,polyline&apiKey=${HERE_API_KEY}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('HERE Routing HTTP ' + res.status);
-      const data = await res.json();
-      const rawRoutes = data.routes || [];
-      if (!rawRoutes.length) throw new Error('No routes found.');
+      const viaParams = activeVias.map(v => `&via=${v.lat},${v.lng}!stopDuration=0`).join('');
+      const baseUrl = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}${viaParams}&return=summary,polyline&apiKey=${HERE_API_KEY}`;
 
-      const processed = rawRoutes.map(r => {
-        const secs = r.sections || [];
-        const distanceM = secs.reduce((sum, s) => sum + (s.summary?.length || 0), 0);
-        const durationS = secs.reduce((sum, s) => sum + (s.summary?.duration || 0), 0);
-        const distanceKm = distanceM / 1000;
-        const points = [];
-        secs.forEach(s => {
-          if (s.polyline && typeof H !== 'undefined') {
-            const line = H.geo.LineString.fromFlexiblePolyline(s.polyline);
-            line.eachLatLngAlt((lat, lng) => points.push({ lat, lng }));
-          }
+      const reqs = [fetch(`${baseUrl}&alternatives=3`, { signal: ctrl.signal })];
+      // Also query shortest-distance mode so short local/toll-free paths aren't missed by fast-routing
+      if (!activeVias.length) {
+        reqs.push(fetch(`${baseUrl}&routingMode=short`, { signal: ctrl.signal }).catch(() => null));
+      }
+
+      const responses = await Promise.all(reqs);
+      if (!responses[0].ok) throw new Error('HERE Routing HTTP ' + responses[0].status);
+      const mainData = await responses[0].json();
+      let combinedRaw = [...(mainData.routes || [])];
+
+      if (responses[1] && responses[1].ok) {
+        const shortData = await responses[1].json();
+        (shortData.routes || []).forEach(sr => {
+          const sDist = (sr.sections || []).reduce((sum, s) => sum + (s.summary?.length || 0), 0);
+          const isDup = combinedRaw.some(er => {
+            const eDist = (er.sections || []).reduce((sum, s) => sum + (s.summary?.length || 0), 0);
+            return Math.abs(eDist - sDist) < 120;
+          });
+          if (!isDup) combinedRaw.push(sr);
         });
-        const tolls = window.MY_TOLL_ENGINE.matchRouteTolls(points);
-        const fare = calcFare(distanceKm, tolls, state.pickup.title, state.dropoff.title);
-        return { distanceKm, durationMin: Math.round(durationS / 60), points, tolls, fare, raw: r };
-      });
+      }
+
+      if (!combinedRaw.length) throw new Error('No routes found.');
+
+      const processed = processHereRoutes(combinedRaw, activeVias);
 
       // SORT STRICTLY BY DISTANCE ONLY (ascending, ignoring with or without toll)
       processed.sort((a, b) => a.distanceKm - b.distanceKm);
@@ -1804,10 +1886,13 @@
       saved.recent = [recentEntry, ...(saved.recent || []).filter(r => isValidRouteItem(r) && (r.pickup.title !== state.pickup.title || r.dropoff.title !== state.dropoff.title))].slice(0, MAX_RECENT_ROUTES);
       saveSavedRoutes(saved);
     } catch (err) {
+      if (err.name === 'AbortError') return;
       showError('Route fetch failed: ' + err.message);
       el.retryBtn.style.display = 'inline-block';
     } finally {
-      el.loading.style.display = 'none';
+      if (state.fetchAbortCtrl === ctrl) {
+        el.loading.style.display = 'none';
+      }
     }
   }
 
@@ -1919,7 +2004,8 @@
     if (!rt) return '';
     const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
     const viaLines = activeVias.length
-      ? '\nStops: ' + activeVias.map((v, i) => `(${i + 1}) ${v.title.split(',')[0]}`).join(' → ')
+      ? '
+Stops: ' + activeVias.map((v, i) => `(${i + 1}) ${v.title.split(',')[0]}`).join(' → ')
       : '';
     const tollNote = state.settings.includeTollsInQuote
       ? `incl. Class 1 Tolls: ${rm(rt.fare.tollTotal)}`
@@ -1943,9 +2029,11 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
     const rt = state.lastCalc;
     if (!rt) return;
     const tollBreakdown = rt.tolls.length
-      ? '\nTolls: ' + rt.tolls.map(t => `${t.name} ${rm(t.amount)}`).join(', ')
+      ? '
+Tolls: ' + rt.tolls.map(t => `${t.name} ${rm(t.amount)}`).join(', ')
       : '';
-    await copyTextSafe(buildCustomerQuote() + tollBreakdown + `\nDriver Net Pocket: ${rm(rt.fare.driverPocket)}`);
+    await copyTextSafe(buildCustomerQuote() + tollBreakdown + `
+Driver Net Pocket: ${rm(rt.fare.driverPocket)}`);
     flashCopied(shareDriverBtn, '📋 Copy Driver Log');
   };
   $('whatsapp-customer-btn').onclick = () => {
@@ -2005,7 +2093,9 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
       includeTollsInQuote: $('setting-include-tolls').checked
     });
     if (state.routes.length) {
-      state.routes.forEach(rt => { rt.fare = calcFare(rt.distanceKm, rt.tolls, state.pickup.title, state.dropoff.title); });
+      const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
+      const viaTitles = activeVias.map(v => v.title);
+      state.routes.forEach(rt => { rt.fare = calcFare(rt.distanceKm, rt.tolls, state.pickup.title, state.dropoff.title, viaTitles); });
       renderRouteOptions();
       selectRoute(state.selectedRouteIndex);
     }
