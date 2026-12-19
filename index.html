@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.9.3</title>
+<title>Rideshare MY Personal Edition v6.9.4</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -728,7 +728,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.3</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.4</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -804,7 +804,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.3). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.4). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -1013,7 +1013,7 @@
       { id:'21', short:'LEKAS', system:'open', plazas:[['AMPANGAN',101.98124,2.72812,2.30]] },
       { id:'22', short:'SDE', system:'open', plazas:[['BESTARI PERDANA',103.91245,1.51234,1.85]] },
       { id:'23', short:'MEX', system:'open', plazas:[['SALAK SELATAN',101.711737,3.110723,2.00],['SERI KEMBANGAN',101.683864,3.017087,2.20],['PUTRAJAYA UTAMA',101.66124,2.94812,3.50]] },
-      { id:'25', short:'DUKE', system:'open', plazas:[['AYER PANAS',101.713327,3.185844,2.50],['BATU',101.675193,3.192155,2.50],['SEGAMBUT',101.655908,3.190854,2.50],['SENTUL PASAR',101.699517,3.196478,2.50],['SENTUL PASAR TAMBAHAN',101.70124,3.19842,2.50]] },
+      { id:'25', short:'DUKE', system:'open', dedupeGroups:[['SENTUL PASAR','SENTUL PASAR TAMBAHAN']], plazas:[['AYER PANAS',101.713327,3.185844,2.50],['BATU',101.675193,3.192155,2.50],['SEGAMBUT',101.655908,3.190854,2.50],['SENTUL PASAR',101.699517,3.196478,2.50],['SENTUL PASAR TAMBAHAN',101.70124,3.19842,2.50]] },
       { id:'27', short:'LKSA', system:'open', plazas:[['ALAM IMPIAN',101.522384,3.028177,0.83],['SERI MUDA',101.530145,3.025074,1.56]] },
       { id:'29', short:'LATAR', system:'open', plazas:[['IJOK',101.392965,3.290675,2.50],['KUANG BARAT',101.476193,3.271576,2.50],['KUANG TIMUR',101.530433,3.270639,2.50],['TAMAN RIMBA TEMPLER',101.61521,3.29612,2.50],['KUNDANG BARAT',101.518383,3.26964,1.30],['KUNDANG TIMUR',101.508293,3.271589,1.30],['ECO GRANDEUR',101.44121,3.24912,1.15]] },
       { id:'29b', short:'SPDH', system:'open', plazas:[['MAMBAU',101.89124,2.69512,2.62],['LUKUT',101.83214,2.57214,0.65]] },
@@ -1028,14 +1028,18 @@
         id:'jk2pp',
         short:'JK2PP',
         system:'open',
+        singleChargePerTrip:true,
         direction:'westbound',
+        radiusKm:0.85,
         plazas:[['PB2X (SECOND PENANG BRIDGE - TO ISLAND)',100.4328,5.2392,5.74]]
       },
       {
         id:'jpp',
         short:'JPP',
         system:'open',
+        singleChargePerTrip:true,
         direction:'westbound',
+        radiusKm:0.5,
         plazas:[['JAMBATAN PULAU PINANG (FIRST BRIDGE - TO ISLAND)',100.39431,5.3585,5.74]]
       },
       {
@@ -1197,6 +1201,7 @@
       }
 
       const radius = hw.radiusKm || 0.25;
+      const seenDedupeGroups = new Set();
       for (const p of hw.plazas) {
         const [name, lng, lat, rate] = p;
         if (lat == null || lng == null || !Number.isFinite(rate)) continue;
@@ -1204,9 +1209,15 @@
         if (bestDist <= radius) {
           if (!passesDirectionCheck(hw, points, cumDists, bestOffset)) continue;
           if (hw.singleChargePerTrip && seenSingleTripSystem.has(hw.short)) continue;
+          let groupIdx = -1;
+          if (Array.isArray(hw.dedupeGroups)) {
+            groupIdx = hw.dedupeGroups.findIndex(g => g.includes(name));
+            if (groupIdx !== -1 && seenDedupeGroups.has(groupIdx)) continue;
+          }
           const key = hw.short + ':' + name;
           if (!seen.has(key)) {
             seen.add(key);
+            if (groupIdx !== -1) seenDedupeGroups.add(groupIdx);
             if (hw.singleChargePerTrip) seenSingleTripSystem.add(hw.short);
             found.push({
               name: name + ' (' + hw.short + ')',
@@ -1230,7 +1241,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.3';
+  const APP_VERSION = '6.9.4';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
