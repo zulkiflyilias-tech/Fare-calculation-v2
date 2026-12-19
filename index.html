@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.9.8</title>
+<title>Rideshare MY Personal Edition v6.9.9</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -728,7 +728,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.8</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.9</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -804,7 +804,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.8). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 plaza matches are based on route proximity to the local coordinates. Closed-system fares are charged only when a directional entry/exit rate is present; unresolved pairs are shown as unverified (RM 0) and must be checked against the operator/LLM or HERE estimate. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -890,6 +890,7 @@
         id: "1",
         short: "PLUS",
         system: "closed",
+        symmetricRates: true,
         radiusKm: 0.45,
         plazas: [
           ["ALOR PONGSU", 100.594589, 5.068439],
@@ -2147,6 +2148,7 @@
         id: "3",
         short: "LPT1/LPT2",
         system: "closed",
+        symmetricRates: true,
         radiusKm: 1.5,
         plazas: [
           ["KARAK", 102.04312, 3.41215],
@@ -2408,6 +2410,7 @@
         id: "lekas_closed",
         short: "LEKAS-CLOSED",
         system: "closed",
+        symmetricRates: true,
         plazas: [
           ["ECO MAJESTIC", 101.8492, 2.9285],
           ["KAJANG SELATAN", 101.8251, 2.9612],
@@ -2438,6 +2441,7 @@
         id: "sde_closed",
         short: "SDE-CLOSED",
         system: "closed",
+        symmetricRates: true,
         plazas: [
           ["CAHAYA BARU", 103.9512, 1.5212],
           ["PENAWAR", 104.2112, 1.5512],
@@ -2457,6 +2461,7 @@
         id: "skve_closed",
         short: "SKVE",
         system: "closed",
+        symmetricRates: true,
         plazas: [
           ["AYER HITAM", 101.6612, 2.9712],
           ["BANTING", 101.5112, 2.8212],
@@ -2486,6 +2491,7 @@
         id: "ekve_closed",
         short: "EKVE",
         system: "closed",
+        symmetricRates: true,
         plazas: [
           ["AMPANG", 101.7662, 3.1481],
           ["BANDAR MAHKOTA CHERAS", 101.7912, 3.0512],
@@ -2574,21 +2580,33 @@
 
   function matchRouteTollsByLegs(legs) {
     if (!Array.isArray(legs) || !legs.length) return [];
-    if (legs.length === 1) return matchRouteTolls(legs[0]);
     const allTolls = [];
     let offsetKm = 0;
+    const emitted = new Set();
+
+    // Match each HERE section independently. A section boundary can represent a
+    // deliberate stop; never infer one closed-system ticket across that boundary.
     for (const legPts of legs) {
       if (!Array.isArray(legPts) || legPts.length < 2) continue;
       const legTolls = matchRouteTolls(legPts);
-      legTolls.forEach(t => {
-        t.atKm += offsetKm;
-        allTolls.push(t);
-      });
+      for (const toll of legTolls) {
+        const item = { ...toll, atKm: toll.atKm + offsetKm };
+        const key = [
+          item.system || '',
+          item.entry || item.name || '',
+          item.exit || '',
+          Math.round(item.atKm * 10)
+        ].join('|');
+        if (!emitted.has(key)) {
+          emitted.add(key);
+          allTolls.push(item);
+        }
+      }
       for (let i = 1; i < legPts.length; i++) {
         offsetKm += haversineKm(legPts[i - 1], legPts[i]);
       }
     }
-    return allTolls;
+    return allTolls.sort((a, b) => a.atKm - b.atKm);
   }
 
   function matchRouteTolls(points) {
@@ -2596,147 +2614,251 @@
     const found = [];
     const seen = new Set();
     const seenSingleTripSystem = new Set();
-    let cumKm = 0;
     const cumDists = [0];
+    let cumKm = 0;
+
     for (let i = 1; i < points.length; i++) {
-      cumKm += haversineKm(points[i - 1], points[i]);
+      const a = points[i - 1], b = points[i];
+      if (![a?.lat, a?.lng, b?.lat, b?.lng].every(Number.isFinite)) return [];
+      cumKm += haversineKm(a, b);
       cumDists.push(cumKm);
     }
 
-    // Detect if the route starts north via Guthrie Corridor (Bukit Jelutong -> Elmina -> Lagong)
+    // A plaza is a candidate only when the actual routed polyline passes close
+    // to its coordinate. Keep the nearest occurrence and route offset.
+    function collectHits(hw) {
+      const hits = [];
+      const radius = Number.isFinite(hw.radiusKm) ? hw.radiusKm : 0.30;
+      for (const p of (hw.plazas || [])) {
+        const [name, lng, lat] = p;
+        if (typeof name !== 'string' || !Number.isFinite(lng) ||
+            !Number.isFinite(lat) || lng < 99 || lng > 120 ||
+            lat < 0 || lat > 8) continue;
+
+        const hit = findClosestOnPolyline({ lat, lng }, points, cumDists);
+        if (hit.bestDist > radius) continue;
+        if (!passesDirectionCheck(hw, points, cumDists, hit.bestOffset)) continue;
+
+        hits.push({
+          name, atKm: hit.bestOffset, dist: hit.bestDist,
+          lat, lng, highway: hw.short
+        });
+      }
+
+      hits.sort((a, b) => a.atKm - b.atKm || a.dist - b.dist);
+
+      // Remove only physically co-located aliases/duplicate records. The former
+      // 1.2 km rule merged genuinely different nearby interchanges/plazas.
+      const deduped = [];
+      for (const hit of hits) {
+        const duplicateIndex = deduped.findIndex(prev =>
+          Math.abs(prev.atKm - hit.atKm) <= 0.20 &&
+          haversineKm(
+            { lat: prev.lat, lng: prev.lng },
+            { lat: hit.lat, lng: hit.lng }
+          ) <= 0.20
+        );
+        if (duplicateIndex < 0) deduped.push(hit);
+        else if (hit.dist < deduped[duplicateIndex].dist) deduped[duplicateIndex] = hit;
+      }
+      return deduped.sort((a, b) => a.atKm - b.atKm);
+    }
+
+    // Special Guthrie corridor guard: PLUS plaza proximity alone can falsely
+    // classify a route that is actually on Guthrie as travelling through PLUS.
     const guthrieHw = TOLL_RATES.highways.find(h => h.short === 'GUTHRIE');
     let guthrieLagongAtKm = null;
     if (guthrieHw) {
-      const lagong = guthrieHw.plazas.find(p => p[0] === 'LAGONG');
+      const lagong = (guthrieHw.plazas || []).find(p => p[0] === 'LAGONG');
       if (lagong) {
-        const { bestDist, bestOffset } = findClosestOnPolyline({ lat: lagong[2], lng: lagong[1] }, points, cumDists);
-        if (bestDist <= (guthrieHw.radiusKm || 0.25)) {
-          guthrieLagongAtKm = bestOffset;
+        const hit = findClosestOnPolyline(
+          { lat: lagong[2], lng: lagong[1] }, points, cumDists
+        );
+        if (hit.bestDist <= (guthrieHw.radiusKm || 0.30)) {
+          guthrieLagongAtKm = hit.bestOffset;
         }
       }
     }
 
-    for (const hw of TOLL_RATES.highways) {
-      if (hw.system === 'closed') {
-        const hits = [];
-        for (const p of hw.plazas) {
-          const [name, lng, lat] = p;
-          if (lat == null || lng == null) continue;
-          const { bestDist, bestOffset } = findClosestOnPolyline({ lat, lng }, points, cumDists);
-          if (bestDist <= (hw.radiusKm || 0.35)) {
-            // Skip false-positive PLUS hits near the start of a Guthrie-northbound route
-            if (hw.short === 'PLUS' && guthrieLagongAtKm != null && bestOffset < guthrieLagongAtKm) {
-              continue;
-            }
-            hits.push({ name, atKm: bestOffset, dist: bestDist });
-          }
-        }
-        hits.sort((a, b) => a.atKm - b.atKm);
-        const cleanHits = [];
-        for (const h of hits) {
-          const prev = cleanHits[cleanHits.length - 1];
-          if (prev && Math.abs(h.atKm - prev.atKm) < 1.2) {
-            if (h.dist < prev.dist) cleanHits[cleanHits.length - 1] = h;
-          } else {
-            cleanHits.push(h);
-          }
-        }
-        if (cleanHits.length >= 2) {
-          // Split closed-highway hits into separate tickets if the route exits into local roads (polyline deviates > 2.5km from highway plazas)
-          const segments = [];
-          let segStart = 0;
-          for (let i = 0; i < cleanHits.length - 1; i++) {
-            const midKm = (cleanHits[i].atKm + cleanHits[i + 1].atKm) * 0.5;
-            const midPt = getPolylinePointAtDist(midKm, points, cumDists);
-            let minPlazaDist = Infinity;
-            for (const p of hw.plazas) {
-              if (p[1] != null && p[2] != null) {
-                const d = haversineKm(midPt, { lat: p[2], lng: p[1] });
-                if (d < minPlazaDist) minPlazaDist = d;
-              }
-            }
-            if (minPlazaDist > 22 && (cleanHits[i + 1].atKm - cleanHits[i].atKm) > 15) {
-              // Check if midpoint departs far off corridor (e.g. detour via town stop)
-              const lineDist = haversineKm(
-                getPolylinePointAtDist(cleanHits[i].atKm, points, cumDists),
-                getPolylinePointAtDist(cleanHits[i + 1].atKm, points, cumDists)
-              );
-              const routeSegKm = cleanHits[i + 1].atKm - cleanHits[i].atKm;
-              if (routeSegKm > lineDist * 1.45 && routeSegKm > 12) {
-                segments.push(cleanHits.slice(segStart, i + 1));
-                segStart = i + 1;
-              }
-            }
-          }
-          segments.push(cleanHits.slice(segStart));
+    for (const hw of TOLL_RATES.highways || []) {
+      const hits = collectHits(hw);
+      if (!hits.length) continue;
 
-          for (const seg of segments) {
-            if (seg.length < 2) continue;
-            const entry = seg[0];
-            const exit = seg[seg.length - 1];
-            if (entry.name !== exit.name) {
-              const rateRow = (hw.rates || []).find(r =>
-                (r[0] === entry.name && r[1] === exit.name) ||
-                (r[0] === exit.name && r[1] === entry.name)
+      if (hw.system === 'closed') {
+        // A single nearby plaza is not enough to infer a closed-system fare.
+        // Pair only the first and last confirmed plazas on this route section.
+        if (hits.length < 2) continue;
+        let usableHits = hits;
+
+        if (hw.short === 'PLUS' && guthrieLagongAtKm != null) {
+          usableHits = hits.filter(h => h.atKm >= guthrieLagongAtKm);
+        }
+        if (usableHits.length < 2) continue;
+
+        // Detect a substantial route departure between candidate plazas.
+        // This is intentionally conservative: if the corridor relationship is
+        // ambiguous, do not manufacture an entry/exit pair.
+        const segments = [];
+        let segStart = 0;
+        for (let i = 0; i < usableHits.length - 1; i++) {
+          const first = usableHits[i], next = usableHits[i + 1];
+          const gapKm = next.atKm - first.atKm;
+          if (gapKm < 0.20) continue;
+
+          const midPt = getPolylinePointAtDist(
+            (first.atKm + next.atKm) / 2, points, cumDists
+          );
+          let nearestPlazaKm = Infinity;
+          for (const p of (hw.plazas || [])) {
+            if (Number.isFinite(p[1]) && Number.isFinite(p[2])) {
+              nearestPlazaKm = Math.min(
+                nearestPlazaKm,
+                haversineKm(midPt, { lat: p[2], lng: p[1] })
               );
-              const estimated = !rateRow;
-              const amount = rateRow ? Number(rateRow[2]) : Number(((exit.atKm - entry.atKm) * 0.136).toFixed(2));
-              found.push({
-                name: entry.name + ' → ' + exit.name + ' (' + hw.short + (estimated ? ' ~est' : '') + ')',
-                system: hw.short,
-                type: 'closed',
-                estimated,
-                amount: Math.max(0.50, amount),
-                atKm: exit.atKm
-              });
             }
           }
+
+          const p1 = getPolylinePointAtDist(first.atKm, points, cumDists);
+          const p2 = getPolylinePointAtDist(next.atKm, points, cumDists);
+          const chordKm = haversineKm(p1, p2);
+          const detourRatio = chordKm > 0 ? gapKm / chordKm : 1;
+
+          if (gapKm > 15 && nearestPlazaKm > 22 && detourRatio > 1.45) {
+            segments.push(usableHits.slice(segStart, i + 1));
+            segStart = i + 1;
+          }
+        }
+        segments.push(usableHits.slice(segStart));
+
+        for (const segment of segments) {
+          if (segment.length < 2) continue;
+          const entry = segment[0];
+          const exit = segment[segment.length - 1];
+          if (entry.name === exit.name) continue;
+
+          // Preserve direction. Reverse lookup is allowed only for datasets
+          // explicitly declared symmetric; otherwise a missing direction stays
+          // unresolved rather than silently borrowing the opposite direction.
+          const rateRows = hw.rates || [];
+          const exact = rateRows.find(r => r[0] === entry.name && r[1] === exit.name);
+          const reverse = hw.symmetricRates === true
+            ? rateRows.find(r => r[0] === exit.name && r[1] === entry.name)
+            : null;
+          const rateRow = exact || reverse;
+          const verified = !!rateRow && Number.isFinite(Number(rateRow[2])) &&
+            Number(rateRow[2]) >= 0;
+
+          found.push({
+            name: `${entry.name} → ${exit.name} (${hw.short}${verified ? '' : ' · RATE UNVERIFIED'})`,
+            system: hw.short,
+            type: 'closed',
+            entry: entry.name,
+            exit: exit.name,
+            entryDistanceKm: entry.atKm,
+            atKm: exit.atKm,
+            entryMatchDistanceKm: entry.dist,
+            exitMatchDistanceKm: exit.dist,
+            verified,
+            estimated: false,
+            amount: verified ? Number(rateRow[2]) : 0
+          });
         }
         continue;
       }
 
-      const radius = hw.radiusKm || 0.25;
-      const seenDedupeGroups = new Set();
-      for (const p of hw.plazas) {
-        const [name, lng, lat, rate] = p;
-        if (lat == null || lng == null || !Number.isFinite(rate)) continue;
-        const { bestDist, bestOffset } = findClosestOnPolyline({ lat, lng }, points, cumDists);
-        if (bestDist <= radius) {
-          if (!passesDirectionCheck(hw, points, cumDists, bestOffset)) continue;
-          if (hw.singleChargePerTrip && seenSingleTripSystem.has(hw.short)) continue;
-          let groupIdx = -1;
-          if (Array.isArray(hw.dedupeGroups)) {
-            groupIdx = hw.dedupeGroups.findIndex(g => g.includes(name));
-            if (groupIdx !== -1 && seenDedupeGroups.has(groupIdx)) continue;
-          }
-          const key = hw.short + ':' + name;
-          if (!seen.has(key)) {
-            seen.add(key);
-            if (groupIdx !== -1) seenDedupeGroups.add(groupIdx);
-            if (hw.singleChargePerTrip) seenSingleTripSystem.add(hw.short);
-            found.push({
-              name: name + ' (' + hw.short + ')',
-              system: hw.short,
-              type: 'open',
-              amount: Number(rate),
-              atKm: bestOffset
-            });
-          }
-        }
+      // Open-system facilities are charged only at a directionally valid
+      // physical point with a usable Class 1 rate.
+      for (const hit of hits) {
+        const plaza = (hw.plazas || []).find(p => p[0] === hit.name);
+        const rate = plaza && plaza[3];
+        if (!Number.isFinite(rate) || rate < 0) continue;
+        if (hw.singleChargePerTrip && seenSingleTripSystem.has(hw.short)) continue;
+
+        const key = `${hw.short}:${hit.name}:${Math.round(hit.atKm * 10)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (hw.singleChargePerTrip) seenSingleTripSystem.add(hw.short);
+
+        found.push({
+          name: `${hit.name} (${hw.short})`,
+          system: hw.short,
+          type: 'open',
+          amount: Number(rate),
+          atKm: hit.atKm,
+          plaza: hit.name,
+          matchDistanceKm: hit.dist,
+          verified: true,
+          estimated: false
+        });
       }
     }
-    found.sort((a, b) => a.atKm - b.atKm);
-    return found;
+
+    return found.sort((a, b) => a.atKm - b.atKm);
   }
 
-  global.MY_TOLL_ENGINE = { TOLL_RATES, haversineKm, matchRouteTolls, matchRouteTollsByLegs };
+  // Dataset QA diagnostics are informational; suspicious records are not
+  // silently corrected because an approximate coordinate can misidentify a
+  // physically different toll plaza.
+  function auditTollDataset() {
+    const report = [];
+    for (const hw of (TOLL_RATES.highways || [])) {
+      const names = new Map();
+      const rateKeys = new Set();
+      for (const p of (hw.plazas || [])) {
+        if (names.has(p[0])) report.push({
+          severity: 'warning', highway: hw.short, issue: 'duplicate plaza name', plaza: p[0]
+        });
+        names.set(p[0], true);
+        if (!Number.isFinite(p[1]) || !Number.isFinite(p[2]) ||
+            p[1] < 99 || p[1] > 120 || p[2] < 0 || p[2] > 8) {
+          report.push({
+            severity: 'error', highway: hw.short, issue: 'invalid WGS84 coordinate', plaza: p[0]
+          });
+        }
+        const coordLooksRounded = [p[1], p[2]].some(value => {
+          const decimals = String(value).split('.')[1] || '';
+          return decimals.length <= 3 ||
+            (decimals.length === 4 && /12$/.test(decimals));
+        });
+        if (coordLooksRounded) {
+          report.push({
+            severity: 'review', highway: hw.short,
+            issue: 'coordinate requires source verification (repeated-looking decimal pattern)',
+            plaza: p[0]
+          });
+        }
+      }
+      for (const r of (hw.rates || [])) {
+        const key = `${r[0]}|${r[1]}`;
+        if (rateKeys.has(key)) report.push({
+          severity: 'warning', highway: hw.short, issue: 'duplicate directional rate pair',
+          entry: r[0], exit: r[1]
+        });
+        rateKeys.add(key);
+        if (!names.has(r[0]) || !names.has(r[1])) report.push({
+          severity: 'error', highway: hw.short, issue: 'rate references unknown plaza',
+          entry: r[0], exit: r[1]
+        });
+        if (!Number.isFinite(Number(r[2])) || Number(r[2]) < 0) report.push({
+          severity: 'error', highway: hw.short, issue: 'invalid Class 1 rate',
+          entry: r[0], exit: r[1]
+        });
+      }
+    }
+    return report;
+  }
+
+  global.MY_TOLL_ENGINE = {
+    TOLL_RATES, haversineKm, matchRouteTolls, matchRouteTollsByLegs,
+    auditTollDataset
+  };
 })(window);
 </script>
 <script>
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.7';
+  const APP_VERSION = '6.9.9';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
