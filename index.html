@@ -980,7 +980,7 @@
           ["BANDAR CASSIA (PLAZA A BCS)", 100.4352, 5.2422],
           ["BANDAR CASSIA (PLAZA C BCS)", 100.4398, 5.2448],
           ["BATU KAWAN", 100.4455, 5.2528],
-          ["NILAI (U)", 101.79124, 2.81321]
+          ["NILAI (U)", null, null]
         ],
         rates: [
           ["ALOR PONGSU", "AYER HITAM", 60.52],
@@ -2371,7 +2371,7 @@
       {"id": "9", "short": "BESRAYA", "system": "open", "plazas": [["MINES UTARA", 101.71452, 3.03521, 1.85], ["MINES SELATAN", 101.71485, 3.02114, 1.85], ["LOKE YEW", 101.71592, 3.12412, 1.85]]},
       {"id": "11", "short": "SPRINT", "system": "open", "plazas": [["BUKIT KIARA", 101.642894, 3.16445, 3.0], ["DAMANSARA", 101.61752, 3.13642, 2.0], ["PANTAI", 101.661386, 3.131266, 2.5]]},
       {"id": "13", "short": "AKLEH", "system": "open", "plazas": [["DATUK KERAMAT", 101.72151, 3.165632, 2.13]]},
-      {"id": "15", "short": "GRANDSEPADU", "system": "open", "plazas": [["BUKIT RAJA", 101.45121, 3.06312, 0.6], ["KAPAR", 101.42208, 3.075138, 2.7], ["MOC A", 101.39112, 3.03121, 1.4], ["MOC B", 101.39112, 3.03121, 1.4]]},
+      {"id": "15", "short": "GRANDSEPADU", "system": "open", "dedupeGroups": [["MOC A", "MOC B"]], "plazas": [["BUKIT RAJA", 101.45121, 3.06312, 0.6], ["KAPAR", 101.42208, 3.075138, 2.7], ["MOC A", 101.39112, 3.03121, 1.4], ["MOC B", 101.39112, 3.03121, 1.4]]},
       {"id": "17", "short": "NPE", "system": "open", "plazas": [["PANTAI DALAM", 101.670796, 3.090678, 2.3], ["PJS 2", 101.63821, 3.07512, 1.0], ["PJS 5", 101.62241, 3.07152, 2.3]]},
       {"id": "18", "short": "SILK", "system": "open", "plazas": [["BUKIT KAJANG", 101.814741, 2.975883, 1.66], ["SUNGAI BALAK", 101.769953, 3.007677, 1.66], ["SUNGAI RAMAL", 101.76214, 2.98912, 1.66], ["SUNGAI LONG", 101.78712, 3.03612, 1.66]]},
       {"id": "20", "short": "GUTHRIE", "system": "open", "plazas": [["BUKIT JELUTONG", 101.528076, 3.123674, 1.75], ["ELMINA", 101.50726, 3.203652, 1.75], ["LAGONG", 101.538996, 3.262324, 1.75]]},
@@ -2572,25 +2572,6 @@
     return true;
   }
 
-  function matchRouteTollsByLegs(legs) {
-    if (!Array.isArray(legs) || !legs.length) return [];
-    if (legs.length === 1) return matchRouteTolls(legs[0]);
-    const allTolls = [];
-    let offsetKm = 0;
-    for (const legPts of legs) {
-      if (!Array.isArray(legPts) || legPts.length < 2) continue;
-      const legTolls = matchRouteTolls(legPts);
-      legTolls.forEach(t => {
-        t.atKm += offsetKm;
-        allTolls.push(t);
-      });
-      for (let i = 1; i < legPts.length; i++) {
-        offsetKm += haversineKm(legPts[i - 1], legPts[i]);
-      }
-    }
-    return allTolls;
-  }
-
   function matchRouteTolls(points) {
     if (!Array.isArray(points) || points.length < 2) return [];
     const found = [];
@@ -2642,54 +2623,23 @@
           }
         }
         if (cleanHits.length >= 2) {
-          // Split closed-highway hits into separate tickets if the route exits into local roads (polyline deviates > 2.5km from highway plazas)
-          const segments = [];
-          let segStart = 0;
-          for (let i = 0; i < cleanHits.length - 1; i++) {
-            const midKm = (cleanHits[i].atKm + cleanHits[i + 1].atKm) * 0.5;
-            const midPt = getPolylinePointAtDist(midKm, points, cumDists);
-            let minPlazaDist = Infinity;
-            for (const p of hw.plazas) {
-              if (p[1] != null && p[2] != null) {
-                const d = haversineKm(midPt, { lat: p[2], lng: p[1] });
-                if (d < minPlazaDist) minPlazaDist = d;
-              }
-            }
-            if (minPlazaDist > 22 && (cleanHits[i + 1].atKm - cleanHits[i].atKm) > 15) {
-              // Check if midpoint departs far off corridor (e.g. detour via town stop)
-              const lineDist = haversineKm(
-                getPolylinePointAtDist(cleanHits[i].atKm, points, cumDists),
-                getPolylinePointAtDist(cleanHits[i + 1].atKm, points, cumDists)
-              );
-              const routeSegKm = cleanHits[i + 1].atKm - cleanHits[i].atKm;
-              if (routeSegKm > lineDist * 1.45 && routeSegKm > 12) {
-                segments.push(cleanHits.slice(segStart, i + 1));
-                segStart = i + 1;
-              }
-            }
-          }
-          segments.push(cleanHits.slice(segStart));
-
-          for (const seg of segments) {
-            if (seg.length < 2) continue;
-            const entry = seg[0];
-            const exit = seg[seg.length - 1];
-            if (entry.name !== exit.name) {
-              const rateRow = (hw.rates || []).find(r =>
-                (r[0] === entry.name && r[1] === exit.name) ||
-                (r[0] === exit.name && r[1] === entry.name)
-              );
-              const estimated = !rateRow;
-              const amount = rateRow ? Number(rateRow[2]) : Number(((exit.atKm - entry.atKm) * 0.136).toFixed(2));
-              found.push({
-                name: entry.name + ' → ' + exit.name + ' (' + hw.short + (estimated ? ' ~est' : '') + ')',
-                system: hw.short,
-                type: 'closed',
-                estimated,
-                amount: Math.max(0.50, amount),
-                atKm: exit.atKm
-              });
-            }
+          const entry = cleanHits[0];
+          const exit = cleanHits[cleanHits.length - 1];
+          if (entry.name !== exit.name) {
+            const rateRow = (hw.rates || []).find(r =>
+              (r[0] === entry.name && r[1] === exit.name) ||
+              (r[0] === exit.name && r[1] === entry.name)
+            );
+            const estimated = !rateRow;
+            const amount = rateRow ? Number(rateRow[2]) : Number(((exit.atKm - entry.atKm) * 0.136).toFixed(2));
+            found.push({
+              name: entry.name + ' → ' + exit.name + ' (' + hw.short + (estimated ? ' ~est' : '') + ')',
+              system: hw.short,
+              type: 'closed',
+              estimated,
+              amount: Math.max(0.50, amount),
+              atKm: exit.atKm
+            });
           }
         }
         continue;
@@ -2729,14 +2679,14 @@
     return found;
   }
 
-  global.MY_TOLL_ENGINE = { TOLL_RATES, haversineKm, matchRouteTolls, matchRouteTollsByLegs };
+  global.MY_TOLL_ENGINE = Object.freeze({ TOLL_RATES, haversineKm, matchRouteTolls });
 })(window);
 </script>
 <script>
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.7';
+  const APP_VERSION = '6.9.8';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -2791,7 +2741,6 @@
     routes: [],
     selectedRouteIndex: 0,
     activeField: 'pickup',
-    activeViaId: null,
     lastCalc: null,
     pendingConfirm: null,
     fetchAbortCtrl: null
@@ -2829,18 +2778,12 @@
     return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
 
-  function setActiveField(field, viaId = null) {
-    state.activeField = field;
-    state.activeViaId = viaId;
+  function setActiveField(field) {
+    state.activeField = field === 'dropoff' ? 'dropoff' : 'pickup';
     if (el.mapHintBadge) {
-      if (field === 'via' && viaId != null) {
-        const idx = state.vias.findIndex(v => v.id === viaId);
-        el.mapHintBadge.textContent = `Tap map to set Stop ${idx !== -1 ? idx + 1 : ''} pin`;
-      } else {
-        el.mapHintBadge.textContent = field === 'dropoff'
-          ? 'Tap map to set Drop-off pin'
-          : 'Tap map to set Pickup pin';
-      }
+      el.mapHintBadge.textContent = state.activeField === 'dropoff'
+        ? 'Tap map to set Drop-off pin'
+        : 'Tap map to set Pickup pin';
     }
   }
 
@@ -2994,7 +2937,7 @@
     map.addObject(mapGroup);
     map.addEventListener('tap', evt => {
       const coord = map.screenToGeo(evt.currentPointer.viewportX, evt.currentPointer.viewportY);
-      reverseGeocode(coord.lat, coord.lng, state.activeField, state.activeViaId);
+      reverseGeocode(coord.lat, coord.lng, state.activeField === 'dropoff' ? 'dropoff' : 'pickup');
     });
     window.addEventListener('resize', () => map.getViewPort().resize());
   } catch (e) {
@@ -3012,7 +2955,7 @@
   }
 
   let revGeoSeq = 0;
-  async function reverseGeocode(lat, lng, target, viaId = null) {
+  async function reverseGeocode(lat, lng, target) {
     const mySeq = ++revGeoSeq;
     try {
       const url = `https://revgeocode.search.hereapi.com/v1/revgeocode?at=${lat},${lng}&lang=en-US&apiKey=${HERE_API_KEY}`;
@@ -3022,18 +2965,7 @@
       const item = data.items && data.items[0];
       const title = item ? (item.title || item.address?.label || 'Pinned location') : 'Pinned location';
       const point = { title, lat, lng };
-      if (target === 'via' && viaId != null) {
-        const viaObj = state.vias.find(v => v.id === viaId);
-        if (viaObj && viaObj.inputEl) {
-          viaObj.title = title;
-          viaObj.lat = lat;
-          viaObj.lng = lng;
-          viaObj.inputEl.value = title;
-          viaObj.inputEl.classList.remove('unconfirmed');
-          if (viaObj.clearBtn) viaObj.clearBtn.style.display = 'inline-flex';
-        }
-        setActiveField('dropoff');
-      } else if (target === 'pickup') {
+      if (target === 'pickup') {
         state.pickup = point;
         el.pickup.value = title;
         setActiveField('dropoff');
@@ -3262,8 +3194,6 @@
     const inputEl = row.querySelector('.via-input');
     const clearBtn = row.querySelector('.via-clear-btn');
     const sugEl = row.querySelector('.suggestions');
-    viaObj.inputEl = inputEl;
-    viaObj.clearBtn = clearBtn;
 
     if (viaObj.title) {
       inputEl.value = viaObj.title;
@@ -3279,7 +3209,6 @@
         viaObj.lng = item.lng;
         clearBtn.style.display = 'inline-flex';
         inputEl.classList.remove('unconfirmed');
-        setActiveField('dropoff');
         if (state.pickup && state.dropoff) fetchRoutes();
       },
       () => {
@@ -3288,8 +3217,7 @@
         viaObj.lng = null;
         clearBtn.style.display = inputEl.value ? 'inline-flex' : 'none';
         inputEl.classList.toggle('unconfirmed', Boolean(inputEl.value.trim()));
-      },
-      () => { setActiveField('via', id); }
+      }
     );
 
     clearBtn.onclick = () => {
@@ -3345,20 +3273,13 @@
       const durationS = secs.reduce((sum, s) => sum + (s.summary?.duration || 0), 0);
       const distanceKm = distanceM / 1000;
       const points = [];
-      const legs = [];
       secs.forEach(s => {
-        const legPts = [];
         if (s.polyline && typeof H !== 'undefined') {
           const line = H.geo.LineString.fromFlexiblePolyline(s.polyline);
-          line.eachLatLngAlt((lat, lng) => {
-            const pt = { lat, lng };
-            points.push(pt);
-            legPts.push(pt);
-          });
+          line.eachLatLngAlt((lat, lng) => points.push({ lat, lng }));
         }
-        if (legPts.length >= 2) legs.push(legPts);
       });
-      const tolls = window.MY_TOLL_ENGINE.matchRouteTollsByLegs(legs);
+      const tolls = window.MY_TOLL_ENGINE.matchRouteTolls(points);
       const fare = calcFare(distanceKm, tolls, state.pickup.title, state.dropoff.title, viaTitles);
       return { distanceKm, durationMin: Math.round(durationS / 60), points, tolls, fare, raw: r };
     });
@@ -3381,7 +3302,7 @@
       const dest = `${state.dropoff.lat},${state.dropoff.lng}`;
       const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
       const viaParams = activeVias.map(v => `&via=${v.lat},${v.lng}!stopDuration=0`).join('');
-      const baseUrl = `https://router.hereapi.com/v8/routes?transportMode=car&traffic=mode:default&origin=${origin}&destination=${dest}${viaParams}&return=summary,polyline&apiKey=${HERE_API_KEY}`;
+      const baseUrl = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}${viaParams}&return=summary,polyline&apiKey=${HERE_API_KEY}`;
 
       const reqs = [fetch(`${baseUrl}&alternatives=3`, { signal: ctrl.signal })];
       if (!activeVias.length) {
@@ -3571,7 +3492,7 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
   };
   $('whatsapp-customer-btn').onclick = () => {
     const txt = buildCustomerQuote();
-    if (txt) window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+    if (txt) window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener,noreferrer');
   };
 
   /* Pin Route */
@@ -3583,6 +3504,7 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
   };
   $('pin-inline-cancel').onclick = () => { $('pin-inline-bar').style.display = 'none'; };
   $('pin-inline-save').onclick = () => {
+    if (!state.pickup || !state.dropoff) return;
     const label = $('pin-label-input').value.trim();
     const saved = loadSavedRoutes();
     const validVias = state.vias.filter(v => v.lat != null && v.lng != null).map(v => ({ title: v.title, lat: v.lat, lng: v.lng }));
@@ -3673,9 +3595,30 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
     reader.onload = () => {
       try {
         const d = JSON.parse(reader.result);
-        if (d.settings) saveSettings({ ...DEFAULT_SETTINGS, ...d.settings });
-        if (d.routes) saveSavedRoutes(d.routes);
+        if (d.settings && typeof d.settings === 'object') {
+          const clean = { ...DEFAULT_SETTINGS };
+          Object.keys(DEFAULT_SETTINGS).forEach(k => {
+            if (typeof DEFAULT_SETTINGS[k] === 'boolean') {
+              if (typeof d.settings[k] === 'boolean') clean[k] = d.settings[k];
+            } else if (Number.isFinite(Number(d.settings[k]))) {
+              clean[k] = Math.max(0, Number(d.settings[k]));
+            }
+          });
+          saveSettings(clean);
+        }
+        if (d.routes && typeof d.routes === 'object') {
+          const pinned = Array.isArray(d.routes.pinned) ? d.routes.pinned.filter(isValidRouteItem).slice(0, MAX_PINNED_ROUTES) : [];
+          const recent = Array.isArray(d.routes.recent) ? d.routes.recent.filter(isValidRouteItem).slice(0, MAX_RECENT_ROUTES) : [];
+          saveSavedRoutes({ pinned, recent });
+        }
         populateSettingsForm();
+        if (state.routes.length && state.pickup && state.dropoff) {
+          const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
+          const viaTitles = activeVias.map(v => v.title);
+          state.routes.forEach(rt => { rt.fare = calcFare(rt.distanceKm, rt.tolls, state.pickup.title, state.dropoff.title, viaTitles); });
+          renderRouteOptions();
+          selectRoute(state.selectedRouteIndex);
+        }
       } catch { showError('Invalid backup JSON file.'); }
     };
     reader.readAsText(f);
