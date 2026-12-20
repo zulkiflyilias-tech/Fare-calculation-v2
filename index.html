@@ -562,6 +562,17 @@
     flex-direction:column;
     gap:0;
   }
+  .toll-direction-banner {
+    background:#2e1f3d;
+    border:1px solid #5e3b7e;
+    border-radius:7px;
+    padding:7px 9px;
+    margin-bottom:9px;
+    font-size:11px;
+    font-weight:650;
+    color:#d8b4fe;
+    line-height:1.35;
+  }
   .toll-step {display:flex;align-items:stretch;gap:9px;position:relative}
   .toll-step-track {display:flex;flex-direction:column;align-items:center;width:20px;flex-shrink:0}
   .toll-step-num {
@@ -594,24 +605,15 @@
   .toll-step:last-child .toll-step-body {border-bottom:none;padding-bottom:0;margin-bottom:0}
   .toll-item-title {font-size:12px;font-weight:650;color:#f2f2f7;display:block;line-height:1.3}
   .toll-item-sub {display:block;font-size:10px;color:#9a9aa0;margin-top:2px}
-  .toll-tags-row {display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+  .toll-tags-row {display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
   .toll-item-km {display:inline-block;font-size:9.5px;color:#b388ff;background:#ffffff0d;padding:1px 5px;border-radius:4px}
   .toll-type-badge {display:inline-block;font-size:9px;font-weight:650;color:#80cbc4;background:#004d4055;padding:1px 5px;border-radius:4px}
   .toll-type-badge.closed {color:#ffcc80;background:#e6510044}
+  .toll-verified-badge {display:inline-block;font-size:9px;font-weight:650;color:#81c784;background:#1b5e2055;padding:1px 6px;border-radius:4px;margin-top:3px}
+  .toll-est-badge {display:inline-block;font-size:9px;font-weight:650;color:#ffe082;background:#ff6f0044;padding:1px 6px;border-radius:4px;margin-top:3px}
   .toll-item-right {text-align:right;flex-shrink:0}
   .toll-item-price {display:block;font-size:12px;font-weight:750;color:#ffd54f;white-space:nowrap}
   .toll-item-cum {display:block;font-size:9.5px;color:#8e8e93;margin-top:2px;white-space:nowrap}
-  .toll-direction-banner {
-    background:rgba(142,36,170,0.16);
-    border:1px solid rgba(179,136,255,0.38);
-    color:#d8b4fe;
-    font-size:11px;
-    font-weight:650;
-    line-height:1.35;
-    padding:6px 9px;
-    border-radius:6px;
-    margin-bottom:8px;
-  }
   .toll-empty {font-size:11px;color:#9a9aa0}
   .detail-note {font-size:10px;color:#aeb0b5;line-height:1.5;margin:4px 0 7px}
   .share-actions {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
@@ -810,7 +812,7 @@
       </div>
 
       <details id="toll-details-panel" open>
-        <summary id="toll-details-summary">🛣️ Toll Sequence Along Route (0 charges)</summary>
+        <summary id="toll-details-summary">🛣️ Toll Sequence (0 charges · RM 0.00)</summary>
         <div id="toll-breakdown-list" class="toll-list">
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
@@ -900,6 +902,8 @@
       {
         id: "1",
         short: "PLUS",
+        code: "E1/E2",
+        fullName: "Lebuhraya Utara-Selatan",
         system: "closed",
         radiusKm: 0.45,
         plazas: [
@@ -2157,6 +2161,8 @@
       {
         id: "3",
         short: "LPT1/LPT2",
+        code: "E8",
+        fullName: "Lebuhraya Pantai Timur",
         system: "closed",
         radiusKm: 1.5,
         plazas: [
@@ -2374,35 +2380,37 @@
           ["TELEMUNG", "TEMERLOH", 32.5]
         ]
       },
-      {"id": "1b", "short": "PLUS-BARRIER", "system": "open", "radiusKm": 0.5, "plazas": [["JITRA", 100.435204, 6.252118, 1.31], ["KEMPAS", 103.701317, 1.554169, 1.72]]},
-      {"id": "2", "short": "KESAS", "system": "open", "plazas": [["KEMUNING", 101.522277, 2.997187, 2.0], ["SUNWAY", 101.608165, 3.058392, 2.0], ["AWAN BESAR BARAT", 101.679189, 3.063471, 2.0], ["AWAN BESAR TIMUR", 101.664795, 3.06661, 2.0]]},
-      {"id": "4", "short": "LDP", "system": "open", "plazas": [["PENCHALA", 101.619045, 3.177639, 2.1], ["PETALING JAYA", 101.61406, 3.060556, 2.1], ["PUCHONG BARAT", 101.60225, 3.021183, 2.1], ["PUCHONG SELATAN", 101.636162, 2.981087, 2.1]]},
-      {"id": "7", "short": "KLK", "system": "open", "plazas": [["BENTONG", 101.904735, 3.469664, 3.5], ["GOMBAK", 101.727227, 3.24193, 6.0]]},
-      {"id": "8", "short": "GRANDSAGA", "system": "open", "plazas": [["BATU 11", 101.775981, 3.04819, 1.3], ["BATU 9", 101.760436, 3.074513, 1.3]]},
-      {"id": "9", "short": "BESRAYA", "system": "open", "plazas": [["MINES UTARA", 101.71452, 3.03521, 1.85], ["MINES SELATAN", 101.71485, 3.02114, 1.85], ["LOKE YEW", 101.71592, 3.12412, 1.85]]},
-      {"id": "11", "short": "SPRINT", "system": "open", "plazas": [["BUKIT KIARA", 101.642894, 3.16445, 3.0], ["DAMANSARA", 101.61752, 3.13642, 2.0], ["PANTAI", 101.661386, 3.131266, 2.5]]},
-      {"id": "13", "short": "AKLEH", "system": "open", "plazas": [["DATUK KERAMAT", 101.72151, 3.165632, 2.13]]},
-      {"id": "15", "short": "GRANDSEPADU", "system": "open", "dedupeGroups": [["MOC A", "MOC B"]], "plazas": [["BUKIT RAJA", 101.45121, 3.06312, 0.6], ["KAPAR", 101.42208, 3.075138, 2.7], ["MOC A", 101.39112, 3.03121, 1.4], ["MOC B", 101.39112, 3.03121, 1.4]]},
-      {"id": "17", "short": "NPE", "system": "open", "plazas": [["PANTAI DALAM", 101.670796, 3.090678, 2.3], ["PJS 2", 101.63821, 3.07512, 1.0], ["PJS 5", 101.62241, 3.07152, 2.3]]},
-      {"id": "18", "short": "SILK", "system": "open", "plazas": [["BUKIT KAJANG", 101.814741, 2.975883, 1.66], ["SUNGAI BALAK", 101.769953, 3.007677, 1.66], ["SUNGAI RAMAL", 101.76214, 2.98912, 1.66], ["SUNGAI LONG", 101.78712, 3.03612, 1.66]]},
-      {"id": "20", "short": "GUTHRIE", "system": "open", "plazas": [["BUKIT JELUTONG", 101.528076, 3.123674, 1.75], ["ELMINA", 101.50726, 3.203652, 1.75], ["LAGONG", 101.538996, 3.262324, 1.75]]},
-      {"id": "21", "short": "LEKAS", "system": "open", "plazas": [["AMPANGAN", 101.98124, 2.72812, 2.3]]},
-      {"id": "22", "short": "SDE", "system": "open", "plazas": [["BESTARI PERDANA", 103.91245, 1.51234, 1.85]]},
-      {"id": "23", "short": "MEX", "system": "open", "plazas": [["SALAK SELATAN", 101.711737, 3.110723, 2.0], ["SERI KEMBANGAN", 101.683864, 3.017087, 2.0], ["PUTRAJAYA UTAMA", 101.66124, 2.94812, 3.5]]},
-      {"id": "25", "short": "DUKE", "system": "open", "dedupeGroups": [["SENTUL PASAR", "SENTUL PASAR TAMBAHAN"]], "plazas": [["AYER PANAS", 101.713327, 3.185844, 2.5], ["BATU", 101.675193, 3.192155, 2.5], ["SEGAMBUT", 101.655908, 3.190854, 2.5], ["SENTUL PASAR", 101.699517, 3.196478, 2.5], ["SENTUL PASAR TAMBAHAN", 101.70124, 3.19842, 2.5]]},
-      {"id": "27", "short": "LKSA", "system": "open", "plazas": [["ALAM IMPIAN", 101.522384, 3.028177, 0.83], ["SERI MUDA", 101.530145, 3.025074, 1.56]]},
-      {"id": "29", "short": "LATAR", "system": "open", "plazas": [["IJOK", 101.392965, 3.290675, 2.5], ["KUANG BARAT", 101.476193, 3.271576, 2.5], ["KUANG TIMUR", 101.530433, 3.270639, 2.5], ["TAMAN RIMBA TEMPLER", 101.61521, 3.29612, 2.5], ["KUNDANG BARAT", 101.518383, 3.26964, 1.3], ["KUNDANG TIMUR", 101.508293, 3.271589, 1.3], ["ECO GRANDEUR", 101.44121, 3.24912, 1.15]]},
-      {"id": "29b", "short": "SPDH", "system": "open", "plazas": [["MAMBAU", 101.89124, 2.69512, 2.62], ["LUKUT", 101.83214, 2.57214, 0.65]]},
-      {"id": "34", "short": "SUKE", "system": "open", "plazas": [["ALAM DAMAI", 101.738233, 3.074985, 2.3], ["BUKIT TERATAI", 101.760519, 3.100614, 2.3], ["AMPANG", 101.76621, 3.14812, 2.3]]},
-      {"id": "35", "short": "DASH", "system": "open", "plazas": [["DENAI ALAM", 101.501468, 3.148569, 2.3], ["KOTA DAMANSARA", 101.58812, 3.15612, 2.3], ["KWASA DAMANSARA", 101.564528, 3.150252, 2.3]]},
-      {"id": "36", "short": "SPE", "system": "open", "plazas": [["CHAN SOW LIN", 101.717018, 3.128453, 3.5], ["WANGSA MAJU", 101.735594, 3.202464, 3.5], ["SETIAWANGSA UTARA", 101.74124, 3.18512, 3.5], ["SETIAWANGSA SELATAN", 101.74082, 3.17812, 3.5], ["AMPANG", 101.75124, 3.14912, 3.5]]},
-      {"id": "38", "short": "SMART", "system": "open", "plazas": [["SMART SUNGAI BESI", 101.70912, 3.10912, 3.0]]},
-      {"id": "bke", "short": "BKE", "system": "open", "plazas": [["KUBANG SEMANG", 100.4601, 5.4052, 1.31], ["LUNAS", 100.5312, 5.4241, 1.31]]},
-      {"id": "linkedua", "short": "LINKEDUA", "system": "open", "plazas": [["LIMA KEDAI", 103.5952, 1.4912, 3.19], ["PERLING", 103.6812, 1.4885, 1.88], ["TG KUPANG", 103.5621, 1.3812, 6.14]]},
-      {"id": "borr", "short": "BORR", "system": "open", "plazas": [["BAGAN AJAM", 100.3812, 5.4412, 1.3], ["PERAI", 100.3891, 5.3892, 1.5], ["SG NYIOR", 100.3712, 5.4125, 1.2]]},
+      {"id": "1b", "short": "PLUS-BARRIER", "code": "E1/E2", "fullName": "Lebuhraya Utara-Selatan (Barrier)", "system": "open", "radiusKm": 0.5, "plazas": [["JITRA", 100.435204, 6.252118, 1.31], ["KEMPAS", 103.701317, 1.554169, 1.72]]},
+      {"id": "2", "short": "KESAS", "code": "E5", "fullName": "Lebuhraya Shah Alam", "system": "open", "plazas": [["KEMUNING", 101.522277, 2.997187, 2.0], ["SUNWAY", 101.608165, 3.058392, 2.0], ["AWAN BESAR BARAT", 101.679189, 3.063471, 2.0], ["AWAN BESAR TIMUR", 101.664795, 3.06661, 2.0]]},
+      {"id": "4", "short": "LDP", "code": "E11", "fullName": "Lebuhraya Damansara-Puchong", "system": "open", "plazas": [["PENCHALA", 101.619045, 3.177639, 2.1], ["PETALING JAYA", 101.61406, 3.060556, 2.1], ["PUCHONG BARAT", 101.60225, 3.021183, 2.1], ["PUCHONG SELATAN", 101.636162, 2.981087, 2.1]]},
+      {"id": "7", "short": "KLK", "code": "E8", "fullName": "Lebuhraya Kuala Lumpur-Karak", "system": "open", "plazas": [["BENTONG", 101.904735, 3.469664, 3.5], ["GOMBAK", 101.727227, 3.24193, 6.0]]},
+      {"id": "8", "short": "GRANDSAGA", "code": "E7", "fullName": "Lebuhraya Cheras-Kajang", "system": "open", "plazas": [["BATU 11", 101.775981, 3.04819, 1.3], ["BATU 9", 101.760436, 3.074513, 1.3]]},
+      {"id": "9", "short": "BESRAYA", "code": "E9", "fullName": "Lebuhraya Sungai Besi", "system": "open", "plazas": [["MINES UTARA", 101.71452, 3.03521, 1.85], ["MINES SELATAN", 101.71485, 3.02114, 1.85], ["LOKE YEW", 101.71592, 3.12412, 1.85]]},
+      {"id": "11", "short": "SPRINT", "code": "E23", "fullName": "Sistem Penyuraian Trafik KL Barat", "system": "open", "plazas": [["BUKIT KIARA", 101.642894, 3.16445, 3.0], ["DAMANSARA", 101.61752, 3.13642, 2.0], ["PANTAI", 101.661386, 3.131266, 2.5]]},
+      {"id": "13", "short": "AKLEH", "code": "E12", "fullName": "Lebuhraya Bertingkat Ampang-KL", "system": "open", "plazas": [["DATUK KERAMAT", 101.72151, 3.165632, 2.13]]},
+      {"id": "15", "short": "GRANDSEPADU", "code": "E30", "fullName": "Lebuhraya Pintas Selat Klang Utara Baru", "system": "open", "dedupeGroups": [["MOC A", "MOC B"]], "plazas": [["BUKIT RAJA", 101.45121, 3.06312, 0.6], ["KAPAR", 101.42208, 3.075138, 2.7], ["MOC A", 101.39112, 3.03121, 1.4], ["MOC B", 101.39112, 3.03121, 1.4]]},
+      {"id": "17", "short": "NPE", "code": "E10", "fullName": "Lebuhraya Baru Pantai", "system": "open", "plazas": [["PANTAI DALAM", 101.670796, 3.090678, 2.3], ["PJS 2", 101.63821, 3.07512, 1.0], ["PJS 5", 101.62241, 3.07152, 2.3]]},
+      {"id": "18", "short": "SILK", "code": "E18", "fullName": "Lebuhraya Lingkaran Kajang", "system": "open", "plazas": [["BUKIT KAJANG", 101.814741, 2.975883, 1.66], ["SUNGAI BALAK", 101.769953, 3.007677, 1.66], ["SUNGAI RAMAL", 101.76214, 2.98912, 1.66], ["SUNGAI LONG", 101.78712, 3.03612, 1.66]]},
+      {"id": "20", "short": "GUTHRIE", "code": "E35", "fullName": "Lebuhraya Koridor Guthrie", "system": "open", "plazas": [["BUKIT JELUTONG", 101.528076, 3.123674, 1.75], ["ELMINA", 101.50726, 3.203652, 1.75], ["LAGONG", 101.538996, 3.262324, 1.75]]},
+      {"id": "21", "short": "LEKAS", "code": "E21", "fullName": "Lebuhraya Kajang-Seremban", "system": "open", "plazas": [["AMPANGAN", 101.98124, 2.72812, 2.3]]},
+      {"id": "22", "short": "SDE", "code": "E22", "fullName": "Lebuhraya Senai-Desaru", "system": "open", "plazas": [["BESTARI PERDANA", 103.91245, 1.51234, 1.85]]},
+      {"id": "23", "short": "MEX", "code": "E20", "fullName": "Lebuhraya Maju", "system": "open", "plazas": [["SALAK SELATAN", 101.711737, 3.110723, 2.0], ["SERI KEMBANGAN", 101.683864, 3.017087, 2.0], ["PUTRAJAYA UTAMA", 101.66124, 2.94812, 3.5]]},
+      {"id": "25", "short": "DUKE", "code": "E33", "fullName": "Lebuhraya Duta-Ulu Kelang", "system": "open", "dedupeGroups": [["SENTUL PASAR", "SENTUL PASAR TAMBAHAN"]], "plazas": [["AYER PANAS", 101.713327, 3.185844, 2.5], ["BATU", 101.675193, 3.192155, 2.5], ["SEGAMBUT", 101.655908, 3.190854, 2.5], ["SENTUL PASAR", 101.699517, 3.196478, 2.5], ["SENTUL PASAR TAMBAHAN", 101.70124, 3.19842, 2.5]]},
+      {"id": "27", "short": "LKSA", "code": "E13", "fullName": "Lebuhraya Kemuning-Shah Alam", "system": "open", "plazas": [["ALAM IMPIAN", 101.522384, 3.028177, 0.83], ["SERI MUDA", 101.530145, 3.025074, 1.56]]},
+      {"id": "29", "short": "LATAR", "code": "E25", "fullName": "Lebuhraya KL-Kuala Selangor", "system": "open", "plazas": [["IJOK", 101.392965, 3.290675, 2.5], ["KUANG BARAT", 101.476193, 3.271576, 2.5], ["KUANG TIMUR", 101.530433, 3.270639, 2.5], ["TAMAN RIMBA TEMPLER", 101.61521, 3.29612, 2.5], ["KUNDANG BARAT", 101.518383, 3.26964, 1.3], ["KUNDANG TIMUR", 101.508293, 3.271589, 1.3], ["ECO GRANDEUR", 101.44121, 3.24912, 1.15]]},
+      {"id": "29b", "short": "SPDH", "code": "E29", "fullName": "Lebuhraya Seremban-Port Dickson", "system": "open", "plazas": [["MAMBAU", 101.89124, 2.69512, 2.62], ["LUKUT", 101.83214, 2.57214, 0.65]]},
+      {"id": "34", "short": "SUKE", "code": "E19", "fullName": "Lebuhraya Sungai Besi-Ulu Kelang", "system": "open", "plazas": [["ALAM DAMAI", 101.738233, 3.074985, 2.3], ["BUKIT TERATAI", 101.760519, 3.100614, 2.3], ["AMPANG", 101.76621, 3.14812, 2.3]]},
+      {"id": "35", "short": "DASH", "code": "E31", "fullName": "Lebuhraya Damansara-Shah Alam", "system": "open", "plazas": [["DENAI ALAM", 101.501468, 3.148569, 2.3], ["KOTA DAMANSARA", 101.58812, 3.15612, 2.3], ["KWASA DAMANSARA", 101.564528, 3.150252, 2.3]]},
+      {"id": "36", "short": "SPE", "code": "E39", "fullName": "Lebuhraya Setiawangsa-Pantai", "system": "open", "plazas": [["CHAN SOW LIN", 101.717018, 3.128453, 3.5], ["WANGSA MAJU", 101.735594, 3.202464, 3.5], ["SETIAWANGSA UTARA", 101.74124, 3.18512, 3.5], ["SETIAWANGSA SELATAN", 101.74082, 3.17812, 3.5], ["AMPANG", 101.75124, 3.14912, 3.5]]},
+      {"id": "38", "short": "SMART", "code": "E38", "fullName": "Terowong SMART", "system": "open", "plazas": [["SMART SUNGAI BESI", 101.70912, 3.10912, 3.0]]},
+      {"id": "bke", "short": "BKE", "code": "E15", "fullName": "Lebuhraya Butterworth-Kulim", "system": "open", "plazas": [["KUBANG SEMANG", 100.4601, 5.4052, 1.31], ["LUNAS", 100.5312, 5.4241, 1.31]]},
+      {"id": "linkedua", "short": "LINKEDUA", "code": "E3", "fullName": "Lebuhraya Laluan Kedua Malaysia-Singapura", "system": "open", "plazas": [["LIMA KEDAI", 103.5952, 1.4912, 3.19], ["PERLING", 103.6812, 1.4885, 1.88], ["TG KUPANG", 103.5621, 1.3812, 6.14]]},
+      {"id": "borr", "short": "BORR", "code": "E17", "fullName": "Lebuhraya Lingkaran Luar Butterworth", "system": "open", "plazas": [["BAGAN AJAM", 100.3812, 5.4412, 1.3], ["PERAI", 100.3891, 5.3892, 1.5], ["SG NYIOR", 100.3712, 5.4125, 1.2]]},
       {
         "id": "jk2pp",
         "short": "JK2PP",
+        "code": "E28",
+        "fullName": "Jambatan Kedua Pulau Pinang",
         "system": "open",
         "singleChargePerTrip": true,
         "direction": "westbound",
@@ -2413,11 +2421,13 @@
           ["PB2X BRIDGE MIDSPAN (TO ISLAND)", 100.3450, 5.2520, 5.74]
         ]
       },
-      {"id": "jpp", "short": "JPP", "system": "open", "singleChargePerTrip": true, "direction": "westbound", "radiusKm": 0.5, "plazas": [["JAMBATAN PULAU PINANG (FIRST BRIDGE - TO ISLAND)", 100.39431, 5.3585, 5.74]]},
-      {"id": "genting", "short": "GENTING-LCSB", "system": "open", "singleChargePerTrip": true, "direction": "uphill", "radiusKm": 0.45, "plazas": [["GENTING SEMPAH ENTRANCE", 101.7875, 3.3562, 5.0], ["GOHTONG JAYA ENTRANCE", 101.7712, 3.4018, 5.0]]},
+      {"id": "jpp", "short": "JPP", "code": "E36", "fullName": "Jambatan Pulau Pinang", "system": "open", "singleChargePerTrip": true, "direction": "westbound", "radiusKm": 0.5, "plazas": [["JAMBATAN PULAU PINANG (FIRST BRIDGE - TO ISLAND)", 100.39431, 5.3585, 5.74]]},
+      {"id": "genting", "short": "GENTING-LCSB", "code": "FT", "fullName": "Genting Highlands Private Toll Road", "system": "open", "singleChargePerTrip": true, "direction": "uphill", "radiusKm": 0.45, "plazas": [["GENTING SEMPAH ENTRANCE", 101.7875, 3.3562, 5.0], ["GOHTONG JAYA ENTRANCE", 101.7712, 3.4018, 5.0]]},
       {
         id: "lekas_closed",
         short: "LEKAS-CLOSED",
+        code: "E21",
+        fullName: "Lebuhraya Kajang-Seremban",
         system: "closed",
         plazas: [
           ["ECO MAJESTIC", 101.8492, 2.9285],
@@ -2448,6 +2458,8 @@
       {
         id: "sde_closed",
         short: "SDE-CLOSED",
+        code: "E22",
+        fullName: "Lebuhraya Senai-Desaru",
         system: "closed",
         plazas: [
           ["CAHAYA BARU", 103.9512, 1.5212],
@@ -2467,6 +2479,8 @@
       {
         id: "skve_closed",
         short: "SKVE",
+        code: "E26",
+        fullName: "Lebuhraya Lembah Klang Selatan",
         system: "closed",
         plazas: [
           ["AYER HITAM", 101.6612, 2.9712],
@@ -2496,6 +2510,8 @@
       {
         id: "ekve_closed",
         short: "EKVE",
+        code: "E27",
+        fullName: "Lebuhraya Lingkaran Luar Kuala Lumpur Timur",
         system: "closed",
         plazas: [
           ["AMPANG", 101.7662, 3.1481],
@@ -2609,6 +2625,8 @@
     }
 
     for (const hw of TOLL_RATES.highways) {
+      const hwCode = hw.code || '';
+      const hwFullName = hw.fullName || hw.short;
       if (hw.system === 'closed') {
         const hits = [];
         for (const p of hw.plazas) {
@@ -2616,7 +2634,6 @@
           if (lat == null || lng == null) continue;
           const { bestDist, bestOffset } = findClosestOnPolyline({ lat, lng }, points, cumDists);
           if (bestDist <= (hw.radiusKm || 0.35)) {
-            // Skip false-positive PLUS hits near the start of a Guthrie-northbound route
             if (hw.short === 'PLUS' && guthrieLagongAtKm != null && bestOffset < guthrieLagongAtKm) {
               continue;
             }
@@ -2644,8 +2661,12 @@
             const estimated = !rateRow;
             const amount = rateRow ? Number(rateRow[2]) : Number(((exit.atKm - entry.atKm) * 0.136).toFixed(2));
             found.push({
-              name: entry.name + ' → ' + exit.name + ' (' + hw.short + (estimated ? ' ~est' : '') + ')',
+              name: entry.name + ' → ' + exit.name + ' (Closed Ticket)',
+              entry: entry.name,
+              exit: exit.name,
               system: hw.short,
+              highwayCode: hwCode,
+              highwayName: hwFullName,
               type: 'closed',
               estimated,
               amount: Math.max(0.50, amount),
@@ -2676,9 +2697,14 @@
             if (groupIdx !== -1) seenDedupeGroups.add(groupIdx);
             if (hw.singleChargePerTrip) seenSingleTripSystem.add(hw.short);
             found.push({
-              name: name + ' (' + hw.short + ')',
+              name: name,
+              entry: name,
+              exit: null,
               system: hw.short,
+              highwayCode: hwCode,
+              highwayName: hwFullName,
               type: 'open',
+              estimated: false,
               amount: Number(rate),
               atKm: bestOffset
             });
@@ -2787,6 +2813,9 @@
   function roundBy(val, unit) { return unit <= 0.01 ? Math.round(val * 100) / 100 : Math.round(val / unit) * unit; }
   function escHtml(str) {
     return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+  function shortPlaceName(title) {
+    return String(title || '').split(',')[0].trim();
   }
 
   function setActiveField(field) {
@@ -3372,8 +3401,8 @@
     el.routeBox.style.display = state.routes.length ? 'flex' : 'none';
 
     state.routes.forEach((rt, idx) => {
-      const systems = [...new Set(rt.tolls.map(t => t.system))];
-      const viaCorridor = systems.length ? 'via ' + systems.join(' · ') : 'Toll-free / local roads';
+      const corridorParts = [...new Set(rt.tolls.map(t => t.highwayCode ? `${t.system} (${t.highwayCode})` : t.system))];
+      const viaCorridor = corridorParts.length ? 'via ' + corridorParts.join(' · ') : 'Toll-free / local roads';
       const shortestBadge = idx === 0 ? '<span class="route-badge-shortest">Shortest</span>' : '';
       const card = document.createElement('div');
       card.className = 'route-option-card' + (idx === state.selectedRouteIndex ? ' selected' : '');
@@ -3429,31 +3458,50 @@
     const s = state.settings;
     $('fare-policy-note').textContent = `Rate: RM ${Number(s.ratePerKm).toFixed(2)}/km (min RM ${Number(s.minimumFare).toFixed(2)}) · Comm: ${s.adminPercent}% (min RM ${Number(s.adminMinimum).toFixed(2)}) on transport fare only · Tolls: ${s.includeTollsInQuote ? 'Included in customer quote' : 'Excluded (billed separately)'}.`;
 
-    $('toll-details-summary').textContent = `🛣️ Toll Sequence Along Route (${rt.tolls.length} charge${rt.tolls.length === 1 ? '' : 's'})`;
+    $('toll-details-summary').textContent = `🛣️ Toll Sequence (${rt.tolls.length} charge${rt.tolls.length === 1 ? '' : 's'} · ${rm(rt.fare.tollTotal)})`;
     const listEl = $('toll-breakdown-list');
     if (!rt.tolls.length) {
       listEl.innerHTML = '<div class="toll-empty">No tolls detected along this route.</div>';
     } else {
-      const cleanPlaza = name => String(name || '').replace(/\s*\([^)]*\)\s*$/g, '').trim();
-      const firstParts = cleanPlaza(rt.tolls[0].name).split(/\s*→\s*/);
-      const lastParts = cleanPlaza(rt.tolls[rt.tolls.length - 1].name).split(/\s*→\s*/);
-      const dirStart = firstParts[0] || '';
-      const dirEnd = lastParts[lastParts.length - 1] || '';
-      const dirText = (dirStart && dirEnd && dirStart !== dirEnd)
-        ? `Plaza Tol ${dirStart} → ${dirEnd}`
-        : `Plaza Tol ${dirStart || dirEnd}`;
-      const directionBannerHtml = `<div class="toll-direction-banner">Direction: ${escHtml(dirText)} (Class 1 Car · TnG / RFID)</div>`;
+      const fromShort = shortPlaceName(state.pickup?.title || 'Origin');
+      const toShort = shortPlaceName(state.dropoff?.title || 'Destination');
+      const dirStart = rt.tolls[0].entry || fromShort;
+      const lastToll = rt.tolls[rt.tolls.length - 1];
+      const dirEnd = (lastToll.type === 'closed' && lastToll.exit) ? lastToll.exit : (lastToll.entry || toShort);
+      const directionBanner = `<div class="toll-direction-banner">Direction: Plaza Tol ${escHtml(dirStart)} → ${escHtml(dirEnd)} (Class 1 Car · TnG / RFID)</div>`;
+
       let running = 0;
-      listEl.innerHTML = directionBannerHtml + rt.tolls.map((t, i) => {
+      const stepsHtml = rt.tolls.map((t, i) => {
         running += t.amount;
+        const hwLabel = t.highwayCode
+          ? `${t.highwayName || t.system} (${t.system} / ${t.highwayCode})`
+          : `${t.highwayName || t.system} (${t.system})`;
+        const typeLabel = t.type === 'closed' ? 'Closed (Entry → Exit)' : 'Open Barrier';
+        const statusBadge = t.type === 'closed'
+          ? (t.estimated
+              ? '<div class="toll-est-badge">Estimated by distance (pair not in local matrix)</div>'
+              : '<div class="toll-verified-badge">Verified local Class 1 entry/exit matrix</div>')
+          : '';
         return `<div class="toll-step">
           <div class="toll-step-track"><span class="toll-step-num">${i + 1}</span><div class="toll-step-line"></div></div>
           <div class="toll-step-body">
-            <div><span class="toll-item-title">${escHtml(t.name)}</span><div class="toll-tags-row"><span class="toll-item-km">km ${t.atKm.toFixed(1)}</span><span class="toll-type-badge ${t.type === 'closed' ? 'closed' : ''}">${escHtml(t.type)}</span></div></div>
-            <div class="toll-item-right"><span class="toll-item-price">${rm(t.amount)}</span><span class="toll-item-cum">Cum: ${rm(running)}</span></div>
+            <div>
+              <span class="toll-item-title">${escHtml(t.name)}</span>
+              <span class="toll-item-sub">${escHtml(hwLabel)}</span>
+              <div class="toll-tags-row">
+                <span class="toll-item-km">@ km ${t.atKm.toFixed(1)}</span>
+                <span class="toll-type-badge ${t.type === 'closed' ? 'closed' : ''}">${escHtml(typeLabel)}</span>
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="toll-item-right">
+              <span class="toll-item-price">${rm(t.amount)}</span>
+              ${rt.tolls.length > 1 ? `<span class="toll-item-cum">Cum: ${rm(running)}</span>` : ''}
+            </div>
           </div>
         </div>`;
       }).join('');
+      listEl.innerHTML = directionBanner + stepsHtml;
     }
 
     if (map && mapGroup && rt.points.length > 1) {
@@ -3505,7 +3553,7 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
     const rt = state.lastCalc;
     if (!rt) return;
     const tollBreakdown = rt.tolls.length
-      ? '\nTolls: ' + rt.tolls.map(t => `${t.name} ${rm(t.amount)}`).join(', ')
+      ? '\nTolls: ' + rt.tolls.map(t => `${t.name} [${t.system}${t.highwayCode ? ' / ' + t.highwayCode : ''}] ${rm(t.amount)}`).join(', ')
       : '';
     await copyTextSafe(buildCustomerQuote() + tollBreakdown + `\nDriver Net Pocket: ${rm(rt.fare.driverPocket)}`);
     flashCopied(shareDriverBtn, '📋 Copy Driver Log');
