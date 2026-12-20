@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="6.9.15">
+<meta name="application-version" content="6.9.16">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and verified Malaysian highway Class 1 toll dataset (malaysia-toll-rates-verified.xlsx)">
-<title>Rideshare MY Personal Edition v6.9.15</title>
+<title>Rideshare MY Personal Edition v6.9.16</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -742,7 +742,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.15 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.16 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -28265,19 +28265,28 @@
       {
         "id": "genting",
         "short": "GENTING",
-        "fullName": "Genting Highlands Road Charge (Private Road)",
-        "operator": "Genting Malaysia Berhad",
+        "fullName": "Jalan Genting Highlands Private Road Charge",
+        "operator": "Lingkaran Cekap Sdn Bhd (LCSB)",
         "system": "open",
-        "confidence": "estimated",
+        "confidence": "official-operator-notice",
+        "source": "LCSB official road-charge notice effective 2026-05-28",
+        "vehicleClass": 1,
+        "chargeType": "private-road-entry",
         "direction": "uphill",
-        "radiusKm": 0.45,
+        "radiusKm": 0.75,
         "singleChargePerTrip": true,
         "plazas": [
           [
-            "GENTING UPHILL (GOHTONG JAYA)",
-            101.7915,
-            3.4005,
-            3.0
+            "GENTING SEMPAH ENTRY",
+            101.77506,
+            3.36284,
+            5.0
+          ],
+          [
+            "GOHTONG JAYA ENTRY (ROUNDABOUT)",
+            101.77001,
+            3.39886,
+            5.0
           ]
         ]
       },
@@ -28895,6 +28904,17 @@
     return true;
   }
 
+  // Genting charges are entry charges, not ordinary direction-sensitive gantry tolls.
+  // Determine uphill travel from the route endpoints relative to the resort plateau;
+  // do not infer ascent from latitude alone because the access road is winding.
+  function isGentingUphillRoute(points) {
+    if (!Array.isArray(points) || points.length < 2) return false;
+    const summitReference = { lat: 3.4230, lng: 101.7930 };
+    const startDistance = haversineKm(points[0], summitReference);
+    const endDistance = haversineKm(points[points.length - 1], summitReference);
+    return endDistance + 1.0 < startDistance;
+  }
+
   function matchRouteTolls(points) {
     if (!Array.isArray(points) || points.length < 2) return [];
     const found = [];
@@ -28923,6 +28943,7 @@
     for (const hw of TOLL_RATES.highways) {
       const hwCode = hw.code || '';
       const hwFullName = hw.fullName || hw.short;
+      if (hw.short === 'GENTING' && !isGentingUphillRoute(points)) continue;
       if (hw.system === 'closed') {
         const hits = [];
         for (const p of hw.plazas) {
@@ -28986,7 +29007,7 @@
         if (lat == null || lng == null || !Number.isFinite(rate)) continue;
         const { bestDist, bestOffset } = findClosestOnPolyline({ lat, lng }, points, cumDists);
         if (bestDist <= radius) {
-          if (!passesDirectionCheck(hw, points, cumDists, bestOffset)) continue;
+          if (hw.short !== 'GENTING' && !passesDirectionCheck(hw, points, cumDists, bestOffset)) continue;
           if (hw.singleChargePerTrip && seenSingleTripSystem.has(hw.short)) continue;
           let groupIdx = -1;
           if (Array.isArray(hw.dedupeGroups)) {
@@ -29030,7 +29051,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.14';
+  const APP_VERSION = '6.9.16';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -29837,12 +29858,16 @@
         const hwLabel = t.highwayCode
           ? `${t.highwayName || t.system} (${t.system} / ${t.highwayCode})`
           : `${t.highwayName || t.system} (${t.system})`;
-        const typeLabel = t.type === 'closed' ? 'Closed (Entry → Exit)' : 'Open Barrier';
-        const statusBadge = t.type === 'closed'
-          ? (t.matrixFallback
-              ? '<div class="toll-verified-badge">Verified local matrix (closest mapped pair)</div>'
-              : '<div class="toll-verified-badge">Verified local Class 1 entry/exit matrix</div>')
-          : (t.estimated ? '<div class="toll-est-badge">Estimated road charge — verify locally</div>' : '');
+        const typeLabel = t.system === 'GENTING'
+          ? 'Private road entry charge (uphill)'
+          : (t.type === 'closed' ? 'Closed (Entry → Exit)' : 'Open Barrier');
+        const statusBadge = t.system === 'GENTING'
+          ? '<div class="toll-verified-badge">Official LCSB Class 1 rate · RM5.00</div>'
+          : (t.type === 'closed'
+              ? (t.matrixFallback
+                  ? '<div class="toll-verified-badge">Verified local matrix (closest mapped pair)</div>'
+                  : '<div class="toll-verified-badge">Verified local Class 1 entry/exit matrix</div>')
+              : (t.estimated ? '<div class="toll-est-badge">Estimated road charge — verify locally</div>' : ''));
         return `<div class="toll-step">
           <div class="toll-step-track"><span class="toll-step-num">${i + 1}</span><div class="toll-step-line"></div></div>
           <div class="toll-step-body">
@@ -30083,7 +30108,7 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
       state.settings = originalSettings;
     }
     const failed = results.filter(r => !r.passed);
-    window.MY_RIDESHARE_DIAGNOSTICS = { version: '6.9.15', timestamp: new Date().toISOString(), passed: results.length - failed.length, total: results.length, failed: failed.map(r => r.name) };
+    window.MY_RIDESHARE_DIAGNOSTICS = { version: '6.9.16', timestamp: new Date().toISOString(), passed: results.length - failed.length, total: results.length, failed: failed.map(r => r.name) };
     const badge = $('regression-status');
     if (badge) {
       badge.textContent = failed.length ? `· ${failed.length} check(s) need review` : `· ${results.length}/${results.length} checks passed`;
@@ -30091,7 +30116,7 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
       badge.title = failed.length ? failed.map(r => r.name).join('; ') : 'Built-in regression checks passed';
     }
     if (failed.length) console.warn('Rideshare MY regression checks:', failed);
-    else console.info('Rideshare MY v6.9.15 regression checks passed:', results.length);
+    else console.info('Rideshare MY v6.9.16 regression checks passed:', results.length);
     return window.MY_RIDESHARE_DIAGNOSTICS;
   }
 
