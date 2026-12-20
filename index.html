@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.9.11</title>
+<title>Rideshare MY Personal Edition v6.9.12</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -741,7 +741,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.11</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.12</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -817,7 +817,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.11). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.12 — directional pairs grouped). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -897,7 +897,7 @@
   const TOLL_RATES = {
     "builtAt": "2026-12-20",
     "vehicleClass": 1,
-    "source": "malaysia-toll-rates-consolidated.xlsx (Lapan toll dataset: LLM calculator, PLUS API and operator pages; updated with JK2PP coordinates & Genting uphill road charge)",
+    "source": "malaysia-toll-rates-consolidated.xlsx (Lapan toll dataset: LLM calculator, PLUS API and operator pages; v6.9.12 grouped directional plazas & Klang Valley PLUS/ELITE matrix)",
     "highways": [
       {
         "id": "37",
@@ -928,7 +928,16 @@
         "operator": "PLUS Malaysia Berhad",
         "system": "closed",
         "confidence": "official-api",
+        "dedupeGroups": [
+          ["EBOR UTARA", "EBOR SELATAN"]
+        ],
         "plazas": [
+          ["SHAH ALAM", 101.545235, 3.097601],
+          ["EBOR UTARA", 101.557394, 3.065047],
+          ["EBOR SELATAN", 101.558841, 3.05713],
+          ["SEAFIELD", 101.568375, 3.053471],
+          ["USJ", 101.579124, 3.025489],
+          ["PUTRA HEIGHTS", 101.578636, 2.99561],
           ["BANDAR GAMUDA COVE", 101.624535, 2.882859],
           ["BANDAR SAUJANA PUTRA", 101.580032, 2.955697],
           ["BANDAR SERENIA", 101.684592, 2.847303],
@@ -937,6 +946,24 @@
           ["SOUTHVILLE CITY", 101.759499, 2.907389]
         ],
         "rates": [
+          ["SHAH ALAM", "EBOR UTARA", 0.66],
+          ["SHAH ALAM", "EBOR SELATAN", 0.66],
+          ["SHAH ALAM", "SEAFIELD", 0.74],
+          ["SHAH ALAM", "USJ", 1.15],
+          ["SHAH ALAM", "PUTRA HEIGHTS", 1.64],
+          ["SHAH ALAM", "BANDAR SAUJANA PUTRA", 1.97],
+          ["SHAH ALAM", "PUTRAJAYA", 3.53],
+          ["SHAH ALAM", "BANDAR GAMUDA COVE", 3.12],
+          ["SHAH ALAM", "KLIA", 4.76],
+          ["EBOR UTARA", "USJ", 0.50],
+          ["EBOR SELATAN", "USJ", 0.50],
+          ["EBOR UTARA", "PUTRA HEIGHTS", 0.98],
+          ["EBOR SELATAN", "PUTRA HEIGHTS", 0.98],
+          ["SEAFIELD", "USJ", 0.50],
+          ["SEAFIELD", "PUTRA HEIGHTS", 0.90],
+          ["USJ", "PUTRA HEIGHTS", 0.50],
+          ["USJ", "BANDAR SAUJANA PUTRA", 0.82],
+          ["PUTRA HEIGHTS", "BANDAR SAUJANA PUTRA", 0.50],
           ["BANDAR GAMUDA COVE", "BANDAR SAUJANA PUTRA", 1.31],
           ["BANDAR GAMUDA COVE", "BANDAR SERENIA", 1.07],
           ["BANDAR GAMUDA COVE", "KLIA", 1.72],
@@ -1216,6 +1243,17 @@
         "operator": "PLUS Malaysia Berhad",
         "system": "closed",
         "confidence": "official-api",
+        "dedupeGroups": [
+          ["ALOR SETAR (U)", "ALOR SETAR (S)"],
+          ["SUNGAI PETANI (U)", "SUNGAI PETANI (S)"],
+          ["BUKIT TAMBUN (U)", "BUKIT TAMBUN(S)"],
+          ["IPOH(U)", "IPOH(S)"],
+          ["RAWANG", "RAWANG (S)"],
+          ["EBOR UTARA", "EBOR SELATAN"],
+          ["PORT DICKSON (U)", "PORT DICKSON (S)"],
+          ["YONG PENG (U)", "YONG PENG (S)"],
+          ["BANDAR CASSIA (PLAZA A BCS)", "BANDAR CASSIA (PLAZA C BCS)"]
+        ],
         "plazas": [
           ["ALOR PONGSU", 100.594589, 5.068439],
           ["ALOR SETAR (S)", 100.37394, 6.082455],
@@ -1304,6 +1342,32 @@
           ["YONG PENG (U)", 103.046234, 2.002915]
         ],
         "rates": [
+          ["SHAH ALAM", "SUBANG", 0.90],
+          ["SHAH ALAM", "DAMANSARA", 1.39],
+          ["SHAH ALAM", "KOTA DAMANSARA", 1.64],
+          ["SHAH ALAM", "SUNGAI BULOH", 2.38],
+          ["SHAH ALAM", "JALAN DUTA", 2.87],
+          ["SHAH ALAM", "SEAFIELD", 0.74],
+          ["SHAH ALAM", "EBOR UTARA", 0.66],
+          ["SHAH ALAM", "EBOR SELATAN", 0.66],
+          ["SHAH ALAM", "USJ", 1.15],
+          ["SHAH ALAM", "PUTRA HEIGHTS", 1.64],
+          ["SHAH ALAM", "BANDAR SAUJANA PUTRA", 1.97],
+          ["SHAH ALAM", "PUTRAJAYA", 3.53],
+          ["SHAH ALAM", "KLIA", 4.76],
+          ["SUBANG", "DAMANSARA", 0.50],
+          ["SUBANG", "KOTA DAMANSARA", 0.82],
+          ["SUBANG", "USJ", 1.31],
+          ["SUBANG", "PUTRA HEIGHTS", 1.72],
+          ["SETIA ALAM", "SHAH ALAM", 0.90],
+          ["SETIA ALAM", "SUBANG", 1.72],
+          ["SETIA ALAM", "DAMANSARA", 2.13],
+          ["SETIA ALAM", "USJ", 1.97],
+          ["SETIA ALAM", "PUTRA HEIGHTS", 2.38],
+          ["BUKIT RAJA", "SETIA ALAM", 0.50],
+          ["BUKIT RAJA", "SHAH ALAM", 1.39],
+          ["BUKIT RAJA", "SUBANG", 2.21],
+          ["BUKIT RAJA", "USJ", 2.46],
           ["ALOR PONGSU", "AYER HITAM", 60.52],
           ["ALOR PONGSU", "AYER KEROH", 47.56],
           ["ALOR PONGSU", "BANDAR AINSDALE", 39.52],
@@ -1732,6 +1796,10 @@
         "operator": "West Coast Expressway Sdn Bhd",
         "system": "closed",
         "confidence": "official-api",
+        "dedupeGroups": [
+          ["BANDAR BUKIT RAJA UTARA", "BANDAR BUKIT RAJA SELATAN"],
+          ["SETIAWAN", "SETIAWAN (N)"]
+        ],
         "plazas": [
           ["ASSAM JAWA", 101.373954, 3.313373],
           ["AYER HITAM", null, null],
@@ -1883,6 +1951,7 @@
         "operator": "PROLINTAS",
         "system": "open",
         "confidence": "official-page",
+        "radiusKm": 0.35,
         "plazas": [
           ["BUKIT JELUTONG", 101.528076, 3.123674, 1.75],
           ["ELMINA", 101.50726, 3.203652, 1.75],
@@ -1923,9 +1992,12 @@
         "operator": "KESAS Sdn Bhd / ALR",
         "system": "open",
         "confidence": "official-page",
+        "dedupeGroups": [
+          ["AWAN BESAR EAST", "AWAN BESAR WEST"]
+        ],
         "plazas": [
-          ["AWAN BESAR EAST", null, null, 2.0],
-          ["AWAN BESAR WEST", null, null, 2.0],
+          ["AWAN BESAR EAST", 101.664889, 3.058708, 2.0],
+          ["AWAN BESAR WEST", 101.679266, 3.063580, 2.0],
           ["KEMUNING", 101.522277, 2.997187, 2.0],
           ["SUNWAY", 101.608165, 3.058392, 2.0]
         ]
@@ -1949,6 +2021,11 @@
         "operator": "KL-Kuala Selangor Expressway Bhd",
         "system": "open",
         "confidence": "secondary",
+        "radiusKm": 0.22,
+        "dedupeGroups": [
+          ["KUANG BARAT", "KUANG TIMUR"],
+          ["KUNDANG BARAT", "KUNDANG TIMUR"]
+        ],
         "plazas": [
           ["ECO GRANDUER", null, null, 1.15],
           ["IJOK", 101.392965, 3.290675, 2.5],
@@ -2066,6 +2143,9 @@
         "operator": "Lebuhraya DUKE Fasa 3 Sdn Bhd",
         "system": "open",
         "confidence": "secondary",
+        "dedupeGroups": [
+          ["SETIAWANGSA UTARA", "SETIAWANGSA SELATAN"]
+        ],
         "plazas": [
           ["AMPANG", null, null, 3.5],
           ["CHAN SOW LIN", 101.717018, 3.128453, 3.5],
@@ -2102,6 +2182,15 @@
       }
     ]
   };
+
+  function normalizeDirectionalGroupKey(name) {
+    return String(name || '')
+      .toUpperCase()
+      .replace(/\((?:U|S|T|B|N|E|W|UTARA|SELATAN|TIMUR|BARAT|NORTH|SOUTH|EAST|WEST)\)/g, '')
+      .replace(/\b(?:UTARA|SELATAN|TIMUR|BARAT|NORTH|SOUTH|EAST|WEST)\b/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
 
   function haversineKm(a, b) {
     const R = 6371;
@@ -2189,7 +2278,7 @@
       const lagong = guthrieHw.plazas.find(p => p[0] === 'LAGONG');
       if (lagong) {
         const { bestDist, bestOffset } = findClosestOnPolyline({ lat: lagong[2], lng: lagong[1] }, points, cumDists);
-        if (bestDist <= (guthrieHw.radiusKm || 0.25)) {
+        if (bestDist <= (guthrieHw.radiusKm || 0.35)) {
           guthrieLagongAtKm = bestOffset;
         }
       }
@@ -2208,14 +2297,18 @@
             if (hw.short === 'PLUS' && guthrieLagongAtKm != null && bestOffset < guthrieLagongAtKm) {
               continue;
             }
-            hits.push({ name, atKm: bestOffset, dist: bestDist });
+            hits.push({ name, atKm: bestOffset, dist: bestDist, baseKey: normalizeDirectionalGroupKey(name) });
           }
         }
         hits.sort((a, b) => a.atKm - b.atKm);
         const cleanHits = [];
         for (const h of hits) {
           const prev = cleanHits[cleanHits.length - 1];
-          if (prev && Math.abs(h.atKm - prev.atKm) < 1.2) {
+          const sameDirectionalPair = prev && (
+            Math.abs(h.atKm - prev.atKm) < 1.5 ||
+            (h.baseKey && h.baseKey === prev.baseKey && Math.abs(h.atKm - prev.atKm) < 6.0)
+          );
+          if (sameDirectionalPair) {
             if (h.dist < prev.dist) cleanHits[cleanHits.length - 1] = h;
           } else {
             cleanHits.push(h);
@@ -2224,7 +2317,7 @@
         if (cleanHits.length >= 2) {
           const entry = cleanHits[0];
           const exit = cleanHits[cleanHits.length - 1];
-          if (entry.name !== exit.name) {
+          if (entry.name !== exit.name && entry.baseKey !== exit.baseKey) {
             const findRate = (a, b) => (hw.rates || []).find(r =>
               (r[0] === a && r[1] === b) || (r[0] === b && r[1] === a)
             );
@@ -2275,37 +2368,56 @@
       }
 
       const radius = hw.radiusKm || 0.25;
-      const seenDedupeGroups = new Set();
+      const candidateHits = [];
       for (const p of hw.plazas) {
         const [name, lng, lat, rate] = p;
         if (lat == null || lng == null || !Number.isFinite(rate)) continue;
         const { bestDist, bestOffset } = findClosestOnPolyline({ lat, lng }, points, cumDists);
         if (bestDist <= radius) {
           if (!passesDirectionCheck(hw, points, cumDists, bestOffset)) continue;
-          if (hw.singleChargePerTrip && seenSingleTripSystem.has(hw.short)) continue;
-          let groupIdx = -1;
+          let groupKey = 'DIR:' + normalizeDirectionalGroupKey(name);
           if (Array.isArray(hw.dedupeGroups)) {
-            groupIdx = hw.dedupeGroups.findIndex(g => g.includes(name));
-            if (groupIdx !== -1 && seenDedupeGroups.has(groupIdx)) continue;
+            const gIdx = hw.dedupeGroups.findIndex(g => g.includes(name));
+            if (gIdx !== -1) groupKey = 'GRP:' + gIdx;
           }
-          const key = hw.short + ':' + name;
-          if (!seen.has(key)) {
-            seen.add(key);
-            if (groupIdx !== -1) seenDedupeGroups.add(groupIdx);
-            if (hw.singleChargePerTrip) seenSingleTripSystem.add(hw.short);
-            found.push({
-              name: name,
-              entry: name,
-              exit: null,
-              system: hw.short,
-              highwayCode: hwCode,
-              highwayName: hwFullName,
-              type: 'open',
-              estimated: hw.confidence === 'estimated',
-              amount: Number(rate),
-              atKm: bestOffset
-            });
-          }
+          candidateHits.push({
+            name,
+            rate: Number(rate),
+            bestDist,
+            bestOffset,
+            groupKey
+          });
+        }
+      }
+
+      // Group directional twin plazas (UTARA/SELATAN, TIMUR/BARAT, EAST/WEST, U/S) and keep the closest hit
+      const groupedMap = new Map();
+      for (const hit of candidateHits) {
+        const existing = groupedMap.get(hit.groupKey);
+        if (!existing || hit.bestDist < existing.bestDist) {
+          groupedMap.set(hit.groupKey, hit);
+        }
+      }
+
+      const dedupedHits = Array.from(groupedMap.values()).sort((a, b) => a.bestOffset - b.bestOffset);
+      for (const hit of dedupedHits) {
+        if (hw.singleChargePerTrip && seenSingleTripSystem.has(hw.short)) continue;
+        const key = hw.short + ':' + hit.groupKey;
+        if (!seen.has(key)) {
+          seen.add(key);
+          if (hw.singleChargePerTrip) seenSingleTripSystem.add(hw.short);
+          found.push({
+            name: hit.name,
+            entry: hit.name,
+            exit: null,
+            system: hw.short,
+            highwayCode: hwCode,
+            highwayName: hwFullName,
+            type: 'open',
+            estimated: hw.confidence === 'estimated',
+            amount: hit.rate,
+            atKm: hit.bestOffset
+          });
         }
       }
     }
@@ -2320,7 +2432,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.11';
+  const APP_VERSION = '6.9.12';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -2344,6 +2456,7 @@
   const MAX_VIA_STOPS = 5;
 
   const MY_QUICK_PLACES = [
+    {title:'Tanjung Karang, 45500 Tanjong Karang, Selangor',lat:3.424120,lng:101.178210,cat:'Township'},
     {title:'Setia Alam, 40170 Shah Alam, Selangor',lat:3.101850,lng:101.464820,cat:'Township'},
     {title:'Setia City Mall, Setia Alam, 40170 Shah Alam, Selangor',lat:3.109240,lng:101.460110,cat:'Shopping Mall'},
     {title:'Penang International Airport (PEN), 11900 Bayan Lepas, Pulau Pinang',lat:5.297140,lng:100.276860,cat:'Airport'},
