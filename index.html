@@ -817,7 +817,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.12 — directional pairs grouped). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.12). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -897,7 +897,7 @@
   const TOLL_RATES = {
     "builtAt": "2026-12-20",
     "vehicleClass": 1,
-    "source": "malaysia-toll-rates-consolidated.xlsx (Lapan toll dataset: LLM calculator, PLUS API and operator pages; v6.9.12 grouped directional plazas & Klang Valley PLUS/ELITE matrix)",
+    "source": "malaysia-toll-rates-consolidated.xlsx (Unified PLUS/ELITE closed matrix, SKVE/WCE separated, all plazas geocoded & deduplicated)",
     "highways": [
       {
         "id": "37",
@@ -907,78 +907,58 @@
         "system": "closed",
         "confidence": "official-image",
         "plazas": [
-          ["AMPANG", null, null],
-          ["BANDAR MAHKOTA CHERAS", null, null],
-          ["HULU LANGAT", null, null],
-          ["SUNGAI LONG", null, null]
+          [
+            "AMPANG",
+            101.7825,
+            3.1448
+          ],
+          [
+            "BANDAR MAHKOTA CHERAS",
+            101.7928,
+            3.0532
+          ],
+          [
+            "HULU LANGAT",
+            101.8155,
+            3.1125
+          ],
+          [
+            "SUNGAI LONG",
+            101.8012,
+            3.0385
+          ]
         ],
         "rates": [
-          ["AMPANG", "BANDAR MAHKOTA CHERAS", 4.65],
-          ["AMPANG", "HULU LANGAT", 3.67],
-          ["AMPANG", "SUNGAI LONG", 6.08],
-          ["BANDAR MAHKOTA CHERAS", "HULU LANGAT", 2.02],
-          ["BANDAR MAHKOTA CHERAS", "SUNGAI LONG", 2.68],
-          ["HULU LANGAT", "SUNGAI LONG", 3.45]
-        ]
-      },
-      {
-        "id": "E6",
-        "short": "ELITE",
-        "fullName": "Lebuhraya Utara Selatan Hubungan Tengah (ELITE)",
-        "operator": "PLUS Malaysia Berhad",
-        "system": "closed",
-        "confidence": "official-api",
-        "dedupeGroups": [
-          ["EBOR UTARA", "EBOR SELATAN"]
-        ],
-        "plazas": [
-          ["SHAH ALAM", 101.545235, 3.097601],
-          ["EBOR UTARA", 101.557394, 3.065047],
-          ["EBOR SELATAN", 101.558841, 3.05713],
-          ["SEAFIELD", 101.568375, 3.053471],
-          ["USJ", 101.579124, 3.025489],
-          ["PUTRA HEIGHTS", 101.578636, 2.99561],
-          ["BANDAR GAMUDA COVE", 101.624535, 2.882859],
-          ["BANDAR SAUJANA PUTRA", 101.580032, 2.955697],
-          ["BANDAR SERENIA", 101.684592, 2.847303],
-          ["KLIA", 101.660698, 2.832297],
-          ["PUTRAJAYA", 101.612915, 2.924912],
-          ["SOUTHVILLE CITY", 101.759499, 2.907389]
-        ],
-        "rates": [
-          ["SHAH ALAM", "EBOR UTARA", 0.66],
-          ["SHAH ALAM", "EBOR SELATAN", 0.66],
-          ["SHAH ALAM", "SEAFIELD", 0.74],
-          ["SHAH ALAM", "USJ", 1.15],
-          ["SHAH ALAM", "PUTRA HEIGHTS", 1.64],
-          ["SHAH ALAM", "BANDAR SAUJANA PUTRA", 1.97],
-          ["SHAH ALAM", "PUTRAJAYA", 3.53],
-          ["SHAH ALAM", "BANDAR GAMUDA COVE", 3.12],
-          ["SHAH ALAM", "KLIA", 4.76],
-          ["EBOR UTARA", "USJ", 0.50],
-          ["EBOR SELATAN", "USJ", 0.50],
-          ["EBOR UTARA", "PUTRA HEIGHTS", 0.98],
-          ["EBOR SELATAN", "PUTRA HEIGHTS", 0.98],
-          ["SEAFIELD", "USJ", 0.50],
-          ["SEAFIELD", "PUTRA HEIGHTS", 0.90],
-          ["USJ", "PUTRA HEIGHTS", 0.50],
-          ["USJ", "BANDAR SAUJANA PUTRA", 0.82],
-          ["PUTRA HEIGHTS", "BANDAR SAUJANA PUTRA", 0.50],
-          ["BANDAR GAMUDA COVE", "BANDAR SAUJANA PUTRA", 1.31],
-          ["BANDAR GAMUDA COVE", "BANDAR SERENIA", 1.07],
-          ["BANDAR GAMUDA COVE", "KLIA", 1.72],
-          ["BANDAR GAMUDA COVE", "PUTRAJAYA", 1.72],
-          ["BANDAR GAMUDA COVE", "SOUTHVILLE CITY", 3.36],
-          ["BANDAR SAUJANA PUTRA", "BANDAR SERENIA", 2.54],
-          ["BANDAR SAUJANA PUTRA", "KLIA", 3.12],
-          ["BANDAR SAUJANA PUTRA", "PUTRAJAYA", 1.8],
-          ["BANDAR SAUJANA PUTRA", "SOUTHVILLE CITY", 4.76],
-          ["BANDAR SERENIA", "KLIA", 1.72],
-          ["BANDAR SERENIA", "PUTRAJAYA", 2.87],
-          ["BANDAR SERENIA", "SOUTHVILLE CITY", 2.54],
-          ["KLIA", "PUTRAJAYA", 3.53],
-          ["KLIA", "SOUTHVILLE CITY", 3.94],
-          ["PUTRAJAYA", "SOUTHVILLE CITY", 5.17]
+          [
+            "AMPANG",
+            "BANDAR MAHKOTA CHERAS",
+            4.65
+          ],
+          [
+            "AMPANG",
+            "HULU LANGAT",
+            3.67
+          ],
+          [
+            "AMPANG",
+            "SUNGAI LONG",
+            6.08
+          ],
+          [
+            "BANDAR MAHKOTA CHERAS",
+            "HULU LANGAT",
+            2.02
+          ],
+          [
+            "BANDAR MAHKOTA CHERAS",
+            "SUNGAI LONG",
+            2.68
+          ],
+          [
+            "HULU LANGAT",
+            "SUNGAI LONG",
+            3.45
+          ]
         ]
       },
       {
@@ -989,29 +969,113 @@
         "system": "closed",
         "confidence": "official-api",
         "plazas": [
-          ["ECO MAJESTIC", 101.832204, 2.894643],
-          ["KAJANG SELATAN", 101.826181, 2.95724],
-          ["MANTIN", 101.905, 2.812672],
-          ["PAJAM", 101.833721, 2.840468],
-          ["SEMENYIH", 101.827819, 2.940635],
-          ["SETUL", 101.915895, 2.770709]
+          [
+            "ECO MAJESTIC",
+            101.832204,
+            2.894643
+          ],
+          [
+            "KAJANG SELATAN",
+            101.826181,
+            2.95724
+          ],
+          [
+            "MANTIN",
+            101.905,
+            2.812672
+          ],
+          [
+            "PAJAM",
+            101.833721,
+            2.840468
+          ],
+          [
+            "SEMENYIH",
+            101.827819,
+            2.940635
+          ],
+          [
+            "SETUL",
+            101.915895,
+            2.770709
+          ]
         ],
         "rates": [
-          ["ECO MAJESTIC", "KAJANG SELATAN", 1.82],
-          ["ECO MAJESTIC", "MANTIN", 2.63],
-          ["ECO MAJESTIC", "PAJAM", 1.27],
-          ["ECO MAJESTIC", "SEMENYIH", 1.28],
-          ["ECO MAJESTIC", "SETUL", 3.61],
-          ["KAJANG SELATAN", "MANTIN", 4.46],
-          ["KAJANG SELATAN", "PAJAM", 3.1],
-          ["KAJANG SELATAN", "SEMENYIH", 1.17],
-          ["KAJANG SELATAN", "SETUL", 5.5],
-          ["MANTIN", "PAJAM", 1.85],
-          ["MANTIN", "SEMENYIH", 3.93],
-          ["MANTIN", "SETUL", 1.67],
-          ["PAJAM", "SEMENYIH", 2.57],
-          ["PAJAM", "SETUL", 2.83],
-          ["SEMENYIH", "SETUL", 5.0]
+          [
+            "ECO MAJESTIC",
+            "KAJANG SELATAN",
+            1.82
+          ],
+          [
+            "ECO MAJESTIC",
+            "MANTIN",
+            2.63
+          ],
+          [
+            "ECO MAJESTIC",
+            "PAJAM",
+            1.27
+          ],
+          [
+            "ECO MAJESTIC",
+            "SEMENYIH",
+            1.28
+          ],
+          [
+            "ECO MAJESTIC",
+            "SETUL",
+            3.61
+          ],
+          [
+            "KAJANG SELATAN",
+            "MANTIN",
+            4.46
+          ],
+          [
+            "KAJANG SELATAN",
+            "PAJAM",
+            3.1
+          ],
+          [
+            "KAJANG SELATAN",
+            "SEMENYIH",
+            1.17
+          ],
+          [
+            "KAJANG SELATAN",
+            "SETUL",
+            5.5
+          ],
+          [
+            "MANTIN",
+            "PAJAM",
+            1.85
+          ],
+          [
+            "MANTIN",
+            "SEMENYIH",
+            3.93
+          ],
+          [
+            "MANTIN",
+            "SETUL",
+            1.67
+          ],
+          [
+            "PAJAM",
+            "SEMENYIH",
+            2.57
+          ],
+          [
+            "PAJAM",
+            "SETUL",
+            2.83
+          ],
+          [
+            "SEMENYIH",
+            "SETUL",
+            5.0
+          ]
         ]
       },
       {
@@ -1022,717 +1086,3395 @@
         "system": "closed",
         "confidence": "official-api",
         "plazas": [
-          ["AJIL", 103.073949, 5.087658],
-          ["BUKIT BESI", 103.195652, 4.801413],
-          ["CHENEH", 103.26685, 4.127163],
-          ["CHENOR", 102.512107, 3.540729],
-          ["CUKAI", 103.304364, 4.24018],
-          ["DUNGUN", 103.328597, 4.741984],
-          ["GAMBANG", 103.115897, 3.738057],
-          ["JABOR", 103.317617, 3.94543],
-          ["KARAK", 102.027597, 3.443676],
-          ["KERTEH", 103.408055, 4.481489],
-          ["KIJAL", 103.362626, 4.376433],
-          ["KUALA TERENGGANU", 103.021573, 5.336634],
-          ["KUANTAN", 103.242055, 3.87018],
-          ["LANCANG", null, null],
-          ["MARAN", 102.787895, 3.604447],
-          ["PAKA", 103.347226, 4.591519],
-          ["PELABUHAN KUANTAN", 103.313863, 4.063782],
-          ["SRI JAYA", 102.886005, 3.67768],
-          ["TELEMUNG", 102.999242, 5.239141],
-          ["TEMERLOH", 102.404116, 3.504363]
+          [
+            "AJIL",
+            103.073949,
+            5.087658
+          ],
+          [
+            "BUKIT BESI",
+            103.195652,
+            4.801413
+          ],
+          [
+            "CHENEH",
+            103.26685,
+            4.127163
+          ],
+          [
+            "CHENOR",
+            102.512107,
+            3.540729
+          ],
+          [
+            "CUKAI",
+            103.304364,
+            4.24018
+          ],
+          [
+            "DUNGUN",
+            103.328597,
+            4.741984
+          ],
+          [
+            "GAMBANG",
+            103.115897,
+            3.738057
+          ],
+          [
+            "JABOR",
+            103.317617,
+            3.94543
+          ],
+          [
+            "KARAK",
+            102.027597,
+            3.443676
+          ],
+          [
+            "KERTEH",
+            103.408055,
+            4.481489
+          ],
+          [
+            "KIJAL",
+            103.362626,
+            4.376433
+          ],
+          [
+            "KUALA TERENGGANU",
+            103.021573,
+            5.336634
+          ],
+          [
+            "KUANTAN",
+            103.242055,
+            3.87018
+          ],
+          [
+            "LANCANG",
+            102.1815,
+            3.4958
+          ],
+          [
+            "MARAN",
+            102.787895,
+            3.604447
+          ],
+          [
+            "PAKA",
+            103.347226,
+            4.591519
+          ],
+          [
+            "PELABUHAN KUANTAN",
+            103.313863,
+            4.063782
+          ],
+          [
+            "SRI JAYA",
+            102.886005,
+            3.67768
+          ],
+          [
+            "TELEMUNG",
+            102.999242,
+            5.239141
+          ],
+          [
+            "TEMERLOH",
+            102.404116,
+            3.504363
+          ]
         ],
         "rates": [
-          ["AJIL", "BUKIT BESI", 4.14],
-          ["AJIL", "CHENEH", 13.26],
-          ["AJIL", "CHENOR", 28.92],
-          ["AJIL", "CUKAI", 11.81],
-          ["AJIL", "DUNGUN", 5.81],
-          ["AJIL", "GAMBANG", 19.62],
-          ["AJIL", "JABOR", 15.72],
-          ["AJIL", "KARAK", 36.32],
-          ["AJIL", "KERTEH", 21.4],
-          ["AJIL", "KIJAL", 10.0],
-          ["AJIL", "KUALA TERENGGANU", 3.36],
-          ["AJIL", "KUANTAN", 16.92],
-          ["AJIL", "LANCANG", 33.72],
-          ["AJIL", "MARAN", 24.82],
-          ["AJIL", "PAKA", 7.46],
-          ["AJIL", "PELABUHAN KUANTAN", 14.06],
-          ["AJIL", "SRI JAYA", 23.22],
-          ["AJIL", "TELEMUNG", 2.38],
-          ["AJIL", "TEMERLOH", 30.52],
-          ["BUKIT BESI", "CHENEH", 9.43],
-          ["BUKIT BESI", "CHENOR", 25.13],
-          ["BUKIT BESI", "CUKAI", 8.0],
-          ["BUKIT BESI", "DUNGUN", 2.05],
-          ["BUKIT BESI", "GAMBANG", 15.83],
-          ["BUKIT BESI", "JABOR", 11.93],
-          ["BUKIT BESI", "KARAK", 32.53],
-          ["BUKIT BESI", "KERTEH", 4.92],
-          ["BUKIT BESI", "KIJAL", 6.15],
-          ["BUKIT BESI", "KUALA TERENGGANU", 7.04],
-          ["BUKIT BESI", "KUANTAN", 13.13],
-          ["BUKIT BESI", "LANCANG", 29.93],
-          ["BUKIT BESI", "MARAN", 21.03],
-          ["BUKIT BESI", "PAKA", 3.65],
-          ["BUKIT BESI", "PELABUHAN KUANTAN", 10.25],
-          ["BUKIT BESI", "SRI JAYA", 19.43],
-          ["BUKIT BESI", "TELEMUNG", 6.06],
-          ["BUKIT BESI", "TEMERLOH", 26.73],
-          ["CHENEH", "CHENOR", 16.12],
-          ["CHENEH", "CUKAI", 1.8],
-          ["CHENEH", "DUNGUN", 8.01],
-          ["CHENEH", "GAMBANG", 7.97],
-          ["CHENEH", "JABOR", 2.92],
-          ["CHENEH", "KARAK", 23.52],
-          ["CHENEH", "KERTEH", 5.06],
-          ["CHENEH", "KIJAL", 3.67],
-          ["CHENEH", "KUALA TERENGGANU", 16.15],
-          ["CHENEH", "KUANTAN", 4.12],
-          ["CHENEH", "LANCANG", 20.92],
-          ["CHENEH", "MARAN", 12.02],
-          ["CHENEH", "PAKA", 6.22],
-          ["CHENEH", "PELABUHAN KUANTAN", 1.43],
-          ["CHENEH", "SRI JAYA", 10.42],
-          ["CHENEH", "TELEMUNG", 15.17],
-          ["CHENEH", "TEMERLOH", 17.72],
-          ["CHENOR", "CUKAI", 17.27],
-          ["CHENOR", "DUNGUN", 23.47],
-          ["CHENOR", "GAMBANG", 9.5],
-          ["CHENOR", "JABOR", 13.7],
-          ["CHENOR", "KARAK", 7.7],
-          ["CHENOR", "KERTEH", 20.52],
-          ["CHENOR", "KIJAL", 19.13],
-          ["CHENOR", "KUALA TERENGGANU", 31.84],
-          ["CHENOR", "KUANTAN", 12.3],
-          ["CHENOR", "LANCANG", 5.2],
-          ["CHENOR", "MARAN", 4.4],
-          ["CHENOR", "PAKA", 21.68],
-          ["CHENOR", "PELABUHAN KUANTAN", 15.05],
-          ["CHENOR", "SRI JAYA", 6.1],
-          ["CHENOR", "TELEMUNG", 30.87],
-          ["CHENOR", "TEMERLOH", 2.0],
-          ["CUKAI", "DUNGUN", 6.55],
-          ["CUKAI", "GAMBANG", 7.97],
-          ["CUKAI", "JABOR", 4.07],
-          ["CUKAI", "KARAK", 24.67],
-          ["CUKAI", "KERTEH", 3.6],
-          ["CUKAI", "KIJAL", 2.21],
-          ["CUKAI", "KUALA TERENGGANU", 14.68],
-          ["CUKAI", "KUANTAN", 5.27],
-          ["CUKAI", "LANCANG", 22.07],
-          ["CUKAI", "MARAN", 13.17],
-          ["CUKAI", "PAKA", 4.76],
-          ["CUKAI", "PELABUHAN KUANTAN", 2.61],
-          ["CUKAI", "SRI JAYA", 11.57],
-          ["CUKAI", "TELEMUNG", 13.74],
-          ["CUKAI", "TEMERLOH", 18.87],
-          ["DUNGUN", "GAMBANG", 14.17],
-          ["DUNGUN", "JABOR", 10.27],
-          ["DUNGUN", "KARAK", 30.87],
-          ["DUNGUN", "KERTEH", 3.5],
-          ["DUNGUN", "KIJAL", 4.74],
-          ["DUNGUN", "KUALA TERENGGANU", 8.69],
-          ["DUNGUN", "KUANTAN", 11.47],
-          ["DUNGUN", "LANCANG", 28.27],
-          ["DUNGUN", "MARAN", 19.37],
-          ["DUNGUN", "PAKA", 2.2],
-          ["DUNGUN", "PELABUHAN KUANTAN", 8.8],
-          ["DUNGUN", "SRI JAYA", 17.77],
-          ["DUNGUN", "TELEMUNG", 7.71],
-          ["DUNGUN", "TEMERLOH", 25.07],
-          ["GAMBANG", "JABOR", 4.3],
-          ["GAMBANG", "KARAK", 16.9],
-          ["GAMBANG", "KERTEH", 11.22],
-          ["GAMBANG", "KIJAL", 9.83],
-          ["GAMBANG", "KUALA TERENGGANU", 22.54],
-          ["GAMBANG", "KUANTAN", 2.9],
-          ["GAMBANG", "LANCANG", 14.3],
-          ["GAMBANG", "MARAN", 5.4],
-          ["GAMBANG", "PAKA", 12.38],
-          ["GAMBANG", "PELABUHAN KUANTAN", 5.75],
-          ["GAMBANG", "SRI JAYA", 3.8],
-          ["GAMBANG", "TELEMUNG", 21.57],
-          ["GAMBANG", "TEMERLOH", 11.1],
-          ["JABOR", "KARAK", 21.0],
-          ["JABOR", "KERTEH", 7.32],
-          ["JABOR", "KIJAL", 5.93],
-          ["JABOR", "KUALA TERENGGANU", 18.64],
-          ["JABOR", "KUANTAN", 1.7],
-          ["JABOR", "LANCANG", 18.5],
-          ["JABOR", "MARAN", 9.6],
-          ["JABOR", "PAKA", 8.48],
-          ["JABOR", "PELABUHAN KUANTAN", 1.85],
-          ["JABOR", "SRI JAYA", 8.0],
-          ["JABOR", "TELEMUNG", 17.67],
-          ["JABOR", "TEMERLOH", 15.3],
-          ["KARAK", "KERTEH", 27.92],
-          ["KARAK", "KIJAL", 26.53],
-          ["KARAK", "KUALA TERENGGANU", 39.24],
-          ["KARAK", "KUANTAN", 19.6],
-          ["KARAK", "LANCANG", 2.8],
-          ["KARAK", "MARAN", 11.7],
-          ["KARAK", "PAKA", 29.08],
-          ["KARAK", "PELABUHAN KUANTAN", 22.45],
-          ["KARAK", "SRI JAYA", 13.4],
-          ["KARAK", "TELEMUNG", 38.27],
-          ["KARAK", "TEMERLOH", 6.0],
-          ["KERTEH", "KIJAL", 1.79],
-          ["KERTEH", "KUALA TERENGGANU", 11.64],
-          ["KERTEH", "KUANTAN", 8.52],
-          ["KERTEH", "LANCANG", 25.32],
-          ["KERTEH", "MARAN", 16.42],
-          ["KERTEH", "PAKA", 1.71],
-          ["KERTEH", "PELABUHAN KUANTAN", 5.85],
-          ["KERTEH", "SRI JAYA", 14.82],
-          ["KERTEH", "TELEMUNG", 10.66],
-          ["KERTEH", "TEMERLOH", 22.12],
-          ["KIJAL", "KUALA TERENGGANU", 12.87],
-          ["KIJAL", "KUANTAN", 7.13],
-          ["KIJAL", "LANCANG", 23.93],
-          ["KIJAL", "MARAN", 15.03],
-          ["KIJAL", "PAKA", 2.94],
-          ["KIJAL", "PELABUHAN KUANTAN", 4.46],
-          ["KIJAL", "SRI JAYA", 13.43],
-          ["KIJAL", "TELEMUNG", 11.89],
-          ["KIJAL", "TEMERLOH", 20.73],
-          ["KUALA TERENGGANU", "KUANTAN", 19.84],
-          ["KUALA TERENGGANU", "LANCANG", 36.64],
-          ["KUALA TERENGGANU", "MARAN", 27.74],
-          ["KUALA TERENGGANU", "PAKA", 10.33],
-          ["KUALA TERENGGANU", "PELABUHAN KUANTAN", 16.95],
-          ["KUALA TERENGGANU", "SRI JAYA", 26.14],
-          ["KUALA TERENGGANU", "TELEMUNG", 1.39],
-          ["KUALA TERENGGANU", "TEMERLOH", 33.44],
-          ["KUANTAN", "LANCANG", 17.1],
-          ["KUANTAN", "MARAN", 8.2],
-          ["KUANTAN", "PAKA", 9.68],
-          ["KUANTAN", "PELABUHAN KUANTAN", 3.05],
-          ["KUANTAN", "SRI JAYA", 6.6],
-          ["KUANTAN", "TELEMUNG", 18.87],
-          ["KUANTAN", "TEMERLOH", 13.9],
-          ["LANCANG", "MARAN", 9.2],
-          ["LANCANG", "PAKA", 26.48],
-          ["LANCANG", "PELABUHAN KUANTAN", 19.85],
-          ["LANCANG", "SRI JAYA", 10.9],
-          ["LANCANG", "TELEMUNG", 35.67],
-          ["LANCANG", "TEMERLOH", 3.4],
-          ["MARAN", "PAKA", 17.58],
-          ["MARAN", "PELABUHAN KUANTAN", 10.95],
-          ["MARAN", "SRI JAYA", 2.0],
-          ["MARAN", "TELEMUNG", 26.77],
-          ["MARAN", "TEMERLOH", 6.0],
-          ["PAKA", "PELABUHAN KUANTAN", 7.01],
-          ["PAKA", "SRI JAYA", 15.98],
-          ["PAKA", "TELEMUNG", 9.35],
-          ["PAKA", "TEMERLOH", 23.28],
-          ["PELABUHAN KUANTAN", "SRI JAYA", 9.35],
-          ["PELABUHAN KUANTAN", "TELEMUNG", 15.98],
-          ["PELABUHAN KUANTAN", "TEMERLOH", 16.65],
-          ["SRI JAYA", "TELEMUNG", 25.17],
-          ["SRI JAYA", "TEMERLOH", 7.7],
-          ["TELEMUNG", "TEMERLOH", 32.47]
+          [
+            "AJIL",
+            "BUKIT BESI",
+            4.14
+          ],
+          [
+            "AJIL",
+            "CHENEH",
+            13.26
+          ],
+          [
+            "AJIL",
+            "CHENOR",
+            28.92
+          ],
+          [
+            "AJIL",
+            "CUKAI",
+            11.81
+          ],
+          [
+            "AJIL",
+            "DUNGUN",
+            5.81
+          ],
+          [
+            "AJIL",
+            "GAMBANG",
+            19.62
+          ],
+          [
+            "AJIL",
+            "JABOR",
+            15.72
+          ],
+          [
+            "AJIL",
+            "KARAK",
+            36.32
+          ],
+          [
+            "AJIL",
+            "KERTEH",
+            21.4
+          ],
+          [
+            "AJIL",
+            "KIJAL",
+            10.0
+          ],
+          [
+            "AJIL",
+            "KUALA TERENGGANU",
+            3.36
+          ],
+          [
+            "AJIL",
+            "KUANTAN",
+            16.92
+          ],
+          [
+            "AJIL",
+            "LANCANG",
+            33.72
+          ],
+          [
+            "AJIL",
+            "MARAN",
+            24.82
+          ],
+          [
+            "AJIL",
+            "PAKA",
+            7.46
+          ],
+          [
+            "AJIL",
+            "PELABUHAN KUANTAN",
+            14.06
+          ],
+          [
+            "AJIL",
+            "SRI JAYA",
+            23.22
+          ],
+          [
+            "AJIL",
+            "TELEMUNG",
+            2.38
+          ],
+          [
+            "AJIL",
+            "TEMERLOH",
+            30.52
+          ],
+          [
+            "BUKIT BESI",
+            "CHENEH",
+            9.43
+          ],
+          [
+            "BUKIT BESI",
+            "CHENOR",
+            25.13
+          ],
+          [
+            "BUKIT BESI",
+            "CUKAI",
+            8.0
+          ],
+          [
+            "BUKIT BESI",
+            "DUNGUN",
+            2.05
+          ],
+          [
+            "BUKIT BESI",
+            "GAMBANG",
+            15.83
+          ],
+          [
+            "BUKIT BESI",
+            "JABOR",
+            11.93
+          ],
+          [
+            "BUKIT BESI",
+            "KARAK",
+            32.53
+          ],
+          [
+            "BUKIT BESI",
+            "KERTEH",
+            4.92
+          ],
+          [
+            "BUKIT BESI",
+            "KIJAL",
+            6.15
+          ],
+          [
+            "BUKIT BESI",
+            "KUALA TERENGGANU",
+            7.04
+          ],
+          [
+            "BUKIT BESI",
+            "KUANTAN",
+            13.13
+          ],
+          [
+            "BUKIT BESI",
+            "LANCANG",
+            29.93
+          ],
+          [
+            "BUKIT BESI",
+            "MARAN",
+            21.03
+          ],
+          [
+            "BUKIT BESI",
+            "PAKA",
+            3.65
+          ],
+          [
+            "BUKIT BESI",
+            "PELABUHAN KUANTAN",
+            10.25
+          ],
+          [
+            "BUKIT BESI",
+            "SRI JAYA",
+            19.43
+          ],
+          [
+            "BUKIT BESI",
+            "TELEMUNG",
+            6.06
+          ],
+          [
+            "BUKIT BESI",
+            "TEMERLOH",
+            26.73
+          ],
+          [
+            "CHENEH",
+            "CHENOR",
+            16.12
+          ],
+          [
+            "CHENEH",
+            "CUKAI",
+            1.8
+          ],
+          [
+            "CHENEH",
+            "DUNGUN",
+            8.01
+          ],
+          [
+            "CHENEH",
+            "GAMBANG",
+            7.97
+          ],
+          [
+            "CHENEH",
+            "JABOR",
+            2.92
+          ],
+          [
+            "CHENEH",
+            "KARAK",
+            23.52
+          ],
+          [
+            "CHENEH",
+            "KERTEH",
+            5.06
+          ],
+          [
+            "CHENEH",
+            "KIJAL",
+            3.67
+          ],
+          [
+            "CHENEH",
+            "KUALA TERENGGANU",
+            16.15
+          ],
+          [
+            "CHENEH",
+            "KUANTAN",
+            4.12
+          ],
+          [
+            "CHENEH",
+            "LANCANG",
+            20.92
+          ],
+          [
+            "CHENEH",
+            "MARAN",
+            12.02
+          ],
+          [
+            "CHENEH",
+            "PAKA",
+            6.22
+          ],
+          [
+            "CHENEH",
+            "PELABUHAN KUANTAN",
+            1.43
+          ],
+          [
+            "CHENEH",
+            "SRI JAYA",
+            10.42
+          ],
+          [
+            "CHENEH",
+            "TELEMUNG",
+            15.17
+          ],
+          [
+            "CHENEH",
+            "TEMERLOH",
+            17.72
+          ],
+          [
+            "CHENOR",
+            "CUKAI",
+            17.27
+          ],
+          [
+            "CHENOR",
+            "DUNGUN",
+            23.47
+          ],
+          [
+            "CHENOR",
+            "GAMBANG",
+            9.5
+          ],
+          [
+            "CHENOR",
+            "JABOR",
+            13.7
+          ],
+          [
+            "CHENOR",
+            "KARAK",
+            7.7
+          ],
+          [
+            "CHENOR",
+            "KERTEH",
+            20.52
+          ],
+          [
+            "CHENOR",
+            "KIJAL",
+            19.13
+          ],
+          [
+            "CHENOR",
+            "KUALA TERENGGANU",
+            31.84
+          ],
+          [
+            "CHENOR",
+            "KUANTAN",
+            12.3
+          ],
+          [
+            "CHENOR",
+            "LANCANG",
+            5.2
+          ],
+          [
+            "CHENOR",
+            "MARAN",
+            4.4
+          ],
+          [
+            "CHENOR",
+            "PAKA",
+            21.68
+          ],
+          [
+            "CHENOR",
+            "PELABUHAN KUANTAN",
+            15.05
+          ],
+          [
+            "CHENOR",
+            "SRI JAYA",
+            6.1
+          ],
+          [
+            "CHENOR",
+            "TELEMUNG",
+            30.87
+          ],
+          [
+            "CHENOR",
+            "TEMERLOH",
+            2.0
+          ],
+          [
+            "CUKAI",
+            "DUNGUN",
+            6.55
+          ],
+          [
+            "CUKAI",
+            "GAMBANG",
+            7.97
+          ],
+          [
+            "CUKAI",
+            "JABOR",
+            4.07
+          ],
+          [
+            "CUKAI",
+            "KARAK",
+            24.67
+          ],
+          [
+            "CUKAI",
+            "KERTEH",
+            3.6
+          ],
+          [
+            "CUKAI",
+            "KIJAL",
+            2.21
+          ],
+          [
+            "CUKAI",
+            "KUALA TERENGGANU",
+            14.68
+          ],
+          [
+            "CUKAI",
+            "KUANTAN",
+            5.27
+          ],
+          [
+            "CUKAI",
+            "LANCANG",
+            22.07
+          ],
+          [
+            "CUKAI",
+            "MARAN",
+            13.17
+          ],
+          [
+            "CUKAI",
+            "PAKA",
+            4.76
+          ],
+          [
+            "CUKAI",
+            "PELABUHAN KUANTAN",
+            2.61
+          ],
+          [
+            "CUKAI",
+            "SRI JAYA",
+            11.57
+          ],
+          [
+            "CUKAI",
+            "TELEMUNG",
+            13.74
+          ],
+          [
+            "CUKAI",
+            "TEMERLOH",
+            18.87
+          ],
+          [
+            "DUNGUN",
+            "GAMBANG",
+            14.17
+          ],
+          [
+            "DUNGUN",
+            "JABOR",
+            10.27
+          ],
+          [
+            "DUNGUN",
+            "KARAK",
+            30.87
+          ],
+          [
+            "DUNGUN",
+            "KERTEH",
+            3.5
+          ],
+          [
+            "DUNGUN",
+            "KIJAL",
+            4.74
+          ],
+          [
+            "DUNGUN",
+            "KUALA TERENGGANU",
+            8.69
+          ],
+          [
+            "DUNGUN",
+            "KUANTAN",
+            11.47
+          ],
+          [
+            "DUNGUN",
+            "LANCANG",
+            28.27
+          ],
+          [
+            "DUNGUN",
+            "MARAN",
+            19.37
+          ],
+          [
+            "DUNGUN",
+            "PAKA",
+            2.2
+          ],
+          [
+            "DUNGUN",
+            "PELABUHAN KUANTAN",
+            8.8
+          ],
+          [
+            "DUNGUN",
+            "SRI JAYA",
+            17.77
+          ],
+          [
+            "DUNGUN",
+            "TELEMUNG",
+            7.71
+          ],
+          [
+            "DUNGUN",
+            "TEMERLOH",
+            25.07
+          ],
+          [
+            "GAMBANG",
+            "JABOR",
+            4.3
+          ],
+          [
+            "GAMBANG",
+            "KARAK",
+            16.9
+          ],
+          [
+            "GAMBANG",
+            "KERTEH",
+            11.22
+          ],
+          [
+            "GAMBANG",
+            "KIJAL",
+            9.83
+          ],
+          [
+            "GAMBANG",
+            "KUALA TERENGGANU",
+            22.54
+          ],
+          [
+            "GAMBANG",
+            "KUANTAN",
+            2.9
+          ],
+          [
+            "GAMBANG",
+            "LANCANG",
+            14.3
+          ],
+          [
+            "GAMBANG",
+            "MARAN",
+            5.4
+          ],
+          [
+            "GAMBANG",
+            "PAKA",
+            12.38
+          ],
+          [
+            "GAMBANG",
+            "PELABUHAN KUANTAN",
+            5.75
+          ],
+          [
+            "GAMBANG",
+            "SRI JAYA",
+            3.8
+          ],
+          [
+            "GAMBANG",
+            "TELEMUNG",
+            21.57
+          ],
+          [
+            "GAMBANG",
+            "TEMERLOH",
+            11.1
+          ],
+          [
+            "JABOR",
+            "KARAK",
+            21.0
+          ],
+          [
+            "JABOR",
+            "KERTEH",
+            7.32
+          ],
+          [
+            "JABOR",
+            "KIJAL",
+            5.93
+          ],
+          [
+            "JABOR",
+            "KUALA TERENGGANU",
+            18.64
+          ],
+          [
+            "JABOR",
+            "KUANTAN",
+            1.7
+          ],
+          [
+            "JABOR",
+            "LANCANG",
+            18.5
+          ],
+          [
+            "JABOR",
+            "MARAN",
+            9.6
+          ],
+          [
+            "JABOR",
+            "PAKA",
+            8.48
+          ],
+          [
+            "JABOR",
+            "PELABUHAN KUANTAN",
+            1.85
+          ],
+          [
+            "JABOR",
+            "SRI JAYA",
+            8.0
+          ],
+          [
+            "JABOR",
+            "TELEMUNG",
+            17.67
+          ],
+          [
+            "JABOR",
+            "TEMERLOH",
+            15.3
+          ],
+          [
+            "KARAK",
+            "KERTEH",
+            27.92
+          ],
+          [
+            "KARAK",
+            "KIJAL",
+            26.53
+          ],
+          [
+            "KARAK",
+            "KUALA TERENGGANU",
+            39.24
+          ],
+          [
+            "KARAK",
+            "KUANTAN",
+            19.6
+          ],
+          [
+            "KARAK",
+            "LANCANG",
+            2.8
+          ],
+          [
+            "KARAK",
+            "MARAN",
+            11.7
+          ],
+          [
+            "KARAK",
+            "PAKA",
+            29.08
+          ],
+          [
+            "KARAK",
+            "PELABUHAN KUANTAN",
+            22.45
+          ],
+          [
+            "KARAK",
+            "SRI JAYA",
+            13.4
+          ],
+          [
+            "KARAK",
+            "TELEMUNG",
+            38.27
+          ],
+          [
+            "KARAK",
+            "TEMERLOH",
+            6.0
+          ],
+          [
+            "KERTEH",
+            "KIJAL",
+            1.79
+          ],
+          [
+            "KERTEH",
+            "KUALA TERENGGANU",
+            11.64
+          ],
+          [
+            "KERTEH",
+            "KUANTAN",
+            8.52
+          ],
+          [
+            "KERTEH",
+            "LANCANG",
+            25.32
+          ],
+          [
+            "KERTEH",
+            "MARAN",
+            16.42
+          ],
+          [
+            "KERTEH",
+            "PAKA",
+            1.71
+          ],
+          [
+            "KERTEH",
+            "PELABUHAN KUANTAN",
+            5.85
+          ],
+          [
+            "KERTEH",
+            "SRI JAYA",
+            14.82
+          ],
+          [
+            "KERTEH",
+            "TELEMUNG",
+            10.66
+          ],
+          [
+            "KERTEH",
+            "TEMERLOH",
+            22.12
+          ],
+          [
+            "KIJAL",
+            "KUALA TERENGGANU",
+            12.87
+          ],
+          [
+            "KIJAL",
+            "KUANTAN",
+            7.13
+          ],
+          [
+            "KIJAL",
+            "LANCANG",
+            23.93
+          ],
+          [
+            "KIJAL",
+            "MARAN",
+            15.03
+          ],
+          [
+            "KIJAL",
+            "PAKA",
+            2.94
+          ],
+          [
+            "KIJAL",
+            "PELABUHAN KUANTAN",
+            4.46
+          ],
+          [
+            "KIJAL",
+            "SRI JAYA",
+            13.43
+          ],
+          [
+            "KIJAL",
+            "TELEMUNG",
+            11.89
+          ],
+          [
+            "KIJAL",
+            "TEMERLOH",
+            20.73
+          ],
+          [
+            "KUALA TERENGGANU",
+            "KUANTAN",
+            19.84
+          ],
+          [
+            "KUALA TERENGGANU",
+            "LANCANG",
+            36.64
+          ],
+          [
+            "KUALA TERENGGANU",
+            "MARAN",
+            27.74
+          ],
+          [
+            "KUALA TERENGGANU",
+            "PAKA",
+            10.33
+          ],
+          [
+            "KUALA TERENGGANU",
+            "PELABUHAN KUANTAN",
+            16.95
+          ],
+          [
+            "KUALA TERENGGANU",
+            "SRI JAYA",
+            26.14
+          ],
+          [
+            "KUALA TERENGGANU",
+            "TELEMUNG",
+            1.39
+          ],
+          [
+            "KUALA TERENGGANU",
+            "TEMERLOH",
+            33.44
+          ],
+          [
+            "KUANTAN",
+            "LANCANG",
+            17.1
+          ],
+          [
+            "KUANTAN",
+            "MARAN",
+            8.2
+          ],
+          [
+            "KUANTAN",
+            "PAKA",
+            9.68
+          ],
+          [
+            "KUANTAN",
+            "PELABUHAN KUANTAN",
+            3.05
+          ],
+          [
+            "KUANTAN",
+            "SRI JAYA",
+            6.6
+          ],
+          [
+            "KUANTAN",
+            "TELEMUNG",
+            18.87
+          ],
+          [
+            "KUANTAN",
+            "TEMERLOH",
+            13.9
+          ],
+          [
+            "LANCANG",
+            "MARAN",
+            9.2
+          ],
+          [
+            "LANCANG",
+            "PAKA",
+            26.48
+          ],
+          [
+            "LANCANG",
+            "PELABUHAN KUANTAN",
+            19.85
+          ],
+          [
+            "LANCANG",
+            "SRI JAYA",
+            10.9
+          ],
+          [
+            "LANCANG",
+            "TELEMUNG",
+            35.67
+          ],
+          [
+            "LANCANG",
+            "TEMERLOH",
+            3.4
+          ],
+          [
+            "MARAN",
+            "PAKA",
+            17.58
+          ],
+          [
+            "MARAN",
+            "PELABUHAN KUANTAN",
+            10.95
+          ],
+          [
+            "MARAN",
+            "SRI JAYA",
+            2.0
+          ],
+          [
+            "MARAN",
+            "TELEMUNG",
+            26.77
+          ],
+          [
+            "MARAN",
+            "TEMERLOH",
+            6.0
+          ],
+          [
+            "PAKA",
+            "PELABUHAN KUANTAN",
+            7.01
+          ],
+          [
+            "PAKA",
+            "SRI JAYA",
+            15.98
+          ],
+          [
+            "PAKA",
+            "TELEMUNG",
+            9.35
+          ],
+          [
+            "PAKA",
+            "TEMERLOH",
+            23.28
+          ],
+          [
+            "PELABUHAN KUANTAN",
+            "SRI JAYA",
+            9.35
+          ],
+          [
+            "PELABUHAN KUANTAN",
+            "TELEMUNG",
+            15.98
+          ],
+          [
+            "PELABUHAN KUANTAN",
+            "TEMERLOH",
+            16.65
+          ],
+          [
+            "SRI JAYA",
+            "TELEMUNG",
+            25.17
+          ],
+          [
+            "SRI JAYA",
+            "TEMERLOH",
+            7.7
+          ],
+          [
+            "TELEMUNG",
+            "TEMERLOH",
+            32.47
+          ]
         ]
       },
       {
         "id": "1",
-        "short": "PLUS",
-        "fullName": "Lebuhraya Utara-Selatan (PLUS)",
+        "short": "PLUS / ELITE",
+        "fullName": "Lebuhraya Utara-Selatan & ELITE (PLUS / ELITE)",
         "operator": "PLUS Malaysia Berhad",
         "system": "closed",
         "confidence": "official-api",
-        "dedupeGroups": [
-          ["ALOR SETAR (U)", "ALOR SETAR (S)"],
-          ["SUNGAI PETANI (U)", "SUNGAI PETANI (S)"],
-          ["BUKIT TAMBUN (U)", "BUKIT TAMBUN(S)"],
-          ["IPOH(U)", "IPOH(S)"],
-          ["RAWANG", "RAWANG (S)"],
-          ["EBOR UTARA", "EBOR SELATAN"],
-          ["PORT DICKSON (U)", "PORT DICKSON (S)"],
-          ["YONG PENG (U)", "YONG PENG (S)"],
-          ["BANDAR CASSIA (PLAZA A BCS)", "BANDAR CASSIA (PLAZA C BCS)"]
-        ],
         "plazas": [
-          ["ALOR PONGSU", 100.594589, 5.068439],
-          ["ALOR SETAR (S)", 100.37394, 6.082455],
-          ["ALOR SETAR (U)", 100.394096, 6.138197],
-          ["AYER HITAM", 103.186134, 1.930415],
-          ["AYER KEROH", 102.310478, 2.300183],
-          ["BANDAR AINSDALE", 101.881302, 2.732469],
-          ["BANDAR BARU", 100.55368, 5.108117],
-          ["BANDAR CASSIA (PLAZA A BCS)", null, null],
-          ["BANDAR CASSIA (PLAZA C BCS)", null, null],
-          ["BANDAR GAMUDA COVE", 101.624535, 2.882859],
-          ["BANDAR SAUJANA PUTRA", 101.580032, 2.955697],
-          ["BANDAR SERENIA", 101.684592, 2.847303],
-          ["BANGI", 101.760086, 2.932888],
-          ["BATU KAWAN", null, null],
-          ["BEHRANG", 101.459351, 3.739882],
-          ["BERTAM", 100.442757, 5.51946],
-          ["BIDOR", 101.297966, 4.107062],
-          ["BUKIT BERUNTUNG", 101.553459, 3.424303],
-          ["BUKIT GAMBIR", 102.623138, 2.194174],
-          ["BUKIT MERAH", 100.654045, 4.996209],
-          ["BUKIT RAJA", 101.475082, 3.073187],
-          ["BUKIT TAGAR", 101.521942, 3.494192],
-          ["BUKIT TAMBUN (U)", 100.456932, 5.276698],
-          ["BUKIT TAMBUN(S)", 100.453239, 5.276033],
-          ["CHANGKAT JERING", 100.767166, 4.772903],
-          ["DAMANSARA", 101.604065, 3.133754],
-          ["EBOR SELATAN", 101.558841, 3.05713],
-          ["EBOR UTARA", 101.557394, 3.065047],
-          ["GOPENG", 101.167465, 4.453094],
-          ["GURUN", 100.488892, 5.815507],
-          ["HOSPITAL SUNGAI BULOH", 101.580562, 3.223076],
-          ["HUTAN KAMPONG", null, null],
-          ["IPOH(S)", 101.14373, 4.583224],
-          ["IPOH(U)", 101.079628, 4.664008],
-          ["JALAN DUTA", 101.655594, 3.17594],
-          ["JASIN", 102.433739, 2.263733],
-          ["JAWI", 100.489838, 5.186803],
-          ["JURU", 100.436485, 5.323598],
-          ["KAJANG", 101.744125, 2.985425],
-          ["KLIA", 101.660698, 2.832297],
-          ["KOTA DAMANSARA", 101.588974, 3.155552],
-          ["KUALA KANGSAR", 100.901009, 4.769026],
-          ["KULAI", 103.555435, 1.649937],
-          ["LEMBAH BERINGIN", 101.527588, 3.57363],
-          ["MACHAP", 103.242004, 1.884159],
-          ["NILAI (U)", null, null],
-          ["PAGOH", 102.731087, 2.130655],
-          ["PEDAS LINGGI", 102.044807, 2.56671],
-          ["PENDANG", 100.444153, 5.978221],
-          ["PORT DICKSON (S)", 101.93293, 2.690211],
-          ["PORT DICKSON (U)", 101.931, 2.687574],
-          ["PUTRA HEIGHTS", 101.578636, 2.99561],
-          ["PUTRA MAHKOTA", 101.788834, 2.882007],
-          ["PUTRAJAYA", 101.612915, 2.924912],
-          ["RAWANG", 101.548607, 3.304463],
-          ["RAWANG (S)", 101.549591, 3.274734],
-          ["SEAFIELD", 101.568375, 3.053471],
-          ["SEDENAK", 103.448936, 1.710198],
-          ["SENAI (U)", 103.61387, 1.600105],
-          ["SENAWANG", 101.965698, 2.685705],
-          ["SEREMBAN", 101.915977, 2.714361],
-          ["SETIA ALAM", 101.486015, 3.091735],
-          ["SHAH ALAM", 101.545235, 3.097601],
-          ["SIMPANG AMPAT", 102.183823, 2.446918],
-          ["SIMPANG PULAI", 101.132774, 4.525443],
-          ["SIMPANG RENGGAM", 103.323349, 1.795825],
-          ["SKUDAI", 103.646355, 1.581686],
-          ["SLIM RIVER", 101.396088, 3.846542],
-          ["SOUTHVILLE CITY", 101.759499, 2.907389],
-          ["SUBANG", 101.590866, 3.103019],
-          ["SUNGAI BESI", 101.705719, 3.039531],
-          ["SUNGAI BUAYA", 101.54995, 3.371683],
-          ["SUNGAI BULOH", 101.586121, 3.201393],
-          ["SUNGAI DUA", 100.419075, 5.458535],
-          ["SUNGAI PETANI (S)", 100.48571, 5.615116],
-          ["SUNGAI PETANI (U)", 100.512253, 5.675887],
-          ["SUNGKAI", 101.315651, 3.989179],
-          ["TAIPING (U)", 100.669945, 4.895189],
-          ["TANGKAK", 102.533653, 2.244955],
-          ["TANJUNG MALIM", 101.530212, 3.655345],
-          ["TAPAH", 101.26931, 4.214063],
-          ["UPM", 101.727371, 3.000671],
-          ["USJ", 101.579124, 3.025489],
-          ["YONG PENG (S)", 103.078484, 1.998226],
-          ["YONG PENG (U)", 103.046234, 2.002915]
+          [
+            "ALOR PONGSU",
+            100.594589,
+            5.068439
+          ],
+          [
+            "ALOR SETAR (S)",
+            100.37394,
+            6.082455
+          ],
+          [
+            "ALOR SETAR (U)",
+            100.394096,
+            6.138197
+          ],
+          [
+            "AYER HITAM",
+            103.186134,
+            1.930415
+          ],
+          [
+            "AYER KEROH",
+            102.310478,
+            2.300183
+          ],
+          [
+            "BANDAR AINSDALE",
+            101.881302,
+            2.732469
+          ],
+          [
+            "BANDAR BARU",
+            100.55368,
+            5.108117
+          ],
+          [
+            "BANDAR CASSIA (PLAZA A BCS)",
+            100.4435,
+            5.2442
+          ],
+          [
+            "BANDAR CASSIA (PLAZA C BCS)",
+            100.4538,
+            5.2485
+          ],
+          [
+            "BANDAR GAMUDA COVE",
+            101.624535,
+            2.882859
+          ],
+          [
+            "BANDAR SAUJANA PUTRA",
+            101.580032,
+            2.955697
+          ],
+          [
+            "BANDAR SERENIA",
+            101.684592,
+            2.847303
+          ],
+          [
+            "BANGI",
+            101.760086,
+            2.932888
+          ],
+          [
+            "BATU KAWAN",
+            100.4472,
+            5.2635
+          ],
+          [
+            "BEHRANG",
+            101.459351,
+            3.739882
+          ],
+          [
+            "BERTAM",
+            100.442757,
+            5.51946
+          ],
+          [
+            "BIDOR",
+            101.297966,
+            4.107062
+          ],
+          [
+            "BUKIT BERUNTUNG",
+            101.553459,
+            3.424303
+          ],
+          [
+            "BUKIT GAMBIR",
+            102.623138,
+            2.194174
+          ],
+          [
+            "BUKIT MERAH",
+            100.654045,
+            4.996209
+          ],
+          [
+            "BUKIT RAJA",
+            101.475082,
+            3.073187
+          ],
+          [
+            "BUKIT TAGAR",
+            101.521942,
+            3.494192
+          ],
+          [
+            "BUKIT TAMBUN (U)",
+            100.456932,
+            5.276698
+          ],
+          [
+            "BUKIT TAMBUN(S)",
+            100.453239,
+            5.276033
+          ],
+          [
+            "CHANGKAT JERING",
+            100.767166,
+            4.772903
+          ],
+          [
+            "DAMANSARA",
+            101.604065,
+            3.133754
+          ],
+          [
+            "EBOR SELATAN",
+            101.558841,
+            3.05713
+          ],
+          [
+            "EBOR UTARA",
+            101.557394,
+            3.065047
+          ],
+          [
+            "GOPENG",
+            101.167465,
+            4.453094
+          ],
+          [
+            "GURUN",
+            100.488892,
+            5.815507
+          ],
+          [
+            "HOSPITAL SUNGAI BULOH",
+            101.580562,
+            3.223076
+          ],
+          [
+            "HUTAN KAMPONG",
+            100.4098,
+            6.1832
+          ],
+          [
+            "IPOH(S)",
+            101.14373,
+            4.583224
+          ],
+          [
+            "IPOH(U)",
+            101.079628,
+            4.664008
+          ],
+          [
+            "JALAN DUTA",
+            101.655594,
+            3.17594
+          ],
+          [
+            "JASIN",
+            102.433739,
+            2.263733
+          ],
+          [
+            "JAWI",
+            100.489838,
+            5.186803
+          ],
+          [
+            "JURU",
+            100.436485,
+            5.323598
+          ],
+          [
+            "KAJANG",
+            101.744125,
+            2.985425
+          ],
+          [
+            "KLIA",
+            101.660698,
+            2.832297
+          ],
+          [
+            "KOTA DAMANSARA",
+            101.588974,
+            3.155552
+          ],
+          [
+            "KUALA KANGSAR",
+            100.901009,
+            4.769026
+          ],
+          [
+            "KULAI",
+            103.555435,
+            1.649937
+          ],
+          [
+            "LEMBAH BERINGIN",
+            101.527588,
+            3.57363
+          ],
+          [
+            "MACHAP",
+            103.242004,
+            1.884159
+          ],
+          [
+            "NILAI (U)",
+            101.7995,
+            2.8452
+          ],
+          [
+            "PAGOH",
+            102.731087,
+            2.130655
+          ],
+          [
+            "PEDAS LINGGI",
+            102.044807,
+            2.56671
+          ],
+          [
+            "PENDANG",
+            100.444153,
+            5.978221
+          ],
+          [
+            "PORT DICKSON (S)",
+            101.93293,
+            2.690211
+          ],
+          [
+            "PORT DICKSON (U)",
+            101.931,
+            2.687574
+          ],
+          [
+            "PUTRA HEIGHTS",
+            101.578636,
+            2.99561
+          ],
+          [
+            "PUTRA MAHKOTA",
+            101.788834,
+            2.882007
+          ],
+          [
+            "PUTRAJAYA",
+            101.612915,
+            2.924912
+          ],
+          [
+            "RAWANG",
+            101.548607,
+            3.304463
+          ],
+          [
+            "RAWANG (S)",
+            101.549591,
+            3.274734
+          ],
+          [
+            "SEAFIELD",
+            101.568375,
+            3.053471
+          ],
+          [
+            "SEDENAK",
+            103.448936,
+            1.710198
+          ],
+          [
+            "SENAI (U)",
+            103.61387,
+            1.600105
+          ],
+          [
+            "SENAWANG",
+            101.965698,
+            2.685705
+          ],
+          [
+            "SEREMBAN",
+            101.915977,
+            2.714361
+          ],
+          [
+            "SETIA ALAM",
+            101.486015,
+            3.091735
+          ],
+          [
+            "SHAH ALAM",
+            101.545235,
+            3.097601
+          ],
+          [
+            "SIMPANG AMPAT",
+            102.183823,
+            2.446918
+          ],
+          [
+            "SIMPANG PULAI",
+            101.132774,
+            4.525443
+          ],
+          [
+            "SIMPANG RENGGAM",
+            103.323349,
+            1.795825
+          ],
+          [
+            "SKUDAI",
+            103.646355,
+            1.581686
+          ],
+          [
+            "SLIM RIVER",
+            101.396088,
+            3.846542
+          ],
+          [
+            "SOUTHVILLE CITY",
+            101.759499,
+            2.907389
+          ],
+          [
+            "SUBANG",
+            101.590866,
+            3.103019
+          ],
+          [
+            "SUNGAI BESI",
+            101.705719,
+            3.039531
+          ],
+          [
+            "SUNGAI BUAYA",
+            101.54995,
+            3.371683
+          ],
+          [
+            "SUNGAI BULOH",
+            101.586121,
+            3.201393
+          ],
+          [
+            "SUNGAI DUA",
+            100.419075,
+            5.458535
+          ],
+          [
+            "SUNGAI PETANI (S)",
+            100.48571,
+            5.615116
+          ],
+          [
+            "SUNGAI PETANI (U)",
+            100.512253,
+            5.675887
+          ],
+          [
+            "SUNGKAI",
+            101.315651,
+            3.989179
+          ],
+          [
+            "TAIPING (U)",
+            100.669945,
+            4.895189
+          ],
+          [
+            "TANGKAK",
+            102.533653,
+            2.244955
+          ],
+          [
+            "TANJUNG MALIM",
+            101.530212,
+            3.655345
+          ],
+          [
+            "TAPAH",
+            101.26931,
+            4.214063
+          ],
+          [
+            "UPM",
+            101.727371,
+            3.000671
+          ],
+          [
+            "USJ",
+            101.579124,
+            3.025489
+          ],
+          [
+            "YONG PENG (S)",
+            103.078484,
+            1.998226
+          ],
+          [
+            "YONG PENG (U)",
+            103.046234,
+            2.002915
+          ]
         ],
         "rates": [
-          ["SHAH ALAM", "SUBANG", 0.90],
-          ["SHAH ALAM", "DAMANSARA", 1.39],
-          ["SHAH ALAM", "KOTA DAMANSARA", 1.64],
-          ["SHAH ALAM", "SUNGAI BULOH", 2.38],
-          ["SHAH ALAM", "JALAN DUTA", 2.87],
-          ["SHAH ALAM", "SEAFIELD", 0.74],
-          ["SHAH ALAM", "EBOR UTARA", 0.66],
-          ["SHAH ALAM", "EBOR SELATAN", 0.66],
-          ["SHAH ALAM", "USJ", 1.15],
-          ["SHAH ALAM", "PUTRA HEIGHTS", 1.64],
-          ["SHAH ALAM", "BANDAR SAUJANA PUTRA", 1.97],
-          ["SHAH ALAM", "PUTRAJAYA", 3.53],
-          ["SHAH ALAM", "KLIA", 4.76],
-          ["SUBANG", "DAMANSARA", 0.50],
-          ["SUBANG", "KOTA DAMANSARA", 0.82],
-          ["SUBANG", "USJ", 1.31],
-          ["SUBANG", "PUTRA HEIGHTS", 1.72],
-          ["SETIA ALAM", "SHAH ALAM", 0.90],
-          ["SETIA ALAM", "SUBANG", 1.72],
-          ["SETIA ALAM", "DAMANSARA", 2.13],
-          ["SETIA ALAM", "USJ", 1.97],
-          ["SETIA ALAM", "PUTRA HEIGHTS", 2.38],
-          ["BUKIT RAJA", "SETIA ALAM", 0.50],
-          ["BUKIT RAJA", "SHAH ALAM", 1.39],
-          ["BUKIT RAJA", "SUBANG", 2.21],
-          ["BUKIT RAJA", "USJ", 2.46],
-          ["ALOR PONGSU", "AYER HITAM", 60.52],
-          ["ALOR PONGSU", "AYER KEROH", 47.56],
-          ["ALOR PONGSU", "BANDAR AINSDALE", 39.52],
-          ["ALOR PONGSU", "BANDAR BARU", 0.57],
-          ["ALOR PONGSU", "BANDAR CASSIA (PLAZA A BCS)", 9.37],
-          ["ALOR PONGSU", "BANDAR CASSIA (PLAZA C BCS)", 3.63],
-          ["ALOR PONGSU", "BANDAR GAMUDA COVE", 35.01],
-          ["ALOR PONGSU", "BANDAR SAUJANA PUTRA", 33.87],
-          ["ALOR PONGSU", "BANDAR SERENIA", 36.24],
-          ["ALOR PONGSU", "BANGI", 38.7],
-          ["ALOR PONGSU", "BATU KAWAN", 3.63],
-          ["ALOR PONGSU", "BEHRANG", 22.39],
-          ["ALOR PONGSU", "BIDOR", 17.14],
-          ["ALOR PONGSU", "BUKIT BERUNTUNG", 26.98],
-          ["ALOR PONGSU", "BUKIT GAMBIR", 51.82],
-          ["ALOR PONGSU", "BUKIT MERAH", 1.64],
-          ["ALOR PONGSU", "BUKIT RAJA", 33.05],
-          ["ALOR PONGSU", "BUKIT TAGAR", 26.08],
-          ["ALOR PONGSU", "BUKIT TAMBUN (U)", 3.44],
-          ["ALOR PONGSU", "CHANGKAT JERING", 4.51],
-          ["ALOR PONGSU", "DAMANSARA", 31.24],
-          ["ALOR PONGSU", "GOPENG", 12.3],
-          ["ALOR PONGSU", "HOSPITAL SUNGAI BULOH", 29.85],
-          ["ALOR PONGSU", "IPOH(U)", 9.68],
-          ["ALOR PONGSU", "JALAN DUTA", 31.41],
-          ["ALOR PONGSU", "JASIN", 49.28],
-          ["ALOR PONGSU", "JAWI", 2.13],
-          ["ALOR PONGSU", "JURU", 4.18],
-          ["ALOR PONGSU", "KAJANG", 39.36],
-          ["ALOR PONGSU", "KLIA", 36.65],
-          ["ALOR PONGSU", "KOTA DAMANSARA", 30.75],
-          ["ALOR PONGSU", "KUALA KANGSAR", 6.97],
-          ["ALOR PONGSU", "KULAI", 66.5],
-          ["ALOR PONGSU", "LEMBAH BERINGIN", 25.01],
-          ["ALOR PONGSU", "MACHAP", 61.34],
-          ["ALOR PONGSU", "NILAI (U)", 37.88],
-          ["ALOR PONGSU", "PAGOH", 53.63],
-          ["ALOR PONGSU", "PEDAS LINGGI", 42.56],
-          ["ALOR PONGSU", "PORT DICKSON (S)", 40.34],
-          ["ALOR PONGSU", "PORT DICKSON (U)", 40.34],
-          ["ALOR PONGSU", "PUTRA HEIGHTS", 33.54],
-          ["ALOR PONGSU", "PUTRA MAHKOTA", 37.97],
-          ["ALOR PONGSU", "PUTRAJAYA", 35.42],
-          ["ALOR PONGSU", "RAWANG", 28.7],
-          ["ALOR PONGSU", "RAWANG (S)", 29.19],
-          ["ALOR PONGSU", "SEAFIELD", 32.64],
-          ["ALOR PONGSU", "SEDENAK", 65.03],
-          ["ALOR PONGSU", "SENAI (U)", 67.49],
-          ["ALOR PONGSU", "SENAWANG", 40.75],
-          ["ALOR PONGSU", "SEREMBAN", 39.93],
-          ["ALOR PONGSU", "SETIA ALAM", 32.88],
-          ["ALOR PONGSU", "SHAH ALAM", 31.98],
-          ["ALOR PONGSU", "SIMPANG AMPAT", 45.1],
-          ["ALOR PONGSU", "SIMPANG PULAI", 11.15],
-          ["ALOR PONGSU", "SIMPANG RENGGAM", 62.89],
-          ["ALOR PONGSU", "SKUDAI", 67.81],
-          ["ALOR PONGSU", "SLIM RIVER", 20.75],
-          ["ALOR PONGSU", "SOUTHVILLE CITY", 38.38],
-          ["ALOR PONGSU", "SUBANG", 31.41],
-          ["ALOR PONGSU", "SUNGAI BESI", 40.1],
-          ["ALOR PONGSU", "SUNGAI BUAYA", 27.8],
-          ["ALOR PONGSU", "SUNGAI BULOH", 30.09],
-          ["ALOR PONGSU", "SUNGKAI", 18.61],
-          ["ALOR PONGSU", "TAIPING (U)", 2.87],
-          ["ALOR PONGSU", "TANGKAK", 50.51],
-          ["ALOR PONGSU", "TANJUNG MALIM", 24.03],
-          ["ALOR PONGSU", "TAPAH", 15.58],
-          ["ALOR PONGSU", "UPM", 39.61],
-          ["ALOR PONGSU", "USJ", 33.05],
-          ["ALOR PONGSU", "YONG PENG (U)", 58.38],
-          ["ALOR SETAR (S)", "ALOR SETAR (U)", 0.98],
-          ["ALOR SETAR (S)", "BERTAM", 8.28],
-          ["ALOR SETAR (S)", "GURUN", 3.93],
-          ["ALOR SETAR (S)", "HUTAN KAMPONG", 1.14],
-          ["ALOR SETAR (S)", "PENDANG", 1.96],
-          ["ALOR SETAR (S)", "SUNGAI DUA", 9.34],
-          ["ALOR SETAR (S)", "SUNGAI PETANI (S)", 6.97],
-          ["ALOR SETAR (S)", "SUNGAI PETANI (U)", 5.9],
-          ["ALOR SETAR (U)", "BERTAM", 8.85],
-          ["ALOR SETAR (U)", "GURUN", 4.59],
-          ["ALOR SETAR (U)", "HUTAN KAMPONG", 0.32],
-          ["ALOR SETAR (U)", "PENDANG", 2.54],
-          ["ALOR SETAR (U)", "SUNGAI DUA", 10.0],
-          ["ALOR SETAR (U)", "SUNGAI PETANI (S)", 7.62],
-          ["ALOR SETAR (U)", "SUNGAI PETANI (U)", 6.56],
-          ["AYER HITAM", "AYER KEROH", 13.04],
-          ["AYER HITAM", "BANDAR AINSDALE", 21.32],
-          ["AYER HITAM", "BANDAR BARU", 61.01],
-          ["AYER HITAM", "BANDAR CASSIA (PLAZA A BCS)", 69.81],
-          ["AYER HITAM", "BANDAR CASSIA (PLAZA C BCS)", 63.47],
-          ["AYER HITAM", "BANDAR GAMUDA COVE", 25.5],
-          ["AYER HITAM", "BANDAR SAUJANA PUTRA", 26.98],
-          ["AYER HITAM", "BANDAR SERENIA", 24.68],
-          ["AYER HITAM", "BANGI", 24.44],
-          ["AYER HITAM", "BATU KAWAN", 64.07],
-          ["AYER HITAM", "BEHRANG", 38.13],
-          ["AYER HITAM", "BIDOR", 43.62],
-          ["AYER HITAM", "BUKIT BERUNTUNG", 33.78],
-          ["AYER HITAM", "BUKIT GAMBIR", 8.77],
-          ["AYER HITAM", "BUKIT MERAH", 59.12],
-          ["AYER HITAM", "BUKIT RAJA", 30.01],
-          ["AYER HITAM", "BUKIT TAGAR", 34.77],
-          ["AYER HITAM", "BUKIT TAMBUN (U)", 63.88],
-          ["AYER HITAM", "CHANGKAT JERING", 56.09],
-          ["AYER HITAM", "DAMANSARA", 29.93],
-          ["AYER HITAM", "EBOR SELATAN", 28.37],
-          ["AYER HITAM", "EBOR UTARA", 28.37],
-          ["AYER HITAM", "GOPENG", 48.46],
-          ["AYER HITAM", "HOSPITAL SUNGAI BULOH", 31.0],
-          ["AYER HITAM", "IPOH(S)", 50.84],
-          ["AYER HITAM", "IPOH(U)", 50.84],
-          ["AYER HITAM", "JALAN DUTA", 31.24],
-          ["AYER HITAM", "JASIN", 11.56],
-          ["AYER HITAM", "JAWI", 62.57],
-          ["AYER HITAM", "JURU", 64.62],
-          ["AYER HITAM", "KAJANG", 25.17],
-          ["AYER HITAM", "KLIA", 26.08],
-          ["AYER HITAM", "KOTA DAMANSARA", 30.09],
-          ["AYER HITAM", "KUALA KANGSAR", 53.71],
-          ["AYER HITAM", "KULAI", 6.15],
-          ["AYER HITAM", "LEMBAH BERINGIN", 35.92],
-          ["AYER HITAM", "MACHAP", 0.98],
-          ["AYER HITAM", "NILAI (U)", 23.12],
-          ["AYER HITAM", "PAGOH", 7.13],
-          ["AYER HITAM", "PEDAS LINGGI", 18.12],
-          ["AYER HITAM", "PORT DICKSON (S)", 20.25],
-          ["AYER HITAM", "PORT DICKSON (U)", 20.25],
-          ["AYER HITAM", "PUTRA HEIGHTS", 27.39],
-          ["AYER HITAM", "PUTRA MAHKOTA", 23.62],
-          ["AYER HITAM", "PUTRAJAYA", 27.31],
-          ["AYER HITAM", "RAWANG", 32.14],
-          ["AYER HITAM", "RAWANG (S)", 31.49],
-          ["AYER HITAM", "SEAFIELD", 28.37],
-          ["AYER HITAM", "SEDENAK", 4.67],
-          ["AYER HITAM", "SENAI (U)", 7.13],
-          ["AYER HITAM", "SENAWANG", 19.93],
-          ["AYER HITAM", "SEREMBAN", 20.66],
-          ["AYER HITAM", "SETIA ALAM", 29.85],
-          ["AYER HITAM", "SHAH ALAM", 29.03],
-          ["AYER HITAM", "SIMPANG AMPAT", 15.58],
-          ["AYER HITAM", "SIMPANG PULAI", 49.45],
-          ["AYER HITAM", "SIMPANG RENGGAM", 2.54],
-          ["AYER HITAM", "SKUDAI", 7.46],
-          ["AYER HITAM", "SLIM RIVER", 39.93],
-          ["AYER HITAM", "SOUTHVILLE CITY", 24.03],
-          ["AYER HITAM", "SUBANG", 29.44],
-          ["AYER HITAM", "SUNGAI BESI", 25.91],
-          ["AYER HITAM", "SUNGAI BUAYA", 33.13],
-          ["AYER HITAM", "SUNGAI BULOH", 30.75],
-          ["AYER HITAM", "SUNGKAI", 41.98],
-          ["AYER HITAM", "TAIPING (U)", 57.89],
-          ["AYER HITAM", "TANGKAK", 1.8],
-          ["AYER HITAM", "TANJUNG MALIM", 36.9],
-          ["AYER HITAM", "TAPAH", 45.1],
-          ["AYER HITAM", "UPM", 25.34],
-          ["AYER HITAM", "USJ", 27.88],
-          ["AYER HITAM", "YONG PENG (S)", 1.8],
-          ["AYER HITAM", "YONG PENG (U)", 2.38],
-          ["AYER KEROH", "BANDAR AINSDALE", 8.28],
-          ["AYER KEROH", "BANDAR BARU", 47.97],
-          ["AYER KEROH", "BANDAR CASSIA (PLAZA A BCS)", 56.77],
-          ["AYER KEROH", "BANDAR CASSIA (PLAZA C BCS)", 50.43],
-          ["AYER KEROH", "BANDAR GAMUDA COVE", 12.46],
-          ["AYER KEROH", "BANDAR SAUJANA PUTRA", 13.94],
-          ["AYER KEROH", "BANDAR SERENIA", 11.64],
-          ["AYER KEROH", "BANGI", 11.4],
-          ["AYER KEROH", "BATU KAWAN", 51.03],
-          ["AYER KEROH", "BEHRANG", 25.17],
-          ["AYER KEROH", "BIDOR", 30.59],
-          ["AYER KEROH", "BUKIT BERUNTUNG", 20.83],
-          ["AYER KEROH", "BUKIT GAMBIR", 4.43],
-          ["AYER KEROH", "BUKIT MERAH", 46.08],
-          ["AYER KEROH", "BUKIT RAJA", 16.97],
-          ["AYER KEROH", "BUKIT TAGAR", 21.73],
-          ["AYER KEROH", "BUKIT TAMBUN (U)", 50.84],
-          ["AYER KEROH", "CHANGKAT JERING", 43.05],
-          ["AYER KEROH", "DAMANSARA", 16.89],
-          ["AYER KEROH", "EBOR SELATAN", 15.33],
-          ["AYER KEROH", "EBOR UTARA", 15.33],
-          ["AYER KEROH", "GOPENG", 35.42],
-          ["AYER KEROH", "HOSPITAL SUNGAI BULOH", 18.04],
-          ["AYER KEROH", "IPOH(S)", 37.8],
-          ["AYER KEROH", "IPOH(U)", 37.8],
-          ["AYER KEROH", "JALAN DUTA", 18.29],
-          ["AYER KEROH", "JASIN", 1.97],
-          ["AYER KEROH", "JAWI", 49.53],
-          ["AYER KEROH", "JURU", 51.58],
-          ["AYER KEROH", "KAJANG", 12.14],
-          ["AYER KEROH", "KLIA", 13.04],
-          ["AYER KEROH", "KOTA DAMANSARA", 17.14],
-          ["AYER KEROH", "KUALA KANGSAR", 40.67],
-          ["AYER KEROH", "KULAI", 18.94],
-          ["AYER KEROH", "LEMBAH BERINGIN", 22.88],
-          ["AYER KEROH", "MACHAP", 13.86],
-          ["AYER KEROH", "NILAI (U)", 10.17],
-          ["AYER KEROH", "PAGOH", 6.07],
-          ["AYER KEROH", "PEDAS LINGGI", 5.08],
-          ["AYER KEROH", "PORT DICKSON (S)", 7.22],
-          ["AYER KEROH", "PORT DICKSON (U)", 7.22],
-          ["AYER KEROH", "PUTRA HEIGHTS", 14.35],
-          ["AYER KEROH", "PUTRA MAHKOTA", 10.58],
-          ["AYER KEROH", "PUTRAJAYA", 14.27],
-          ["AYER KEROH", "RAWANG", 19.19],
-          ["AYER KEROH", "RAWANG (S)", 18.53],
-          ["AYER KEROH", "SEAFIELD", 15.33],
-          ["AYER KEROH", "SEDENAK", 17.55],
-          ["AYER KEROH", "SENAI (U)", 19.93],
-          ["AYER KEROH", "SENAWANG", 6.97],
-          ["AYER KEROH", "SEREMBAN", 7.63],
-          ["AYER KEROH", "SETIA ALAM", 16.89],
-          ["AYER KEROH", "SHAH ALAM", 15.99],
-          ["AYER KEROH", "SIMPANG AMPAT", 2.54],
-          ["AYER KEROH", "SIMPANG PULAI", 36.49],
-          ["AYER KEROH", "SIMPANG RENGGAM", 15.42],
-          ["AYER KEROH", "SKUDAI", 20.34],
-          ["AYER KEROH", "SLIM RIVER", 26.98],
-          ["AYER KEROH", "SOUTHVILLE CITY", 11.07],
-          ["AYER KEROH", "SUBANG", 16.4],
-          ["AYER KEROH", "SUNGAI BESI", 12.87],
-          ["AYER KEROH", "SUNGAI BUAYA", 20.17],
-          ["AYER KEROH", "SUNGAI BULOH", 17.79],
-          ["AYER KEROH", "SUNGKAI", 29.03],
-          ["AYER KEROH", "TAIPING (U)", 44.85],
-          ["AYER KEROH", "TANGKAK", 3.12],
-          ["AYER KEROH", "TANJUNG MALIM", 23.94],
-          ["AYER KEROH", "TAPAH", 32.06],
-          ["AYER KEROH", "UPM", 12.38],
-          ["AYER KEROH", "USJ", 14.84],
-          ["AYER KEROH", "YONG PENG (U)", 10.91],
-          ["BANDAR AINSDALE", "BANDAR BARU", 40.02],
-          ["BANDAR AINSDALE", "BANDAR CASSIA (PLAZA A BCS)", 48.82],
-          ["BANDAR AINSDALE", "BANDAR CASSIA (PLAZA C BCS)", 42.48],
-          ["BANDAR AINSDALE", "BANDAR GAMUDA COVE", 4.59],
-          ["BANDAR AINSDALE", "BANDAR SAUJANA PUTRA", 5.99],
-          ["BANDAR AINSDALE", "BANDAR SERENIA", 3.77],
-          ["BANDAR AINSDALE", "BANGI", 3.44],
-          ["BANDAR AINSDALE", "BATU KAWAN", 43.08],
-          ["BANDAR AINSDALE", "BEHRANG", 17.22],
-          ["BANDAR AINSDALE", "BIDOR", 22.63],
-          ["BANDAR AINSDALE", "BUKIT BERUNTUNG", 12.87],
-          ["BANDAR AINSDALE", "BUKIT GAMBIR", 12.22],
-          ["BANDAR AINSDALE", "BUKIT MERAH", 38.13],
-          ["BANDAR AINSDALE", "BUKIT RAJA", 9.02],
-          ["BANDAR AINSDALE", "BUKIT TAGAR", 13.86],
-          ["BANDAR AINSDALE", "BUKIT TAMBUN (U)", 42.89],
-          ["BANDAR AINSDALE", "CHANGKAT JERING", 35.1],
-          ["BANDAR AINSDALE", "DAMANSARA", 8.94],
-          ["BANDAR AINSDALE", "EBOR SELATAN", 7.38],
-          ["BANDAR AINSDALE", "EBOR UTARA", 7.38],
-          ["BANDAR AINSDALE", "GOPENG", 27.47],
-          ["BANDAR AINSDALE", "HOSPITAL SUNGAI BULOH", 10.09],
-          ["BANDAR AINSDALE", "IPOH(S)", 29.85],
-          ["BANDAR AINSDALE", "IPOH(U)", 29.85],
-          ["BANDAR AINSDALE", "JALAN DUTA", 10.33],
-          ["BANDAR AINSDALE", "JASIN", 10.17],
-          ["BANDAR AINSDALE", "JAWI", 41.57],
-          ["BANDAR AINSDALE", "JURU", 43.62],
-          ["BANDAR AINSDALE", "KAJANG", 4.18],
-          ["BANDAR AINSDALE", "KLIA", 5.17],
-          ["BANDAR AINSDALE", "KOTA DAMANSARA", 9.18],
-          ["BANDAR AINSDALE", "KUALA KANGSAR", 32.72],
-          ["BANDAR AINSDALE", "KULAI", 27.31],
-          ["BANDAR AINSDALE", "LEMBAH BERINGIN", 14.92],
-          ["BANDAR AINSDALE", "MACHAP", 22.14],
-          ["BANDAR AINSDALE", "NILAI (U)", 1.72],
-          ["BANDAR AINSDALE", "PAGOH", 14.35],
-          ["BANDAR AINSDALE", "PEDAS LINGGI", 3.36],
-          ["BANDAR AINSDALE", "PORT DICKSON (S)", 1.15],
-          ["BANDAR AINSDALE", "PORT DICKSON (U)", 1.15],
-          ["BANDAR AINSDALE", "PUTRA HEIGHTS", 6.4],
-          ["BANDAR AINSDALE", "PUTRA MAHKOTA", 2.71],
-          ["BANDAR AINSDALE", "PUTRAJAYA", 6.4],
-          ["BANDAR AINSDALE", "RAWANG", 11.23],
-          ["BANDAR AINSDALE", "RAWANG (S)", 10.58],
-          ["BANDAR AINSDALE", "SEAFIELD", 7.38],
-          ["BANDAR AINSDALE", "SEDENAK", 25.83],
-          ["BANDAR AINSDALE", "SENAI (U)", 28.29],
-          ["BANDAR AINSDALE", "SENAWANG", 1.56],
-          ["BANDAR AINSDALE", "SEREMBAN", 0.74],
-          ["BANDAR AINSDALE", "SETIA ALAM", 8.94],
-          ["BANDAR AINSDALE", "SHAH ALAM", 8.04],
-          ["BANDAR AINSDALE", "SIMPANG AMPAT", 5.9],
-          ["BANDAR AINSDALE", "SIMPANG PULAI", 28.54],
-          ["BANDAR AINSDALE", "SIMPANG RENGGAM", 23.7],
-          ["BANDAR AINSDALE", "SKUDAI", 28.62],
-          ["BANDAR AINSDALE", "SLIM RIVER", 18.94],
-          ["BANDAR AINSDALE", "SOUTHVILLE CITY", 3.12],
-          ["BANDAR AINSDALE", "SUBANG", 8.53],
-          ["BANDAR AINSDALE", "SUNGAI BESI", 4.92],
-          ["BANDAR AINSDALE", "SUNGAI BUAYA", 12.22],
-          ["BANDAR AINSDALE", "SUNGAI BULOH", 9.76],
-          ["BANDAR AINSDALE", "SUNGKAI", 21.07],
-          ["BANDAR AINSDALE", "TAIPING (U)", 36.9],
-          ["BANDAR AINSDALE", "TANGKAK", 11.23],
-          ["BANDAR AINSDALE", "TANJUNG MALIM", 15.99],
-          ["BANDAR AINSDALE", "TAPAH", 24.11],
-          ["BANDAR AINSDALE", "UPM", 4.43],
-          ["BANDAR AINSDALE", "USJ", 6.89],
-          ["BANDAR AINSDALE", "YONG PENG (U)", 19.19],
-          ["BANDAR BARU", "BANDAR CASSIA (PLAZA A BCS)", 8.8],
-          ["BANDAR BARU", "BANDAR CASSIA (PLAZA C BCS)", 3.06],
-          ["BANDAR BARU", "BANDAR GAMUDA COVE", 35.51],
-          ["BANDAR BARU", "BANDAR SAUJANA PUTRA", 34.36],
-          ["BANDAR BARU", "BANDAR SERENIA", 36.74],
-          ["BANDAR BARU", "BANGI", 39.2],
-          ["BANDAR BARU", "BATU KAWAN", 3.06],
-          ["BANDAR BARU", "BEHRANG", 22.88],
-          ["BANDAR BARU", "BIDOR", 17.55],
-          ["BANDAR BARU", "BUKIT BERUNTUNG", 27.47],
-          ["BANDAR BARU", "BUKIT GAMBIR", 52.32],
-          ["BANDAR BARU", "BUKIT MERAH", 2.21],
-          ["BANDAR BARU", "BUKIT RAJA", 33.54],
-          ["BANDAR BARU", "BUKIT TAGAR", 26.49],
-          ["BANDAR BARU", "BUKIT TAMBUN (U)", 2.87],
-          ["BANDAR BARU", "CHANGKAT JERING", 5.17],
-          ["BANDAR BARU", "DAMANSARA", 31.65],
-          ["BANDAR BARU", "GOPENG", 12.71],
-          ["BANDAR BARU", "HOSPITAL SUNGAI BULOH", 30.34],
-          ["BANDAR BARU", "IPOH(U)", 10.17],
-          ["BANDAR BARU", "JALAN DUTA", 31.9],
-          ["BANDAR BARU", "JASIN", 49.77],
-          ["BANDAR BARU", "JAWI", 1.56],
-          ["BANDAR BARU", "JURU", 3.61],
-          ["BANDAR BARU", "KAJANG", 39.85],
-          ["BANDAR BARU", "KLIA", 37.15],
-          ["BANDAR BARU", "KOTA DAMANSARA", 31.24],
-          ["BANDAR BARU", "KUALA KANGSAR", 7.63],
-          ["BANDAR BARU", "KULAI", 66.99],
-          ["BANDAR BARU", "LEMBAH BERINGIN", 25.5],
-          ["BANDAR BARU", "MACHAP", 61.83],
-          ["BANDAR BARU", "NILAI (U)", 38.38],
-          ["BANDAR BARU", "PAGOH", 54.04],
-          ["BANDAR BARU", "PEDAS LINGGI", 43.05],
-          ["BANDAR BARU", "PORT DICKSON (S)", 40.84],
-          ["BANDAR BARU", "PORT DICKSON (U)", 40.84],
-          ["BANDAR BARU", "PUTRA HEIGHTS", 34.03],
-          ["BANDAR BARU", "PUTRA MAHKOTA", 38.38],
-          ["BANDAR BARU", "PUTRAJAYA", 35.92],
-          ["BANDAR BARU", "RAWANG", 29.19],
-          ["BANDAR BARU", "RAWANG (S)", 29.68],
-          ["BANDAR BARU", "SEAFIELD", 33.13],
-          ["BANDAR BARU", "SEDENAK", 65.44],
-          ["BANDAR BARU", "SENAI (U)", 67.98],
-          ["BANDAR BARU", "SENAWANG", 41.25],
-          ["BANDAR BARU", "SEREMBAN", 40.34],
-          ["BANDAR BARU", "SETIA ALAM", 33.37],
-          ["BANDAR BARU", "SHAH ALAM", 32.39],
-          ["BANDAR BARU", "SIMPANG AMPAT", 45.59],
-          ["BANDAR BARU", "SIMPANG PULAI", 11.64],
-          ["BANDAR BARU", "SIMPANG RENGGAM", 63.39],
-          ["BANDAR BARU", "SKUDAI", 68.31],
-          ["BANDAR BARU", "SLIM RIVER", 21.24],
-          ["BANDAR BARU", "SOUTHVILLE CITY", 38.87],
-          ["BANDAR BARU", "SUBANG", 31.9],
-          ["BANDAR BARU", "SUNGAI BESI", 40.59],
-          ["BANDAR BARU", "SUNGAI BUAYA", 28.21],
-          ["BANDAR BARU", "SUNGAI BULOH", 30.59],
-          ["BANDAR BARU", "SUNGKAI", 19.11],
-          ["BANDAR BARU", "TAIPING (U)", 3.61],
-          ["BANDAR BARU", "TANGKAK", 50.92],
-          ["BANDAR BARU", "TANJUNG MALIM", 24.52],
-          ["BANDAR BARU", "TAPAH", 16.07],
-          ["BANDAR BARU", "UPM", 40.1],
-          ["BANDAR BARU", "USJ", 33.54],
-          ["BANDAR BARU", "YONG PENG (U)", 58.79]
+          [
+            "ALOR PONGSU",
+            "AYER HITAM",
+            60.52
+          ],
+          [
+            "ALOR PONGSU",
+            "AYER KEROH",
+            47.56
+          ],
+          [
+            "ALOR PONGSU",
+            "BANDAR AINSDALE",
+            39.52
+          ],
+          [
+            "ALOR PONGSU",
+            "BANDAR BARU",
+            0.57
+          ],
+          [
+            "ALOR PONGSU",
+            "BANDAR CASSIA (PLAZA A BCS)",
+            9.37
+          ],
+          [
+            "ALOR PONGSU",
+            "BANDAR CASSIA (PLAZA C BCS)",
+            3.63
+          ],
+          [
+            "ALOR PONGSU",
+            "BANDAR GAMUDA COVE",
+            35.01
+          ],
+          [
+            "ALOR PONGSU",
+            "BANDAR SAUJANA PUTRA",
+            33.87
+          ],
+          [
+            "ALOR PONGSU",
+            "BANDAR SERENIA",
+            36.24
+          ],
+          [
+            "ALOR PONGSU",
+            "BANGI",
+            38.7
+          ],
+          [
+            "ALOR PONGSU",
+            "BATU KAWAN",
+            3.63
+          ],
+          [
+            "ALOR PONGSU",
+            "BEHRANG",
+            22.39
+          ],
+          [
+            "ALOR PONGSU",
+            "BIDOR",
+            17.14
+          ],
+          [
+            "ALOR PONGSU",
+            "BUKIT BERUNTUNG",
+            26.98
+          ],
+          [
+            "ALOR PONGSU",
+            "BUKIT GAMBIR",
+            51.82
+          ],
+          [
+            "ALOR PONGSU",
+            "BUKIT MERAH",
+            1.64
+          ],
+          [
+            "ALOR PONGSU",
+            "BUKIT RAJA",
+            33.05
+          ],
+          [
+            "ALOR PONGSU",
+            "BUKIT TAGAR",
+            26.08
+          ],
+          [
+            "ALOR PONGSU",
+            "BUKIT TAMBUN (U)",
+            3.44
+          ],
+          [
+            "ALOR PONGSU",
+            "CHANGKAT JERING",
+            4.51
+          ],
+          [
+            "ALOR PONGSU",
+            "DAMANSARA",
+            31.24
+          ],
+          [
+            "ALOR PONGSU",
+            "GOPENG",
+            12.3
+          ],
+          [
+            "ALOR PONGSU",
+            "HOSPITAL SUNGAI BULOH",
+            29.85
+          ],
+          [
+            "ALOR PONGSU",
+            "IPOH(U)",
+            9.68
+          ],
+          [
+            "ALOR PONGSU",
+            "JALAN DUTA",
+            31.41
+          ],
+          [
+            "ALOR PONGSU",
+            "JASIN",
+            49.28
+          ],
+          [
+            "ALOR PONGSU",
+            "JAWI",
+            2.13
+          ],
+          [
+            "ALOR PONGSU",
+            "JURU",
+            4.18
+          ],
+          [
+            "ALOR PONGSU",
+            "KAJANG",
+            39.36
+          ],
+          [
+            "ALOR PONGSU",
+            "KLIA",
+            36.65
+          ],
+          [
+            "ALOR PONGSU",
+            "KOTA DAMANSARA",
+            30.75
+          ],
+          [
+            "ALOR PONGSU",
+            "KUALA KANGSAR",
+            6.97
+          ],
+          [
+            "ALOR PONGSU",
+            "KULAI",
+            66.5
+          ],
+          [
+            "ALOR PONGSU",
+            "LEMBAH BERINGIN",
+            25.01
+          ],
+          [
+            "ALOR PONGSU",
+            "MACHAP",
+            61.34
+          ],
+          [
+            "ALOR PONGSU",
+            "NILAI (U)",
+            37.88
+          ],
+          [
+            "ALOR PONGSU",
+            "PAGOH",
+            53.63
+          ],
+          [
+            "ALOR PONGSU",
+            "PEDAS LINGGI",
+            42.56
+          ],
+          [
+            "ALOR PONGSU",
+            "PORT DICKSON (S)",
+            40.34
+          ],
+          [
+            "ALOR PONGSU",
+            "PORT DICKSON (U)",
+            40.34
+          ],
+          [
+            "ALOR PONGSU",
+            "PUTRA HEIGHTS",
+            33.54
+          ],
+          [
+            "ALOR PONGSU",
+            "PUTRA MAHKOTA",
+            37.97
+          ],
+          [
+            "ALOR PONGSU",
+            "PUTRAJAYA",
+            35.42
+          ],
+          [
+            "ALOR PONGSU",
+            "RAWANG",
+            28.7
+          ],
+          [
+            "ALOR PONGSU",
+            "RAWANG (S)",
+            29.19
+          ],
+          [
+            "ALOR PONGSU",
+            "SEAFIELD",
+            32.64
+          ],
+          [
+            "ALOR PONGSU",
+            "SEDENAK",
+            65.03
+          ],
+          [
+            "ALOR PONGSU",
+            "SENAI (U)",
+            67.49
+          ],
+          [
+            "ALOR PONGSU",
+            "SENAWANG",
+            40.75
+          ],
+          [
+            "ALOR PONGSU",
+            "SEREMBAN",
+            39.93
+          ],
+          [
+            "ALOR PONGSU",
+            "SETIA ALAM",
+            32.88
+          ],
+          [
+            "ALOR PONGSU",
+            "SHAH ALAM",
+            31.98
+          ],
+          [
+            "ALOR PONGSU",
+            "SIMPANG AMPAT",
+            45.1
+          ],
+          [
+            "ALOR PONGSU",
+            "SIMPANG PULAI",
+            11.15
+          ],
+          [
+            "ALOR PONGSU",
+            "SIMPANG RENGGAM",
+            62.89
+          ],
+          [
+            "ALOR PONGSU",
+            "SKUDAI",
+            67.81
+          ],
+          [
+            "ALOR PONGSU",
+            "SLIM RIVER",
+            20.75
+          ],
+          [
+            "ALOR PONGSU",
+            "SOUTHVILLE CITY",
+            38.38
+          ],
+          [
+            "ALOR PONGSU",
+            "SUBANG",
+            31.41
+          ],
+          [
+            "ALOR PONGSU",
+            "SUNGAI BESI",
+            40.1
+          ],
+          [
+            "ALOR PONGSU",
+            "SUNGAI BUAYA",
+            27.8
+          ],
+          [
+            "ALOR PONGSU",
+            "SUNGAI BULOH",
+            30.09
+          ],
+          [
+            "ALOR PONGSU",
+            "SUNGKAI",
+            18.61
+          ],
+          [
+            "ALOR PONGSU",
+            "TAIPING (U)",
+            2.87
+          ],
+          [
+            "ALOR PONGSU",
+            "TANGKAK",
+            50.51
+          ],
+          [
+            "ALOR PONGSU",
+            "TANJUNG MALIM",
+            24.03
+          ],
+          [
+            "ALOR PONGSU",
+            "TAPAH",
+            15.58
+          ],
+          [
+            "ALOR PONGSU",
+            "UPM",
+            39.61
+          ],
+          [
+            "ALOR PONGSU",
+            "USJ",
+            33.05
+          ],
+          [
+            "ALOR PONGSU",
+            "YONG PENG (U)",
+            58.38
+          ],
+          [
+            "ALOR SETAR (S)",
+            "ALOR SETAR (U)",
+            0.98
+          ],
+          [
+            "ALOR SETAR (S)",
+            "BERTAM",
+            8.28
+          ],
+          [
+            "ALOR SETAR (S)",
+            "GURUN",
+            3.93
+          ],
+          [
+            "ALOR SETAR (S)",
+            "HUTAN KAMPONG",
+            1.14
+          ],
+          [
+            "ALOR SETAR (S)",
+            "PENDANG",
+            1.96
+          ],
+          [
+            "ALOR SETAR (S)",
+            "SUNGAI DUA",
+            9.34
+          ],
+          [
+            "ALOR SETAR (S)",
+            "SUNGAI PETANI (S)",
+            6.97
+          ],
+          [
+            "ALOR SETAR (S)",
+            "SUNGAI PETANI (U)",
+            5.9
+          ],
+          [
+            "ALOR SETAR (U)",
+            "BERTAM",
+            8.85
+          ],
+          [
+            "ALOR SETAR (U)",
+            "GURUN",
+            4.59
+          ],
+          [
+            "ALOR SETAR (U)",
+            "HUTAN KAMPONG",
+            0.32
+          ],
+          [
+            "ALOR SETAR (U)",
+            "PENDANG",
+            2.54
+          ],
+          [
+            "ALOR SETAR (U)",
+            "SUNGAI DUA",
+            10.0
+          ],
+          [
+            "ALOR SETAR (U)",
+            "SUNGAI PETANI (S)",
+            7.62
+          ],
+          [
+            "ALOR SETAR (U)",
+            "SUNGAI PETANI (U)",
+            6.56
+          ],
+          [
+            "AYER HITAM",
+            "AYER KEROH",
+            13.04
+          ],
+          [
+            "AYER HITAM",
+            "BANDAR AINSDALE",
+            21.32
+          ],
+          [
+            "AYER HITAM",
+            "BANDAR BARU",
+            61.01
+          ],
+          [
+            "AYER HITAM",
+            "BANDAR CASSIA (PLAZA A BCS)",
+            69.81
+          ],
+          [
+            "AYER HITAM",
+            "BANDAR CASSIA (PLAZA C BCS)",
+            63.47
+          ],
+          [
+            "AYER HITAM",
+            "BANDAR GAMUDA COVE",
+            25.5
+          ],
+          [
+            "AYER HITAM",
+            "BANDAR SAUJANA PUTRA",
+            26.98
+          ],
+          [
+            "AYER HITAM",
+            "BANDAR SERENIA",
+            24.68
+          ],
+          [
+            "AYER HITAM",
+            "BANGI",
+            24.44
+          ],
+          [
+            "AYER HITAM",
+            "BATU KAWAN",
+            64.07
+          ],
+          [
+            "AYER HITAM",
+            "BEHRANG",
+            38.13
+          ],
+          [
+            "AYER HITAM",
+            "BIDOR",
+            43.62
+          ],
+          [
+            "AYER HITAM",
+            "BUKIT BERUNTUNG",
+            33.78
+          ],
+          [
+            "AYER HITAM",
+            "BUKIT GAMBIR",
+            8.77
+          ],
+          [
+            "AYER HITAM",
+            "BUKIT MERAH",
+            59.12
+          ],
+          [
+            "AYER HITAM",
+            "BUKIT RAJA",
+            30.01
+          ],
+          [
+            "AYER HITAM",
+            "BUKIT TAGAR",
+            34.77
+          ],
+          [
+            "AYER HITAM",
+            "BUKIT TAMBUN (U)",
+            63.88
+          ],
+          [
+            "AYER HITAM",
+            "CHANGKAT JERING",
+            56.09
+          ],
+          [
+            "AYER HITAM",
+            "DAMANSARA",
+            29.93
+          ],
+          [
+            "AYER HITAM",
+            "EBOR SELATAN",
+            28.37
+          ],
+          [
+            "AYER HITAM",
+            "EBOR UTARA",
+            28.37
+          ],
+          [
+            "AYER HITAM",
+            "GOPENG",
+            48.46
+          ],
+          [
+            "AYER HITAM",
+            "HOSPITAL SUNGAI BULOH",
+            31.0
+          ],
+          [
+            "AYER HITAM",
+            "IPOH(S)",
+            50.84
+          ],
+          [
+            "AYER HITAM",
+            "IPOH(U)",
+            50.84
+          ],
+          [
+            "AYER HITAM",
+            "JALAN DUTA",
+            31.24
+          ],
+          [
+            "AYER HITAM",
+            "JASIN",
+            11.56
+          ],
+          [
+            "AYER HITAM",
+            "JAWI",
+            62.57
+          ],
+          [
+            "AYER HITAM",
+            "JURU",
+            64.62
+          ],
+          [
+            "AYER HITAM",
+            "KAJANG",
+            25.17
+          ],
+          [
+            "AYER HITAM",
+            "KLIA",
+            26.08
+          ],
+          [
+            "AYER HITAM",
+            "KOTA DAMANSARA",
+            30.09
+          ],
+          [
+            "AYER HITAM",
+            "KUALA KANGSAR",
+            53.71
+          ],
+          [
+            "AYER HITAM",
+            "KULAI",
+            6.15
+          ],
+          [
+            "AYER HITAM",
+            "LEMBAH BERINGIN",
+            35.92
+          ],
+          [
+            "AYER HITAM",
+            "MACHAP",
+            0.98
+          ],
+          [
+            "AYER HITAM",
+            "NILAI (U)",
+            23.12
+          ],
+          [
+            "AYER HITAM",
+            "PAGOH",
+            7.13
+          ],
+          [
+            "AYER HITAM",
+            "PEDAS LINGGI",
+            18.12
+          ],
+          [
+            "AYER HITAM",
+            "PORT DICKSON (S)",
+            20.25
+          ],
+          [
+            "AYER HITAM",
+            "PORT DICKSON (U)",
+            20.25
+          ],
+          [
+            "AYER HITAM",
+            "PUTRA HEIGHTS",
+            27.39
+          ],
+          [
+            "AYER HITAM",
+            "PUTRA MAHKOTA",
+            23.62
+          ],
+          [
+            "AYER HITAM",
+            "PUTRAJAYA",
+            27.31
+          ],
+          [
+            "AYER HITAM",
+            "RAWANG",
+            32.14
+          ],
+          [
+            "AYER HITAM",
+            "RAWANG (S)",
+            31.49
+          ],
+          [
+            "AYER HITAM",
+            "SEAFIELD",
+            28.37
+          ],
+          [
+            "AYER HITAM",
+            "SEDENAK",
+            4.67
+          ],
+          [
+            "AYER HITAM",
+            "SENAI (U)",
+            7.13
+          ],
+          [
+            "AYER HITAM",
+            "SENAWANG",
+            19.93
+          ],
+          [
+            "AYER HITAM",
+            "SEREMBAN",
+            20.66
+          ],
+          [
+            "AYER HITAM",
+            "SETIA ALAM",
+            29.85
+          ],
+          [
+            "AYER HITAM",
+            "SHAH ALAM",
+            29.03
+          ],
+          [
+            "AYER HITAM",
+            "SIMPANG AMPAT",
+            15.58
+          ],
+          [
+            "AYER HITAM",
+            "SIMPANG PULAI",
+            49.45
+          ],
+          [
+            "AYER HITAM",
+            "SIMPANG RENGGAM",
+            2.54
+          ],
+          [
+            "AYER HITAM",
+            "SKUDAI",
+            7.46
+          ],
+          [
+            "AYER HITAM",
+            "SLIM RIVER",
+            39.93
+          ],
+          [
+            "AYER HITAM",
+            "SOUTHVILLE CITY",
+            24.03
+          ],
+          [
+            "AYER HITAM",
+            "SUBANG",
+            29.44
+          ],
+          [
+            "AYER HITAM",
+            "SUNGAI BESI",
+            25.91
+          ],
+          [
+            "AYER HITAM",
+            "SUNGAI BUAYA",
+            33.13
+          ],
+          [
+            "AYER HITAM",
+            "SUNGAI BULOH",
+            30.75
+          ],
+          [
+            "AYER HITAM",
+            "SUNGKAI",
+            41.98
+          ],
+          [
+            "AYER HITAM",
+            "TAIPING (U)",
+            57.89
+          ],
+          [
+            "AYER HITAM",
+            "TANGKAK",
+            1.8
+          ],
+          [
+            "AYER HITAM",
+            "TANJUNG MALIM",
+            36.9
+          ],
+          [
+            "AYER HITAM",
+            "TAPAH",
+            45.1
+          ],
+          [
+            "AYER HITAM",
+            "UPM",
+            25.34
+          ],
+          [
+            "AYER HITAM",
+            "USJ",
+            27.88
+          ],
+          [
+            "AYER HITAM",
+            "YONG PENG (S)",
+            1.8
+          ],
+          [
+            "AYER HITAM",
+            "YONG PENG (U)",
+            2.38
+          ],
+          [
+            "AYER KEROH",
+            "BANDAR AINSDALE",
+            8.28
+          ],
+          [
+            "AYER KEROH",
+            "BANDAR BARU",
+            47.97
+          ],
+          [
+            "AYER KEROH",
+            "BANDAR CASSIA (PLAZA A BCS)",
+            56.77
+          ],
+          [
+            "AYER KEROH",
+            "BANDAR CASSIA (PLAZA C BCS)",
+            50.43
+          ],
+          [
+            "AYER KEROH",
+            "BANDAR GAMUDA COVE",
+            12.46
+          ],
+          [
+            "AYER KEROH",
+            "BANDAR SAUJANA PUTRA",
+            13.94
+          ],
+          [
+            "AYER KEROH",
+            "BANDAR SERENIA",
+            11.64
+          ],
+          [
+            "AYER KEROH",
+            "BANGI",
+            11.4
+          ],
+          [
+            "AYER KEROH",
+            "BATU KAWAN",
+            51.03
+          ],
+          [
+            "AYER KEROH",
+            "BEHRANG",
+            25.17
+          ],
+          [
+            "AYER KEROH",
+            "BIDOR",
+            30.59
+          ],
+          [
+            "AYER KEROH",
+            "BUKIT BERUNTUNG",
+            20.83
+          ],
+          [
+            "AYER KEROH",
+            "BUKIT GAMBIR",
+            4.43
+          ],
+          [
+            "AYER KEROH",
+            "BUKIT MERAH",
+            46.08
+          ],
+          [
+            "AYER KEROH",
+            "BUKIT RAJA",
+            16.97
+          ],
+          [
+            "AYER KEROH",
+            "BUKIT TAGAR",
+            21.73
+          ],
+          [
+            "AYER KEROH",
+            "BUKIT TAMBUN (U)",
+            50.84
+          ],
+          [
+            "AYER KEROH",
+            "CHANGKAT JERING",
+            43.05
+          ],
+          [
+            "AYER KEROH",
+            "DAMANSARA",
+            16.89
+          ],
+          [
+            "AYER KEROH",
+            "EBOR SELATAN",
+            15.33
+          ],
+          [
+            "AYER KEROH",
+            "EBOR UTARA",
+            15.33
+          ],
+          [
+            "AYER KEROH",
+            "GOPENG",
+            35.42
+          ],
+          [
+            "AYER KEROH",
+            "HOSPITAL SUNGAI BULOH",
+            18.04
+          ],
+          [
+            "AYER KEROH",
+            "IPOH(S)",
+            37.8
+          ],
+          [
+            "AYER KEROH",
+            "IPOH(U)",
+            37.8
+          ],
+          [
+            "AYER KEROH",
+            "JALAN DUTA",
+            18.29
+          ],
+          [
+            "AYER KEROH",
+            "JASIN",
+            1.97
+          ],
+          [
+            "AYER KEROH",
+            "JAWI",
+            49.53
+          ],
+          [
+            "AYER KEROH",
+            "JURU",
+            51.58
+          ],
+          [
+            "AYER KEROH",
+            "KAJANG",
+            12.14
+          ],
+          [
+            "AYER KEROH",
+            "KLIA",
+            13.04
+          ],
+          [
+            "AYER KEROH",
+            "KOTA DAMANSARA",
+            17.14
+          ],
+          [
+            "AYER KEROH",
+            "KUALA KANGSAR",
+            40.67
+          ],
+          [
+            "AYER KEROH",
+            "KULAI",
+            18.94
+          ],
+          [
+            "AYER KEROH",
+            "LEMBAH BERINGIN",
+            22.88
+          ],
+          [
+            "AYER KEROH",
+            "MACHAP",
+            13.86
+          ],
+          [
+            "AYER KEROH",
+            "NILAI (U)",
+            10.17
+          ],
+          [
+            "AYER KEROH",
+            "PAGOH",
+            6.07
+          ],
+          [
+            "AYER KEROH",
+            "PEDAS LINGGI",
+            5.08
+          ],
+          [
+            "AYER KEROH",
+            "PORT DICKSON (S)",
+            7.22
+          ],
+          [
+            "AYER KEROH",
+            "PORT DICKSON (U)",
+            7.22
+          ],
+          [
+            "AYER KEROH",
+            "PUTRA HEIGHTS",
+            14.35
+          ],
+          [
+            "AYER KEROH",
+            "PUTRA MAHKOTA",
+            10.58
+          ],
+          [
+            "AYER KEROH",
+            "PUTRAJAYA",
+            14.27
+          ],
+          [
+            "AYER KEROH",
+            "RAWANG",
+            19.19
+          ],
+          [
+            "AYER KEROH",
+            "RAWANG (S)",
+            18.53
+          ],
+          [
+            "AYER KEROH",
+            "SEAFIELD",
+            15.33
+          ],
+          [
+            "AYER KEROH",
+            "SEDENAK",
+            17.55
+          ],
+          [
+            "AYER KEROH",
+            "SENAI (U)",
+            19.93
+          ],
+          [
+            "AYER KEROH",
+            "SENAWANG",
+            6.97
+          ],
+          [
+            "AYER KEROH",
+            "SEREMBAN",
+            7.63
+          ],
+          [
+            "AYER KEROH",
+            "SETIA ALAM",
+            16.89
+          ],
+          [
+            "AYER KEROH",
+            "SHAH ALAM",
+            15.99
+          ],
+          [
+            "AYER KEROH",
+            "SIMPANG AMPAT",
+            2.54
+          ],
+          [
+            "AYER KEROH",
+            "SIMPANG PULAI",
+            36.49
+          ],
+          [
+            "AYER KEROH",
+            "SIMPANG RENGGAM",
+            15.42
+          ],
+          [
+            "AYER KEROH",
+            "SKUDAI",
+            20.34
+          ],
+          [
+            "AYER KEROH",
+            "SLIM RIVER",
+            26.98
+          ],
+          [
+            "AYER KEROH",
+            "SOUTHVILLE CITY",
+            11.07
+          ],
+          [
+            "AYER KEROH",
+            "SUBANG",
+            16.4
+          ],
+          [
+            "AYER KEROH",
+            "SUNGAI BESI",
+            12.87
+          ],
+          [
+            "AYER KEROH",
+            "SUNGAI BUAYA",
+            20.17
+          ],
+          [
+            "AYER KEROH",
+            "SUNGAI BULOH",
+            17.79
+          ],
+          [
+            "AYER KEROH",
+            "SUNGKAI",
+            29.03
+          ],
+          [
+            "AYER KEROH",
+            "TAIPING (U)",
+            44.85
+          ],
+          [
+            "AYER KEROH",
+            "TANGKAK",
+            3.12
+          ],
+          [
+            "AYER KEROH",
+            "TANJUNG MALIM",
+            23.94
+          ],
+          [
+            "AYER KEROH",
+            "TAPAH",
+            32.06
+          ],
+          [
+            "AYER KEROH",
+            "UPM",
+            12.38
+          ],
+          [
+            "AYER KEROH",
+            "USJ",
+            14.84
+          ],
+          [
+            "AYER KEROH",
+            "YONG PENG (U)",
+            10.91
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BANDAR BARU",
+            40.02
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BANDAR CASSIA (PLAZA A BCS)",
+            48.82
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BANDAR CASSIA (PLAZA C BCS)",
+            42.48
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BANDAR GAMUDA COVE",
+            4.59
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BANDAR SAUJANA PUTRA",
+            5.99
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BANDAR SERENIA",
+            3.77
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BANGI",
+            3.44
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BATU KAWAN",
+            43.08
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BEHRANG",
+            17.22
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BIDOR",
+            22.63
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BUKIT BERUNTUNG",
+            12.87
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BUKIT GAMBIR",
+            12.22
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BUKIT MERAH",
+            38.13
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BUKIT RAJA",
+            9.02
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BUKIT TAGAR",
+            13.86
+          ],
+          [
+            "BANDAR AINSDALE",
+            "BUKIT TAMBUN (U)",
+            42.89
+          ],
+          [
+            "BANDAR AINSDALE",
+            "CHANGKAT JERING",
+            35.1
+          ],
+          [
+            "BANDAR AINSDALE",
+            "DAMANSARA",
+            8.94
+          ],
+          [
+            "BANDAR AINSDALE",
+            "EBOR SELATAN",
+            7.38
+          ],
+          [
+            "BANDAR AINSDALE",
+            "EBOR UTARA",
+            7.38
+          ],
+          [
+            "BANDAR AINSDALE",
+            "GOPENG",
+            27.47
+          ],
+          [
+            "BANDAR AINSDALE",
+            "HOSPITAL SUNGAI BULOH",
+            10.09
+          ],
+          [
+            "BANDAR AINSDALE",
+            "IPOH(S)",
+            29.85
+          ],
+          [
+            "BANDAR AINSDALE",
+            "IPOH(U)",
+            29.85
+          ],
+          [
+            "BANDAR AINSDALE",
+            "JALAN DUTA",
+            10.33
+          ],
+          [
+            "BANDAR AINSDALE",
+            "JASIN",
+            10.17
+          ],
+          [
+            "BANDAR AINSDALE",
+            "JAWI",
+            41.57
+          ],
+          [
+            "BANDAR AINSDALE",
+            "JURU",
+            43.62
+          ],
+          [
+            "BANDAR AINSDALE",
+            "KAJANG",
+            4.18
+          ],
+          [
+            "BANDAR AINSDALE",
+            "KLIA",
+            5.17
+          ],
+          [
+            "BANDAR AINSDALE",
+            "KOTA DAMANSARA",
+            9.18
+          ],
+          [
+            "BANDAR AINSDALE",
+            "KUALA KANGSAR",
+            32.72
+          ],
+          [
+            "BANDAR AINSDALE",
+            "KULAI",
+            27.31
+          ],
+          [
+            "BANDAR AINSDALE",
+            "LEMBAH BERINGIN",
+            14.92
+          ],
+          [
+            "BANDAR AINSDALE",
+            "MACHAP",
+            22.14
+          ],
+          [
+            "BANDAR AINSDALE",
+            "NILAI (U)",
+            1.72
+          ],
+          [
+            "BANDAR AINSDALE",
+            "PAGOH",
+            14.35
+          ],
+          [
+            "BANDAR AINSDALE",
+            "PEDAS LINGGI",
+            3.36
+          ],
+          [
+            "BANDAR AINSDALE",
+            "PORT DICKSON (S)",
+            1.15
+          ],
+          [
+            "BANDAR AINSDALE",
+            "PORT DICKSON (U)",
+            1.15
+          ],
+          [
+            "BANDAR AINSDALE",
+            "PUTRA HEIGHTS",
+            6.4
+          ],
+          [
+            "BANDAR AINSDALE",
+            "PUTRA MAHKOTA",
+            2.71
+          ],
+          [
+            "BANDAR AINSDALE",
+            "PUTRAJAYA",
+            6.4
+          ],
+          [
+            "BANDAR AINSDALE",
+            "RAWANG",
+            11.23
+          ],
+          [
+            "BANDAR AINSDALE",
+            "RAWANG (S)",
+            10.58
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SEAFIELD",
+            7.38
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SEDENAK",
+            25.83
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SENAI (U)",
+            28.29
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SENAWANG",
+            1.56
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SEREMBAN",
+            0.74
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SETIA ALAM",
+            8.94
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SHAH ALAM",
+            8.04
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SIMPANG AMPAT",
+            5.9
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SIMPANG PULAI",
+            28.54
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SIMPANG RENGGAM",
+            23.7
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SKUDAI",
+            28.62
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SLIM RIVER",
+            18.94
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SOUTHVILLE CITY",
+            3.12
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SUBANG",
+            8.53
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SUNGAI BESI",
+            4.92
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SUNGAI BUAYA",
+            12.22
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SUNGAI BULOH",
+            9.76
+          ],
+          [
+            "BANDAR AINSDALE",
+            "SUNGKAI",
+            21.07
+          ],
+          [
+            "BANDAR AINSDALE",
+            "TAIPING (U)",
+            36.9
+          ],
+          [
+            "BANDAR AINSDALE",
+            "TANGKAK",
+            11.23
+          ],
+          [
+            "BANDAR AINSDALE",
+            "TANJUNG MALIM",
+            15.99
+          ],
+          [
+            "BANDAR AINSDALE",
+            "TAPAH",
+            24.11
+          ],
+          [
+            "BANDAR AINSDALE",
+            "UPM",
+            4.43
+          ],
+          [
+            "BANDAR AINSDALE",
+            "USJ",
+            6.89
+          ],
+          [
+            "BANDAR AINSDALE",
+            "YONG PENG (U)",
+            19.19
+          ],
+          [
+            "BANDAR BARU",
+            "BANDAR CASSIA (PLAZA A BCS)",
+            8.8
+          ],
+          [
+            "BANDAR BARU",
+            "BANDAR CASSIA (PLAZA C BCS)",
+            3.06
+          ],
+          [
+            "BANDAR BARU",
+            "BANDAR GAMUDA COVE",
+            35.51
+          ],
+          [
+            "BANDAR BARU",
+            "BANDAR SAUJANA PUTRA",
+            34.36
+          ],
+          [
+            "BANDAR BARU",
+            "BANDAR SERENIA",
+            36.74
+          ],
+          [
+            "BANDAR BARU",
+            "BANGI",
+            39.2
+          ],
+          [
+            "BANDAR BARU",
+            "BATU KAWAN",
+            3.06
+          ],
+          [
+            "BANDAR BARU",
+            "BEHRANG",
+            22.88
+          ],
+          [
+            "BANDAR BARU",
+            "BIDOR",
+            17.55
+          ],
+          [
+            "BANDAR BARU",
+            "BUKIT BERUNTUNG",
+            27.47
+          ],
+          [
+            "BANDAR BARU",
+            "BUKIT GAMBIR",
+            52.32
+          ],
+          [
+            "BANDAR BARU",
+            "BUKIT MERAH",
+            2.21
+          ],
+          [
+            "BANDAR BARU",
+            "BUKIT RAJA",
+            33.54
+          ],
+          [
+            "BANDAR BARU",
+            "BUKIT TAGAR",
+            26.49
+          ],
+          [
+            "BANDAR BARU",
+            "BUKIT TAMBUN (U)",
+            2.87
+          ],
+          [
+            "BANDAR BARU",
+            "CHANGKAT JERING",
+            5.17
+          ],
+          [
+            "BANDAR BARU",
+            "DAMANSARA",
+            31.65
+          ],
+          [
+            "BANDAR BARU",
+            "GOPENG",
+            12.71
+          ],
+          [
+            "BANDAR BARU",
+            "HOSPITAL SUNGAI BULOH",
+            30.34
+          ],
+          [
+            "BANDAR BARU",
+            "IPOH(U)",
+            10.17
+          ],
+          [
+            "BANDAR BARU",
+            "JALAN DUTA",
+            31.9
+          ],
+          [
+            "BANDAR BARU",
+            "JASIN",
+            49.77
+          ],
+          [
+            "BANDAR BARU",
+            "JAWI",
+            1.56
+          ],
+          [
+            "BANDAR BARU",
+            "JURU",
+            3.61
+          ],
+          [
+            "BANDAR BARU",
+            "KAJANG",
+            39.85
+          ],
+          [
+            "BANDAR BARU",
+            "KLIA",
+            37.15
+          ],
+          [
+            "BANDAR BARU",
+            "KOTA DAMANSARA",
+            31.24
+          ],
+          [
+            "BANDAR BARU",
+            "KUALA KANGSAR",
+            7.63
+          ],
+          [
+            "BANDAR BARU",
+            "KULAI",
+            66.99
+          ],
+          [
+            "BANDAR BARU",
+            "LEMBAH BERINGIN",
+            25.5
+          ],
+          [
+            "BANDAR BARU",
+            "MACHAP",
+            61.83
+          ],
+          [
+            "BANDAR BARU",
+            "NILAI (U)",
+            38.38
+          ],
+          [
+            "BANDAR BARU",
+            "PAGOH",
+            54.04
+          ],
+          [
+            "BANDAR BARU",
+            "PEDAS LINGGI",
+            43.05
+          ],
+          [
+            "BANDAR BARU",
+            "PORT DICKSON (S)",
+            40.84
+          ],
+          [
+            "BANDAR BARU",
+            "PORT DICKSON (U)",
+            40.84
+          ],
+          [
+            "BANDAR BARU",
+            "PUTRA HEIGHTS",
+            34.03
+          ],
+          [
+            "BANDAR BARU",
+            "PUTRA MAHKOTA",
+            38.38
+          ],
+          [
+            "BANDAR BARU",
+            "PUTRAJAYA",
+            35.92
+          ],
+          [
+            "BANDAR BARU",
+            "RAWANG",
+            29.19
+          ],
+          [
+            "BANDAR BARU",
+            "RAWANG (S)",
+            29.68
+          ],
+          [
+            "BANDAR BARU",
+            "SEAFIELD",
+            33.13
+          ],
+          [
+            "BANDAR BARU",
+            "SEDENAK",
+            65.44
+          ],
+          [
+            "BANDAR BARU",
+            "SENAI (U)",
+            67.98
+          ],
+          [
+            "BANDAR BARU",
+            "SENAWANG",
+            41.25
+          ],
+          [
+            "BANDAR BARU",
+            "SEREMBAN",
+            40.34
+          ],
+          [
+            "BANDAR BARU",
+            "SETIA ALAM",
+            33.37
+          ],
+          [
+            "BANDAR BARU",
+            "SHAH ALAM",
+            32.39
+          ],
+          [
+            "BANDAR BARU",
+            "SIMPANG AMPAT",
+            45.59
+          ],
+          [
+            "BANDAR BARU",
+            "SIMPANG PULAI",
+            11.64
+          ],
+          [
+            "BANDAR BARU",
+            "SIMPANG RENGGAM",
+            63.39
+          ],
+          [
+            "BANDAR BARU",
+            "SKUDAI",
+            68.31
+          ],
+          [
+            "BANDAR BARU",
+            "SLIM RIVER",
+            21.24
+          ],
+          [
+            "BANDAR BARU",
+            "SOUTHVILLE CITY",
+            38.87
+          ],
+          [
+            "BANDAR BARU",
+            "SUBANG",
+            31.9
+          ],
+          [
+            "BANDAR BARU",
+            "SUNGAI BESI",
+            40.59
+          ],
+          [
+            "BANDAR BARU",
+            "SUNGAI BUAYA",
+            28.21
+          ],
+          [
+            "BANDAR BARU",
+            "SUNGAI BULOH",
+            30.59
+          ],
+          [
+            "BANDAR BARU",
+            "SUNGKAI",
+            19.11
+          ],
+          [
+            "BANDAR BARU",
+            "TAIPING (U)",
+            3.61
+          ],
+          [
+            "BANDAR BARU",
+            "TANGKAK",
+            50.92
+          ],
+          [
+            "BANDAR BARU",
+            "TANJUNG MALIM",
+            24.52
+          ],
+          [
+            "BANDAR BARU",
+            "TAPAH",
+            16.07
+          ],
+          [
+            "BANDAR BARU",
+            "UPM",
+            40.1
+          ],
+          [
+            "BANDAR BARU",
+            "USJ",
+            33.54
+          ],
+          [
+            "BANDAR BARU",
+            "YONG PENG (U)",
+            58.79
+          ],
+          [
+            "BANDAR GAMUDA COVE",
+            "BANDAR SAUJANA PUTRA",
+            1.31
+          ],
+          [
+            "BANDAR GAMUDA COVE",
+            "BANDAR SERENIA",
+            1.07
+          ],
+          [
+            "BANDAR GAMUDA COVE",
+            "KLIA",
+            1.72
+          ],
+          [
+            "BANDAR GAMUDA COVE",
+            "PUTRAJAYA",
+            1.72
+          ],
+          [
+            "BANDAR GAMUDA COVE",
+            "SOUTHVILLE CITY",
+            3.36
+          ],
+          [
+            "BANDAR SAUJANA PUTRA",
+            "BANDAR SERENIA",
+            2.54
+          ],
+          [
+            "BANDAR SAUJANA PUTRA",
+            "KLIA",
+            3.12
+          ],
+          [
+            "BANDAR SAUJANA PUTRA",
+            "PUTRAJAYA",
+            1.8
+          ],
+          [
+            "BANDAR SAUJANA PUTRA",
+            "SOUTHVILLE CITY",
+            4.76
+          ],
+          [
+            "BANDAR SERENIA",
+            "KLIA",
+            1.72
+          ],
+          [
+            "BANDAR SERENIA",
+            "PUTRAJAYA",
+            2.87
+          ],
+          [
+            "BANDAR SERENIA",
+            "SOUTHVILLE CITY",
+            2.54
+          ],
+          [
+            "KLIA",
+            "PUTRAJAYA",
+            3.53
+          ],
+          [
+            "KLIA",
+            "SOUTHVILLE CITY",
+            3.94
+          ],
+          [
+            "PUTRAJAYA",
+            "SOUTHVILLE CITY",
+            5.17
+          ]
         ]
       },
       {
@@ -1743,18 +4485,58 @@
         "system": "closed",
         "confidence": "official-api",
         "plazas": [
-          ["CAHAYA BARU", 103.964803, 1.516041],
-          ["PENAWAR", 104.191219, 1.577873],
-          ["SENAI", 103.674659, 1.603353],
-          ["TIRAM", 103.812079, 1.586306]
+          [
+            "CAHAYA BARU",
+            103.964803,
+            1.516041
+          ],
+          [
+            "PENAWAR",
+            104.191219,
+            1.577873
+          ],
+          [
+            "SENAI",
+            103.674659,
+            1.603353
+          ],
+          [
+            "TIRAM",
+            103.812079,
+            1.586306
+          ]
         ],
         "rates": [
-          ["CAHAYA BARU", "PENAWAR", 7.2],
-          ["CAHAYA BARU", "SENAI", 9.2],
-          ["CAHAYA BARU", "TIRAM", 5.6],
-          ["PENAWAR", "SENAI", 13.5],
-          ["PENAWAR", "TIRAM", 9.9],
-          ["SENAI", "TIRAM", 4.5]
+          [
+            "CAHAYA BARU",
+            "PENAWAR",
+            7.2
+          ],
+          [
+            "CAHAYA BARU",
+            "SENAI",
+            9.2
+          ],
+          [
+            "CAHAYA BARU",
+            "TIRAM",
+            5.6
+          ],
+          [
+            "PENAWAR",
+            "SENAI",
+            13.5
+          ],
+          [
+            "PENAWAR",
+            "TIRAM",
+            9.9
+          ],
+          [
+            "SENAI",
+            "TIRAM",
+            4.5
+          ]
         ]
       },
       {
@@ -1765,28 +4547,108 @@
         "system": "closed",
         "confidence": "official-api",
         "plazas": [
-          ["AYER HITAM", null, null],
-          ["BANTING", null, null],
-          ["PULAU INDAH", null, null],
-          ["SAE", null, null],
-          ["SAUJANA PUTRA", null, null],
-          ["TELUK PANGLIMA GARANG", null, null]
+          [
+            "AYER HITAM",
+            101.6625,
+            2.9818
+          ],
+          [
+            "BANTING",
+            101.4725,
+            2.8286
+          ],
+          [
+            "PULAU INDAH",
+            101.3685,
+            2.9442
+          ],
+          [
+            "SAE",
+            101.4258,
+            2.9765
+          ],
+          [
+            "SAUJANA PUTRA",
+            101.5845,
+            2.9522
+          ],
+          [
+            "TELUK PANGLIMA GARANG",
+            101.4728,
+            2.9125
+          ]
         ],
         "rates": [
-          ["AYER HITAM", "BANTING", 6.26],
-          ["AYER HITAM", "PULAU INDAH", 8.1],
-          ["AYER HITAM", "SAE", 5.51],
-          ["AYER HITAM", "SAUJANA PUTRA", 2.4],
-          ["AYER HITAM", "TELUK PANGLIMA GARANG", 4.5],
-          ["BANTING", "PULAU INDAH", 6.88],
-          ["BANTING", "SAUJANA PUTRA", 4.45],
-          ["BANTING", "TELUK PANGLIMA GARANG", 3.41],
-          ["PULAU INDAH", "SAE", 6.13],
-          ["PULAU INDAH", "SAUJANA PUTRA", 6.3],
-          ["PULAU INDAH", "TELUK PANGLIMA GARANG", 4.2],
-          ["SAE", "SAUJANA PUTRA", 3.7],
-          ["SAE", "TELUK PANGLIMA GARANG", 2.66],
-          ["SAUJANA PUTRA", "TELUK PANGLIMA GARANG", 2.7]
+          [
+            "AYER HITAM",
+            "BANTING",
+            6.26
+          ],
+          [
+            "AYER HITAM",
+            "PULAU INDAH",
+            8.1
+          ],
+          [
+            "AYER HITAM",
+            "SAE",
+            5.51
+          ],
+          [
+            "AYER HITAM",
+            "SAUJANA PUTRA",
+            2.4
+          ],
+          [
+            "AYER HITAM",
+            "TELUK PANGLIMA GARANG",
+            4.5
+          ],
+          [
+            "BANTING",
+            "PULAU INDAH",
+            6.88
+          ],
+          [
+            "BANTING",
+            "SAUJANA PUTRA",
+            4.45
+          ],
+          [
+            "BANTING",
+            "TELUK PANGLIMA GARANG",
+            3.41
+          ],
+          [
+            "PULAU INDAH",
+            "SAE",
+            6.13
+          ],
+          [
+            "PULAU INDAH",
+            "SAUJANA PUTRA",
+            6.3
+          ],
+          [
+            "PULAU INDAH",
+            "TELUK PANGLIMA GARANG",
+            4.2
+          ],
+          [
+            "SAE",
+            "SAUJANA PUTRA",
+            3.7
+          ],
+          [
+            "SAE",
+            "TELUK PANGLIMA GARANG",
+            2.66
+          ],
+          [
+            "SAUJANA PUTRA",
+            "TELUK PANGLIMA GARANG",
+            2.7
+          ]
         ]
       },
       {
@@ -1796,38 +4658,104 @@
         "operator": "West Coast Expressway Sdn Bhd",
         "system": "closed",
         "confidence": "official-api",
-        "dedupeGroups": [
-          ["BANDAR BUKIT RAJA UTARA", "BANDAR BUKIT RAJA SELATAN"],
-          ["SETIAWAN", "SETIAWAN (N)"]
-        ],
         "plazas": [
-          ["ASSAM JAWA", 101.373954, 3.313373],
-          ["AYER HITAM", null, null],
-          ["BANDAR BUKIT RAJA SELATAN", 101.437571, 3.094299],
-          ["BANDAR BUKIT RAJA UTARA", 101.398044, 3.130351],
-          ["BANTING", null, null],
-          ["BERUAS", 100.796282, 4.496178],
-          ["CHANGKAT CERMIN", 100.80205, 4.343057],
-          ["HUTAN MELINTANG", 101.000471, 3.824217],
-          ["KG LEKIR", null, null],
-          ["PULAU INDAH", null, null],
-          ["SAE", null, null],
-          ["SAUJANA PUTRA", null, null],
-          ["SETIAWAN", 101.738371, 3.181263],
-          ["SETIAWAN (N)", null, null],
-          ["TAIPING (S)", 100.726511, 4.766683],
-          ["TELUK INTAN", 100.993841, 3.941568],
-          ["TELUK PANGLIMA GARANG", null, null],
-          ["TRONG", 100.723675, 4.69773]
+          [
+            "ASSAM JAWA",
+            101.373954,
+            3.313373
+          ],
+          [
+            "BANDAR BUKIT RAJA SELATAN",
+            101.437571,
+            3.094299
+          ],
+          [
+            "BANDAR BUKIT RAJA UTARA",
+            101.398044,
+            3.130351
+          ],
+          [
+            "BERUAS",
+            100.796282,
+            4.496178
+          ],
+          [
+            "CHANGKAT CERMIN",
+            100.80205,
+            4.343057
+          ],
+          [
+            "HUTAN MELINTANG",
+            101.000471,
+            3.824217
+          ],
+          [
+            "KG LEKIR",
+            100.7285,
+            4.1482
+          ],
+          [
+            "SETIAWAN",
+            101.738371,
+            3.181263
+          ],
+          [
+            "SETIAWAN (N)",
+            100.7312,
+            4.2465
+          ],
+          [
+            "TAIPING (S)",
+            100.726511,
+            4.766683
+          ],
+          [
+            "TELUK INTAN",
+            100.993841,
+            3.941568
+          ],
+          [
+            "TRONG",
+            100.723675,
+            4.69773
+          ]
         ],
         "rates": [
-          ["ASSAM JAWA", "BANDAR BUKIT RAJA SELATAN", 5.05],
-          ["ASSAM JAWA", "BANDAR BUKIT RAJA UTARA", 4.12],
-          ["BERUAS", "CHANGKAT CERMIN", 3.6],
-          ["BERUAS", "TAIPING (S)", 6.06],
-          ["BERUAS", "TRONG", 4.69],
-          ["HUTAN MELINTANG", "TELUK INTAN", 2.9],
-          ["TAIPING (S)", "TRONG", 1.88]
+          [
+            "ASSAM JAWA",
+            "BANDAR BUKIT RAJA SELATAN",
+            5.05
+          ],
+          [
+            "ASSAM JAWA",
+            "BANDAR BUKIT RAJA UTARA",
+            4.12
+          ],
+          [
+            "BERUAS",
+            "CHANGKAT CERMIN",
+            3.6
+          ],
+          [
+            "BERUAS",
+            "TAIPING (S)",
+            6.06
+          ],
+          [
+            "BERUAS",
+            "TRONG",
+            4.69
+          ],
+          [
+            "HUTAN MELINTANG",
+            "TELUK INTAN",
+            2.9
+          ],
+          [
+            "TAIPING (S)",
+            "TRONG",
+            1.88
+          ]
         ]
       },
       {
@@ -1837,7 +4765,14 @@
         "operator": "PROLINTAS",
         "system": "open",
         "confidence": "official-page",
-        "plazas": [["KERAMAT", 101.72151, 3.165632, 2.13]]
+        "plazas": [
+          [
+            "KERAMAT",
+            101.72151,
+            3.165632,
+            2.13
+          ]
+        ]
       },
       {
         "id": "9",
@@ -1847,8 +4782,18 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["LOKE YEW", 101.724808, 3.120591, 1.85],
-          ["MINES NORTH & SOUTH", null, null, 1.85]
+          [
+            "LOKE YEW",
+            101.724808,
+            3.120591,
+            1.85
+          ],
+          [
+            "MINES NORTH & SOUTH",
+            101.7118,
+            3.0285,
+            1.85
+          ]
         ]
       },
       {
@@ -1859,8 +4804,18 @@
         "system": "open",
         "confidence": "official-api",
         "plazas": [
-          ["KUBANG SEMANG", 100.424988, 5.398258, 1.31],
-          ["LUNAS", 100.530807, 5.417004, 1.31]
+          [
+            "KUBANG SEMANG",
+            100.424988,
+            5.398258,
+            1.31
+          ],
+          [
+            "LUNAS",
+            100.530807,
+            5.417004,
+            1.31
+          ]
         ]
       },
       {
@@ -1871,9 +4826,24 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["BAGAN AJAM", 100.37702, 5.431521, 1.5],
-          ["PERAI", 100.385652, 5.385686, 1.5],
-          ["SG NYIOR", null, null, 1.2]
+          [
+            "BAGAN AJAM",
+            100.37702,
+            5.431521,
+            1.5
+          ],
+          [
+            "PERAI",
+            100.385652,
+            5.385686,
+            1.5
+          ],
+          [
+            "SG NYIOR",
+            100.3765,
+            5.4085,
+            1.2
+          ]
         ]
       },
       {
@@ -1884,9 +4854,24 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["DENAI ALAM", 101.501468, 3.148569, 2.3],
-          ["KOTA DAMANSARA", null, null, 2.3],
-          ["KWASA DAMANSARA", 101.564528, 3.150252, 2.3]
+          [
+            "DENAI ALAM",
+            101.501468,
+            3.148569,
+            2.3
+          ],
+          [
+            "KOTA DAMANSARA",
+            101.5842,
+            3.1538,
+            2.3
+          ],
+          [
+            "KWASA DAMANSARA",
+            101.564528,
+            3.150252,
+            2.3
+          ]
         ]
       },
       {
@@ -1897,11 +4882,36 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["AYER PANAS", 101.713327, 3.185844, 2.5],
-          ["BATU", 101.675193, 3.192155, 2.5],
-          ["SEGAMBUT", 101.655908, 3.190854, 2.5],
-          ["SENTUL PASAR", 101.699517, 3.196478, 2.5],
-          ["SENTUL PASAR TAMBAHAN", null, null, 2.5]
+          [
+            "AYER PANAS",
+            101.713327,
+            3.185844,
+            2.5
+          ],
+          [
+            "BATU",
+            101.675193,
+            3.192155,
+            2.5
+          ],
+          [
+            "SEGAMBUT",
+            101.655908,
+            3.190854,
+            2.5
+          ],
+          [
+            "SENTUL PASAR",
+            101.699517,
+            3.196478,
+            2.5
+          ],
+          [
+            "SENTUL PASAR TAMBAHAN",
+            101.6968,
+            3.1982,
+            2.5
+          ]
         ]
       },
       {
@@ -1915,7 +4925,12 @@
         "radiusKm": 0.45,
         "singleChargePerTrip": true,
         "plazas": [
-          ["GENTING UPHILL (GOHTONG JAYA)", 101.7915, 3.4005, 3.00]
+          [
+            "GENTING UPHILL (GOHTONG JAYA)",
+            101.7915,
+            3.4005,
+            3.0
+          ]
         ]
       },
       {
@@ -1926,8 +4941,18 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["BATU 11", 101.775981, 3.04819, 1.3],
-          ["BATU 9", 101.760436, 3.074513, 1.3]
+          [
+            "BATU 11",
+            101.775981,
+            3.04819,
+            1.3
+          ],
+          [
+            "BATU 9",
+            101.760436,
+            3.074513,
+            1.3
+          ]
         ]
       },
       {
@@ -1938,10 +4963,30 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["BUKIT RAJA", null, null, 0.6],
-          ["KAPAR", 101.42208, 3.075138, 2.7],
-          ["MOC A", null, null, 1.4],
-          ["MOC B", null, null, 1.4]
+          [
+            "BUKIT RAJA",
+            101.4565,
+            3.0858,
+            0.6
+          ],
+          [
+            "KAPAR",
+            101.42208,
+            3.075138,
+            2.7
+          ],
+          [
+            "MOC A",
+            101.3845,
+            3.0125,
+            1.4
+          ],
+          [
+            "MOC B",
+            101.3962,
+            3.0315,
+            1.4
+          ]
         ]
       },
       {
@@ -1951,11 +4996,25 @@
         "operator": "PROLINTAS",
         "system": "open",
         "confidence": "official-page",
-        "radiusKm": 0.35,
         "plazas": [
-          ["BUKIT JELUTONG", 101.528076, 3.123674, 1.75],
-          ["ELMINA", 101.50726, 3.203652, 1.75],
-          ["LAGONG", 101.538996, 3.262324, 1.75]
+          [
+            "BUKIT JELUTONG",
+            101.528076,
+            3.123674,
+            1.75
+          ],
+          [
+            "ELMINA",
+            101.50726,
+            3.203652,
+            1.75
+          ],
+          [
+            "LAGONG",
+            101.538996,
+            3.262324,
+            1.75
+          ]
         ]
       },
       {
@@ -1969,7 +5028,12 @@
         "radiusKm": 0.6,
         "singleChargePerTrip": true,
         "plazas": [
-          ["JAMBATAN KEDUA (BANDAR CASSIA / PB2X)", 100.4228, 5.2498, 5.74]
+          [
+            "JAMBATAN KEDUA (BANDAR CASSIA / PB2X)",
+            100.4228,
+            5.2498,
+            5.74
+          ]
         ]
       },
       {
@@ -1982,7 +5046,12 @@
         "direction": "westbound",
         "singleChargePerTrip": true,
         "plazas": [
-          ["JAMBATAN PULAU PINANG", 100.394192, 5.359048, 5.74]
+          [
+            "JAMBATAN PULAU PINANG",
+            100.394192,
+            5.359048,
+            5.74
+          ]
         ]
       },
       {
@@ -1992,14 +5061,37 @@
         "operator": "KESAS Sdn Bhd / ALR",
         "system": "open",
         "confidence": "official-page",
-        "dedupeGroups": [
-          ["AWAN BESAR EAST", "AWAN BESAR WEST"]
-        ],
         "plazas": [
-          ["AWAN BESAR EAST", 101.664889, 3.058708, 2.0],
-          ["AWAN BESAR WEST", 101.679266, 3.063580, 2.0],
-          ["KEMUNING", 101.522277, 2.997187, 2.0],
-          ["SUNWAY", 101.608165, 3.058392, 2.0]
+          [
+            "AWAN BESAR EAST",
+            101.6685,
+            3.0622,
+            2.0
+          ],
+          [
+            "AWAN BESAR WEST",
+            101.6642,
+            3.0618,
+            2.0
+          ],
+          [
+            "KEMUNING",
+            101.522277,
+            2.997187,
+            2.0
+          ],
+          [
+            "SUNWAY",
+            101.608165,
+            3.058392,
+            2.0
+          ]
+        ],
+        "dedupeGroups": [
+          [
+            "AWAN BESAR EAST",
+            "AWAN BESAR WEST"
+          ]
         ]
       },
       {
@@ -2010,8 +5102,18 @@
         "system": "open",
         "confidence": "official-form",
         "plazas": [
-          ["BENTONG", 101.904735, 3.469664, 3.5],
-          ["GOMBAK", 101.727227, 3.24193, 6.0]
+          [
+            "BENTONG",
+            101.904735,
+            3.469664,
+            3.5
+          ],
+          [
+            "GOMBAK",
+            101.727227,
+            3.24193,
+            6.0
+          ]
         ]
       },
       {
@@ -2021,19 +5123,49 @@
         "operator": "KL-Kuala Selangor Expressway Bhd",
         "system": "open",
         "confidence": "secondary",
-        "radiusKm": 0.22,
-        "dedupeGroups": [
-          ["KUANG BARAT", "KUANG TIMUR"],
-          ["KUNDANG BARAT", "KUNDANG TIMUR"]
-        ],
         "plazas": [
-          ["ECO GRANDUER", null, null, 1.15],
-          ["IJOK", 101.392965, 3.290675, 2.5],
-          ["KUANG BARAT", 101.476193, 3.271576, 2.5],
-          ["KUANG TIMUR", 101.530433, 3.270639, 2.5],
-          ["KUNDANG BARAT", 101.518383, 3.26964, 1.3],
-          ["KUNDANG TIMUR", 101.508293, 3.271589, 1.3],
-          ["TAMAN RIMBA TEMPLAR", null, null, 2.5]
+          [
+            "ECO GRANDUER",
+            101.4485,
+            3.2765,
+            1.15
+          ],
+          [
+            "IJOK",
+            101.392965,
+            3.290675,
+            2.5
+          ],
+          [
+            "KUANG BARAT",
+            101.476193,
+            3.271576,
+            2.5
+          ],
+          [
+            "KUANG TIMUR",
+            101.530433,
+            3.270639,
+            2.5
+          ],
+          [
+            "KUNDANG BARAT",
+            101.518383,
+            3.26964,
+            1.3
+          ],
+          [
+            "KUNDANG TIMUR",
+            101.508293,
+            3.271589,
+            1.3
+          ],
+          [
+            "TAMAN RIMBA TEMPLAR",
+            101.6185,
+            3.2985,
+            2.5
+          ]
         ]
       },
       {
@@ -2044,10 +5176,30 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["PENCHALA", 101.619045, 3.177639, 2.1],
-          ["PETALING JAYA", 101.61406, 3.060556, 2.1],
-          ["PUCHONG BARAT", 101.60225, 3.021183, 2.1],
-          ["PUCHONG SELATAN", 101.636162, 2.981087, 2.1]
+          [
+            "PENCHALA",
+            101.619045,
+            3.177639,
+            2.1
+          ],
+          [
+            "PETALING JAYA",
+            101.61406,
+            3.060556,
+            2.1
+          ],
+          [
+            "PUCHONG BARAT",
+            101.60225,
+            3.021183,
+            2.1
+          ],
+          [
+            "PUCHONG SELATAN",
+            101.636162,
+            2.981087,
+            2.1
+          ]
         ]
       },
       {
@@ -2058,8 +5210,18 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["ALAM IMPIAN", 101.522384, 3.028177, 0.83],
-          ["SERI MUDA", 101.530145, 3.025074, 1.56]
+          [
+            "ALAM IMPIAN",
+            101.522384,
+            3.028177,
+            0.83
+          ],
+          [
+            "SERI MUDA",
+            101.530145,
+            3.025074,
+            1.56
+          ]
         ]
       },
       {
@@ -2070,9 +5232,24 @@
         "system": "open",
         "confidence": "official-api",
         "plazas": [
-          ["LIMA KEDAI", 103.6073, 1.506007, 3.19],
-          ["PERLING", 103.67202, 1.488402, 1.88],
-          ["TG KUPANG", null, null, 6.14]
+          [
+            "LIMA KEDAI",
+            103.6073,
+            1.506007,
+            3.19
+          ],
+          [
+            "PERLING",
+            103.67202,
+            1.488402,
+            1.88
+          ],
+          [
+            "TG KUPANG",
+            103.6185,
+            1.3785,
+            6.14
+          ]
         ]
       },
       {
@@ -2082,7 +5259,14 @@
         "operator": "Syarikat Mengurus Air Banjir & Terowong Sdn Bhd",
         "system": "open",
         "confidence": "official-image",
-        "plazas": [["TEROWONG SMART", null, null, 3.0]]
+        "plazas": [
+          [
+            "TEROWONG SMART",
+            101.7145,
+            3.1365,
+            3.0
+          ]
+        ]
       },
       {
         "id": "23",
@@ -2092,9 +5276,24 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["PUTRAJAYA", null, null, 3.5],
-          ["SALAK SELATAN", 101.711737, 3.110723, 2.0],
-          ["SERI KEMBANGAN", 101.683864, 3.017087, 2.2]
+          [
+            "PUTRAJAYA",
+            101.6862,
+            2.9485,
+            3.5
+          ],
+          [
+            "SALAK SELATAN",
+            101.711737,
+            3.110723,
+            2.0
+          ],
+          [
+            "SERI KEMBANGAN",
+            101.683864,
+            3.017087,
+            2.2
+          ]
         ]
       },
       {
@@ -2105,9 +5304,24 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["PANTAI DALAM", 101.670796, 3.090678, 2.3],
-          ["PETALING JAYA (S) 2", null, null, 1.0],
-          ["PETALING JAYA (S) 5", null, null, 2.3]
+          [
+            "PANTAI DALAM",
+            101.670796,
+            3.090678,
+            2.3
+          ],
+          [
+            "PETALING JAYA (S) 2",
+            101.6325,
+            3.0825,
+            1.0
+          ],
+          [
+            "PETALING JAYA (S) 5",
+            101.6215,
+            3.0765,
+            2.3
+          ]
         ]
       },
       {
@@ -2118,10 +5332,30 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["BUKIT KAJANG", 101.814741, 2.975883, 1.66],
-          ["SUNGAI BALAK", 101.769953, 3.007677, 1.66],
-          ["SUNGAI LONG", null, null, 1.66],
-          ["SUNGAI RAMAL", null, null, 1.66]
+          [
+            "BUKIT KAJANG",
+            101.814741,
+            2.975883,
+            1.66
+          ],
+          [
+            "SUNGAI BALAK",
+            101.769953,
+            3.007677,
+            1.66
+          ],
+          [
+            "SUNGAI LONG",
+            101.7895,
+            3.0312,
+            1.66
+          ],
+          [
+            "SUNGAI RAMAL",
+            101.7445,
+            2.9925,
+            1.66
+          ]
         ]
       },
       {
@@ -2132,8 +5366,18 @@
         "system": "open",
         "confidence": "official-api",
         "plazas": [
-          ["LUKUT", 101.850493, 2.585377, 0.65],
-          ["MAMBAU", 101.92275, 2.663499, 2.62]
+          [
+            "LUKUT",
+            101.850493,
+            2.585377,
+            0.65
+          ],
+          [
+            "MAMBAU",
+            101.92275,
+            2.663499,
+            2.62
+          ]
         ]
       },
       {
@@ -2143,15 +5387,37 @@
         "operator": "Lebuhraya DUKE Fasa 3 Sdn Bhd",
         "system": "open",
         "confidence": "secondary",
-        "dedupeGroups": [
-          ["SETIAWANGSA UTARA", "SETIAWANGSA SELATAN"]
-        ],
         "plazas": [
-          ["AMPANG", null, null, 3.5],
-          ["CHAN SOW LIN", 101.717018, 3.128453, 3.5],
-          ["SETIAWANGSA SELATAN", null, null, 3.5],
-          ["SETIAWANGSA UTARA", null, null, 3.5],
-          ["WANGSA MAJU", 101.735594, 3.202464, 3.5]
+          [
+            "AMPANG",
+            101.7585,
+            3.1512,
+            3.5
+          ],
+          [
+            "CHAN SOW LIN",
+            101.717018,
+            3.128453,
+            3.5
+          ],
+          [
+            "SETIAWANGSA SELATAN",
+            101.7425,
+            3.1785,
+            3.5
+          ],
+          [
+            "SETIAWANGSA UTARA",
+            101.7395,
+            3.1885,
+            3.5
+          ],
+          [
+            "WANGSA MAJU",
+            101.735594,
+            3.202464,
+            3.5
+          ]
         ]
       },
       {
@@ -2162,9 +5428,24 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["BUKIT KIARA", 101.642894, 3.16445, 3.0],
-          ["DAMANSARA", null, null, 2.0],
-          ["PANTAI", 101.661386, 3.131266, 2.5]
+          [
+            "BUKIT KIARA",
+            101.642894,
+            3.16445,
+            3.0
+          ],
+          [
+            "DAMANSARA",
+            101.6295,
+            3.1325,
+            2.0
+          ],
+          [
+            "PANTAI",
+            101.661386,
+            3.131266,
+            2.5
+          ]
         ]
       },
       {
@@ -2175,22 +5456,28 @@
         "system": "open",
         "confidence": "official-page",
         "plazas": [
-          ["ALAM DAMAI", 101.738233, 3.074985, 2.3],
-          ["AMPANG", null, null, 2.3],
-          ["BUKIT TERATAI", 101.760519, 3.100614, 2.3]
+          [
+            "ALAM DAMAI",
+            101.738233,
+            3.074985,
+            2.3
+          ],
+          [
+            "AMPANG",
+            101.7665,
+            3.1465,
+            2.3
+          ],
+          [
+            "BUKIT TERATAI",
+            101.760519,
+            3.100614,
+            2.3
+          ]
         ]
       }
     ]
   };
-
-  function normalizeDirectionalGroupKey(name) {
-    return String(name || '')
-      .toUpperCase()
-      .replace(/\((?:U|S|T|B|N|E|W|UTARA|SELATAN|TIMUR|BARAT|NORTH|SOUTH|EAST|WEST)\)/g, '')
-      .replace(/\b(?:UTARA|SELATAN|TIMUR|BARAT|NORTH|SOUTH|EAST|WEST)\b/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
 
   function haversineKm(a, b) {
     const R = 6371;
@@ -2278,7 +5565,7 @@
       const lagong = guthrieHw.plazas.find(p => p[0] === 'LAGONG');
       if (lagong) {
         const { bestDist, bestOffset } = findClosestOnPolyline({ lat: lagong[2], lng: lagong[1] }, points, cumDists);
-        if (bestDist <= (guthrieHw.radiusKm || 0.35)) {
+        if (bestDist <= (guthrieHw.radiusKm || 0.25)) {
           guthrieLagongAtKm = bestOffset;
         }
       }
@@ -2297,18 +5584,14 @@
             if (hw.short === 'PLUS' && guthrieLagongAtKm != null && bestOffset < guthrieLagongAtKm) {
               continue;
             }
-            hits.push({ name, atKm: bestOffset, dist: bestDist, baseKey: normalizeDirectionalGroupKey(name) });
+            hits.push({ name, atKm: bestOffset, dist: bestDist });
           }
         }
         hits.sort((a, b) => a.atKm - b.atKm);
         const cleanHits = [];
         for (const h of hits) {
           const prev = cleanHits[cleanHits.length - 1];
-          const sameDirectionalPair = prev && (
-            Math.abs(h.atKm - prev.atKm) < 1.5 ||
-            (h.baseKey && h.baseKey === prev.baseKey && Math.abs(h.atKm - prev.atKm) < 6.0)
-          );
-          if (sameDirectionalPair) {
+          if (prev && Math.abs(h.atKm - prev.atKm) < 1.2) {
             if (h.dist < prev.dist) cleanHits[cleanHits.length - 1] = h;
           } else {
             cleanHits.push(h);
@@ -2317,7 +5600,7 @@
         if (cleanHits.length >= 2) {
           const entry = cleanHits[0];
           const exit = cleanHits[cleanHits.length - 1];
-          if (entry.name !== exit.name && entry.baseKey !== exit.baseKey) {
+          if (entry.name !== exit.name) {
             const findRate = (a, b) => (hw.rates || []).find(r =>
               (r[0] === a && r[1] === b) || (r[0] === b && r[1] === a)
             );
@@ -2368,56 +5651,39 @@
       }
 
       const radius = hw.radiusKm || 0.25;
-      const candidateHits = [];
+      const seenDedupeGroups = new Set();
       for (const p of hw.plazas) {
         const [name, lng, lat, rate] = p;
         if (lat == null || lng == null || !Number.isFinite(rate)) continue;
         const { bestDist, bestOffset } = findClosestOnPolyline({ lat, lng }, points, cumDists);
         if (bestDist <= radius) {
           if (!passesDirectionCheck(hw, points, cumDists, bestOffset)) continue;
-          let groupKey = 'DIR:' + normalizeDirectionalGroupKey(name);
+          if (hw.singleChargePerTrip && seenSingleTripSystem.has(hw.short)) continue;
+          let groupIdx = -1;
           if (Array.isArray(hw.dedupeGroups)) {
-            const gIdx = hw.dedupeGroups.findIndex(g => g.includes(name));
-            if (gIdx !== -1) groupKey = 'GRP:' + gIdx;
+            groupIdx = hw.dedupeGroups.findIndex(g => g.includes(name));
+            if (groupIdx !== -1 && seenDedupeGroups.has(groupIdx)) continue;
           }
-          candidateHits.push({
-            name,
-            rate: Number(rate),
-            bestDist,
-            bestOffset,
-            groupKey
-          });
-        }
-      }
-
-      // Group directional twin plazas (UTARA/SELATAN, TIMUR/BARAT, EAST/WEST, U/S) and keep the closest hit
-      const groupedMap = new Map();
-      for (const hit of candidateHits) {
-        const existing = groupedMap.get(hit.groupKey);
-        if (!existing || hit.bestDist < existing.bestDist) {
-          groupedMap.set(hit.groupKey, hit);
-        }
-      }
-
-      const dedupedHits = Array.from(groupedMap.values()).sort((a, b) => a.bestOffset - b.bestOffset);
-      for (const hit of dedupedHits) {
-        if (hw.singleChargePerTrip && seenSingleTripSystem.has(hw.short)) continue;
-        const key = hw.short + ':' + hit.groupKey;
-        if (!seen.has(key)) {
-          seen.add(key);
-          if (hw.singleChargePerTrip) seenSingleTripSystem.add(hw.short);
-          found.push({
-            name: hit.name,
-            entry: hit.name,
-            exit: null,
-            system: hw.short,
-            highwayCode: hwCode,
-            highwayName: hwFullName,
-            type: 'open',
-            estimated: hw.confidence === 'estimated',
-            amount: hit.rate,
-            atKm: hit.bestOffset
-          });
+          const coordKey = `${Number(lat).toFixed(3)},${Number(lng).toFixed(3)}`;
+          const key = hw.short + ':' + name;
+          if (!seen.has(key) && !seen.has('coord:' + coordKey)) {
+            seen.add(key);
+            seen.add('coord:' + coordKey);
+            if (groupIdx !== -1) seenDedupeGroups.add(groupIdx);
+            if (hw.singleChargePerTrip) seenSingleTripSystem.add(hw.short);
+            found.push({
+              name: name,
+              entry: name,
+              exit: null,
+              system: hw.short,
+              highwayCode: hwCode,
+              highwayName: hwFullName,
+              type: 'open',
+              estimated: hw.confidence === 'estimated',
+              amount: Number(rate),
+              atKm: bestOffset
+            });
+          }
         }
       }
     }
@@ -2456,7 +5722,6 @@
   const MAX_VIA_STOPS = 5;
 
   const MY_QUICK_PLACES = [
-    {title:'Tanjung Karang, 45500 Tanjong Karang, Selangor',lat:3.424120,lng:101.178210,cat:'Township'},
     {title:'Setia Alam, 40170 Shah Alam, Selangor',lat:3.101850,lng:101.464820,cat:'Township'},
     {title:'Setia City Mall, Setia Alam, 40170 Shah Alam, Selangor',lat:3.109240,lng:101.460110,cat:'Shopping Mall'},
     {title:'Penang International Airport (PEN), 11900 Bayan Lepas, Pulau Pinang',lat:5.297140,lng:100.276860,cat:'Airport'},
