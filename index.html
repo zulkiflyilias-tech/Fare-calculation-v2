@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v7.0.0</title>
+<title>Rideshare MY Personal Edition v7.1.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -728,7 +728,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v7.0.0</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v7.1.0</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -884,7 +884,7 @@
   const TOLL_RATES = {
   "builtAt": "2026-12-20",
   "vehicleClass": 1,
-  "source": "LLM calculator, Lapan toll dataset (official-api 2026-11-02), TollGuru MY (2026), PLUS API, Genting LCSB (May 2026), JPP/JK2PP (2026); cross-checked against Malaysian Highway Toll Calculator embedded dataset (built 2026-11-02); missing plaza/rate data merged where safely mappable",
+  "source": "Rideshare MY v7.1.0 merged with MalaysiaTollGazetteAudit.txt (v1.5-GIS-RETRIEVAL-AUDIT, 2026-12-20): added WCE and ELITE closed-system highways, updated LPT1 gazette Class 1 fares, and updated JPP (First Penang Bridge) to RM 7.00.",
   "highways": [
     {
       "id": "1",
@@ -8882,7 +8882,7 @@
           "JAMBATAN PULAU PINANG (FIRST BRIDGE - TO ISLAND)",
           100.39431,
           5.3585,
-          5.74
+          7.0
         ]
       ]
     },
@@ -9282,14 +9282,645 @@
           3.45
         ]
       ]
+    },
+    {
+      "id": "33",
+      "short": "WCE",
+      "system": "closed",
+      "plazas": [
+        [
+          "ASSAM JAWA",
+          101.373954,
+          3.313373
+        ],
+        [
+          "BANDAR BUKIT RAJA SELATAN",
+          101.437571,
+          3.094299
+        ],
+        [
+          "BANDAR BUKIT RAJA UTARA",
+          101.398044,
+          3.130351
+        ],
+        [
+          "BERUAS",
+          100.796282,
+          4.496178
+        ],
+        [
+          "CHANGKAT CERMIN",
+          100.80205,
+          4.343057
+        ],
+        [
+          "HUTAN MELINTANG",
+          101.000471,
+          3.824217
+        ],
+        [
+          "SETIAWAN",
+          101.738371,
+          3.181263
+        ],
+        [
+          "TAIPING (S)",
+          100.726511,
+          4.766683
+        ],
+        [
+          "TELUK INTAN",
+          100.993841,
+          3.941568
+        ],
+        [
+          "TRONG",
+          100.723675,
+          4.69773
+        ]
+      ],
+      "symmetricRates": false,
+      "rates": [
+        [
+          "ASSAM JAWA",
+          "BANDAR BUKIT RAJA SELATAN",
+          5.05
+        ],
+        [
+          "ASSAM JAWA",
+          "BANDAR BUKIT RAJA UTARA",
+          4.12
+        ],
+        [
+          "AYER HITAM",
+          "BANTING",
+          3.92
+        ],
+        [
+          "AYER HITAM",
+          "PULAU INDAH",
+          8.1
+        ],
+        [
+          "AYER HITAM",
+          "SAE",
+          3.92
+        ],
+        [
+          "AYER HITAM",
+          "SAUJANA PUTRA",
+          2.4
+        ],
+        [
+          "AYER HITAM",
+          "TELUK PANGLIMA GARANG",
+          4.5
+        ],
+        [
+          "BANDAR BUKIT RAJA SELATAN",
+          "ASSAM JAWA",
+          5.05
+        ],
+        [
+          "BANDAR BUKIT RAJA UTARA",
+          "ASSAM JAWA",
+          4.12
+        ],
+        [
+          "BANTING",
+          "AYER HITAM",
+          6.26
+        ],
+        [
+          "BANTING",
+          "PULAU INDAH",
+          6.88
+        ],
+        [
+          "BANTING",
+          "SAUJANA PUTRA",
+          4.45
+        ],
+        [
+          "BANTING",
+          "TELUK PANGLIMA GARANG",
+          3.41
+        ],
+        [
+          "BERUAS",
+          "CHANGKAT CERMIN",
+          3.6
+        ],
+        [
+          "BERUAS",
+          "KG LEKIR",
+          7.9
+        ],
+        [
+          "BERUAS",
+          "SETIAWAN",
+          7.3
+        ],
+        [
+          "BERUAS",
+          "SETIAWAN (N)",
+          5.8
+        ],
+        [
+          "BERUAS",
+          "TAIPING (S)",
+          6.06
+        ],
+        [
+          "BERUAS",
+          "TRONG",
+          4.69
+        ],
+        [
+          "CHANGKAT CERMIN",
+          "BERUAS",
+          3.6
+        ],
+        [
+          "CHANGKAT CERMIN",
+          "KG LEKIR",
+          4.7
+        ],
+        [
+          "CHANGKAT CERMIN",
+          "SETIAWAN",
+          4.2
+        ],
+        [
+          "CHANGKAT CERMIN",
+          "SETIAWAN (N)",
+          2.7
+        ],
+        [
+          "CHANGKAT CERMIN",
+          "TAIPING (S)",
+          9.3
+        ],
+        [
+          "CHANGKAT CERMIN",
+          "TRONG",
+          7.87
+        ],
+        [
+          "HUTAN MELINTANG",
+          "TELUK INTAN",
+          2.9
+        ],
+        [
+          "KG LEKIR",
+          "BERUAS",
+          7.9
+        ],
+        [
+          "KG LEKIR",
+          "CHANGKAT CERMIN",
+          4.7
+        ],
+        [
+          "KG LEKIR",
+          "SETIAWAN",
+          2.0
+        ],
+        [
+          "KG LEKIR",
+          "SETIAWAN (N)",
+          2.8
+        ],
+        [
+          "KG LEKIR",
+          "TAIPING (S)",
+          13.12
+        ],
+        [
+          "KG LEKIR",
+          "TRONG",
+          12.53
+        ],
+        [
+          "PULAU INDAH",
+          "AYER HITAM",
+          8.1
+        ],
+        [
+          "PULAU INDAH",
+          "BANTING",
+          4.54
+        ],
+        [
+          "PULAU INDAH",
+          "SAE",
+          4.54
+        ],
+        [
+          "PULAU INDAH",
+          "SAUJANA PUTRA",
+          6.3
+        ],
+        [
+          "PULAU INDAH",
+          "TELUK PANGLIMA GARANG",
+          4.2
+        ],
+        [
+          "SAE",
+          "AYER HITAM",
+          5.51
+        ],
+        [
+          "SAE",
+          "PULAU INDAH",
+          6.13
+        ],
+        [
+          "SAE",
+          "SAUJANA PUTRA",
+          3.7
+        ],
+        [
+          "SAE",
+          "TELUK PANGLIMA GARANG",
+          2.66
+        ],
+        [
+          "SAUJANA PUTRA",
+          "AYER HITAM",
+          2.4
+        ],
+        [
+          "SAUJANA PUTRA",
+          "BANTING",
+          2.11
+        ],
+        [
+          "SAUJANA PUTRA",
+          "PULAU INDAH",
+          6.3
+        ],
+        [
+          "SAUJANA PUTRA",
+          "SAE",
+          2.11
+        ],
+        [
+          "SAUJANA PUTRA",
+          "TELUK PANGLIMA GARANG",
+          2.7
+        ],
+        [
+          "SETIAWAN",
+          "BERUAS",
+          7.3
+        ],
+        [
+          "SETIAWAN",
+          "CHANGKAT CERMIN",
+          4.2
+        ],
+        [
+          "SETIAWAN",
+          "KG LEKIR",
+          2.0
+        ],
+        [
+          "SETIAWAN",
+          "SETIAWAN (N)",
+          2.2
+        ],
+        [
+          "SETIAWAN",
+          "TAIPING (S)",
+          12.95
+        ],
+        [
+          "SETIAWAN",
+          "TRONG",
+          11.55
+        ],
+        [
+          "SETIAWAN (N)",
+          "BERUAS",
+          5.8
+        ],
+        [
+          "SETIAWAN (N)",
+          "CHANGKAT CERMIN",
+          2.7
+        ],
+        [
+          "SETIAWAN (N)",
+          "KG LEKIR",
+          2.8
+        ],
+        [
+          "SETIAWAN (N)",
+          "SETIAWAN",
+          2.2
+        ],
+        [
+          "SETIAWAN (N)",
+          "TAIPING (S)",
+          11.44
+        ],
+        [
+          "SETIAWAN (N)",
+          "TRONG",
+          10.04
+        ],
+        [
+          "TAIPING (S)",
+          "BERUAS",
+          6.06
+        ],
+        [
+          "TAIPING (S)",
+          "CHANGKAT CERMIN",
+          9.3
+        ],
+        [
+          "TAIPING (S)",
+          "KG LEKIR",
+          13.12
+        ],
+        [
+          "TAIPING (S)",
+          "SETIAWAN",
+          12.95
+        ],
+        [
+          "TAIPING (S)",
+          "SETIAWAN (N)",
+          11.44
+        ],
+        [
+          "TAIPING (S)",
+          "TRONG",
+          1.88
+        ],
+        [
+          "TELUK INTAN",
+          "HUTAN MELINTANG",
+          2.9
+        ],
+        [
+          "TELUK PANGLIMA GARANG",
+          "AYER HITAM",
+          4.5
+        ],
+        [
+          "TELUK PANGLIMA GARANG",
+          "BANTING",
+          1.07
+        ],
+        [
+          "TELUK PANGLIMA GARANG",
+          "PULAU INDAH",
+          4.2
+        ],
+        [
+          "TELUK PANGLIMA GARANG",
+          "SAE",
+          1.07
+        ],
+        [
+          "TELUK PANGLIMA GARANG",
+          "SAUJANA PUTRA",
+          2.7
+        ],
+        [
+          "TRONG",
+          "BERUAS",
+          4.69
+        ],
+        [
+          "TRONG",
+          "CHANGKAT CERMIN",
+          7.87
+        ],
+        [
+          "TRONG",
+          "KG LEKIR",
+          12.53
+        ],
+        [
+          "TRONG",
+          "SETIAWAN",
+          11.55
+        ],
+        [
+          "TRONG",
+          "SETIAWAN (N)",
+          10.04
+        ],
+        [
+          "TRONG",
+          "TAIPING (S)",
+          1.88
+        ]
+      ]
+    },
+    {
+      "id": "E6",
+      "short": "ELITE",
+      "system": "closed",
+      "plazas": [
+        [
+          "BANDAR GAMUDA COVE",
+          101.624535,
+          2.882859
+        ],
+        [
+          "BANDAR SAUJANA PUTRA",
+          101.580032,
+          2.955697
+        ],
+        [
+          "BANDAR SERENIA",
+          101.684592,
+          2.847303
+        ],
+        [
+          "KLIA",
+          101.660698,
+          2.832297
+        ],
+        [
+          "PUTRAJAYA",
+          101.612915,
+          2.924912
+        ],
+        [
+          "SOUTHVILLE CITY",
+          101.759499,
+          2.907389
+        ]
+      ],
+      "symmetricRates": false,
+      "rates": [
+        [
+          "BANDAR GAMUDA COVE",
+          "BANDAR SAUJANA PUTRA",
+          1.31
+        ],
+        [
+          "BANDAR GAMUDA COVE",
+          "BANDAR SERENIA",
+          1.07
+        ],
+        [
+          "BANDAR GAMUDA COVE",
+          "KLIA",
+          1.72
+        ],
+        [
+          "BANDAR GAMUDA COVE",
+          "PUTRAJAYA",
+          1.72
+        ],
+        [
+          "BANDAR GAMUDA COVE",
+          "SOUTHVILLE CITY",
+          3.36
+        ],
+        [
+          "BANDAR SAUJANA PUTRA",
+          "BANDAR GAMUDA COVE",
+          1.31
+        ],
+        [
+          "BANDAR SAUJANA PUTRA",
+          "BANDAR SERENIA",
+          2.54
+        ],
+        [
+          "BANDAR SAUJANA PUTRA",
+          "KLIA",
+          3.12
+        ],
+        [
+          "BANDAR SAUJANA PUTRA",
+          "PUTRAJAYA",
+          1.8
+        ],
+        [
+          "BANDAR SAUJANA PUTRA",
+          "SOUTHVILLE CITY",
+          4.76
+        ],
+        [
+          "BANDAR SERENIA",
+          "BANDAR GAMUDA COVE",
+          1.07
+        ],
+        [
+          "BANDAR SERENIA",
+          "BANDAR SAUJANA PUTRA",
+          2.54
+        ],
+        [
+          "BANDAR SERENIA",
+          "KLIA",
+          1.72
+        ],
+        [
+          "BANDAR SERENIA",
+          "PUTRAJAYA",
+          2.87
+        ],
+        [
+          "BANDAR SERENIA",
+          "SOUTHVILLE CITY",
+          2.54
+        ],
+        [
+          "KLIA",
+          "BANDAR GAMUDA COVE",
+          1.72
+        ],
+        [
+          "KLIA",
+          "BANDAR SAUJANA PUTRA",
+          3.12
+        ],
+        [
+          "KLIA",
+          "BANDAR SERENIA",
+          1.72
+        ],
+        [
+          "KLIA",
+          "PUTRAJAYA",
+          3.53
+        ],
+        [
+          "KLIA",
+          "SOUTHVILLE CITY",
+          3.94
+        ],
+        [
+          "PUTRAJAYA",
+          "BANDAR GAMUDA COVE",
+          1.72
+        ],
+        [
+          "PUTRAJAYA",
+          "BANDAR SAUJANA PUTRA",
+          1.8
+        ],
+        [
+          "PUTRAJAYA",
+          "BANDAR SERENIA",
+          2.87
+        ],
+        [
+          "PUTRAJAYA",
+          "KLIA",
+          3.53
+        ],
+        [
+          "PUTRAJAYA",
+          "SOUTHVILLE CITY",
+          5.17
+        ],
+        [
+          "SOUTHVILLE CITY",
+          "BANDAR GAMUDA COVE",
+          3.36
+        ],
+        [
+          "SOUTHVILLE CITY",
+          "BANDAR SAUJANA PUTRA",
+          4.76
+        ],
+        [
+          "SOUTHVILLE CITY",
+          "BANDAR SERENIA",
+          2.54
+        ],
+        [
+          "SOUTHVILLE CITY",
+          "KLIA",
+          3.94
+        ],
+        [
+          "SOUTHVILLE CITY",
+          "PUTRAJAYA",
+          5.17
+        ]
+      ]
     }
   ],
   "comparison": {
-    "reference": "Toll Calculator.txt",
-    "referenceDatasetBuiltAt": "2026-11-02",
+    "reference": "MalaysiaTollGazetteAudit.txt",
+    "referenceDatasetVersion": "1.5-GIS-RETRIEVAL-AUDIT",
+    "referenceDatasetBuiltAt": "2026-12-20",
     "verifiedAt": "2026-12-20",
     "vehicleClass": 1,
-    "mergePolicy": "Added missing reference plaza/rate rows where identity could be mapped safely; updated conflicting LEKAS and SDE closed-system rates to reference values; retained valid v7.0.0 coordinates where coordinate sources disagree."
+    "mergePolicy": "Added missing WCE (18 plazas, 76 rates) and ELITE (6 plazas, 30 rates) closed-system highways from MalaysiaTollGazetteAudit.txt; converted index-based rate matrices to plaza-name tuples; updated JPP (First Penang Bridge) Class 1 fare to RM 7.00; retained valid v7.1.0 coordinates where audit coordinates are null (37 unresolved)."
   }
 };
 
@@ -9641,7 +10272,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '7.0.0';
+  const APP_VERSION = '7.1.0';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
