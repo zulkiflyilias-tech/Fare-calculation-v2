@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.9.8</title>
+<title>Rideshare MY Personal Edition v6.9.9</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -601,6 +601,17 @@
   .toll-item-right {text-align:right;flex-shrink:0}
   .toll-item-price {display:block;font-size:12px;font-weight:750;color:#ffd54f;white-space:nowrap}
   .toll-item-cum {display:block;font-size:9.5px;color:#8e8e93;margin-top:2px;white-space:nowrap}
+  .toll-direction-banner {
+    background:rgba(142,36,170,0.16);
+    border:1px solid rgba(179,136,255,0.38);
+    color:#d8b4fe;
+    font-size:11px;
+    font-weight:650;
+    line-height:1.35;
+    padding:6px 9px;
+    border-radius:6px;
+    margin-bottom:8px;
+  }
   .toll-empty {font-size:11px;color:#9a9aa0}
   .detail-note {font-size:10px;color:#aeb0b5;line-height:1.5;margin:4px 0 7px}
   .share-actions {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
@@ -728,7 +739,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.8</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.9</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -804,7 +815,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.8). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.9). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -2686,7 +2697,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.8';
+  const APP_VERSION = '6.9.9';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -3423,8 +3434,17 @@
     if (!rt.tolls.length) {
       listEl.innerHTML = '<div class="toll-empty">No tolls detected along this route.</div>';
     } else {
+      const cleanPlaza = name => String(name || '').replace(/\s*\([^)]*\)\s*$/g, '').trim();
+      const firstParts = cleanPlaza(rt.tolls[0].name).split(/\s*→\s*/);
+      const lastParts = cleanPlaza(rt.tolls[rt.tolls.length - 1].name).split(/\s*→\s*/);
+      const dirStart = firstParts[0] || '';
+      const dirEnd = lastParts[lastParts.length - 1] || '';
+      const dirText = (dirStart && dirEnd && dirStart !== dirEnd)
+        ? `Plaza Tol ${dirStart} → ${dirEnd}`
+        : `Plaza Tol ${dirStart || dirEnd}`;
+      const directionBannerHtml = `<div class="toll-direction-banner">Direction: ${escHtml(dirText)} (Class 1 Car · TnG / RFID)</div>`;
       let running = 0;
-      listEl.innerHTML = rt.tolls.map((t, i) => {
+      listEl.innerHTML = directionBannerHtml + rt.tolls.map((t, i) => {
         running += t.amount;
         return `<div class="toll-step">
           <div class="toll-step-track"><span class="toll-step-num">${i + 1}</span><div class="toll-step-line"></div></div>
