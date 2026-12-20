@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
+<meta name="application-version" content="6.9.15">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and verified Malaysian highway Class 1 toll dataset (malaysia-toll-rates-verified.xlsx)">
-<title>Rideshare MY Personal Edition v6.9.12</title>
+<title>Rideshare MY Personal Edition v6.9.15</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -741,7 +742,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.12</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.15 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -28897,6 +28898,7 @@
   function matchRouteTolls(points) {
     if (!Array.isArray(points) || points.length < 2) return [];
     const found = [];
+    const tollAudit = { unmatchedClosedPairs: [], estimatedCharges: 0, matchedCharges: 0 };
     const seen = new Set();
     const seenSingleTripSystem = new Set();
     let cumKm = 0;
@@ -28948,50 +28950,29 @@
           const entry = cleanHits[0];
           const exit = cleanHits[cleanHits.length - 1];
           if (entry.name !== exit.name) {
-            const findRate = (a, b) => {
-              const rows = hw.rates || [];
-              return rows.find(r => r[0] === a && r[1] === b) || rows.find(r => r[0] === b && r[1] === a);
-            };
-            let matchedEntry = entry;
-            let matchedExit = exit;
-            let rateRow = findRate(entry.name, exit.name);
-            let matrixFallback = false;
-
-            if (!rateRow) {
-              let bestSpan = -1;
-              for (let i = 0; i < cleanHits.length - 1; i++) {
-                for (let j = cleanHits.length - 1; j > i; j--) {
-                  const candidate = findRate(cleanHits[i].name, cleanHits[j].name);
-                  if (candidate) {
-                    const span = cleanHits[j].atKm - cleanHits[i].atKm;
-                    if (span > bestSpan) {
-                      bestSpan = span;
-                      matchedEntry = cleanHits[i];
-                      matchedExit = cleanHits[j];
-                      rateRow = candidate;
-                      matrixFallback = true;
-                    }
-                    break;
-                  }
-                }
-              }
-            }
-
-            if (rateRow) {
-              const amount = Number(rateRow[2]);
+            // Closed-ticket matrices are directional. Never reverse an entry/exit pair
+            // or silently substitute an inner pair when the route endpoints do not match.
+            const rows = Array.isArray(hw.rates) ? hw.rates : [];
+            const rateRow = rows.find(r => r[0] === entry.name && r[1] === exit.name);
+            const amount = rateRow ? Number(rateRow[2]) : NaN;
+            const routeSpanKm = exit.atKm - entry.atKm;
+            if (rateRow && Number.isFinite(amount) && amount >= 0 && routeSpanKm >= 0.5) {
               found.push({
-                name: matchedEntry.name + ' → ' + matchedExit.name + ' (Closed Ticket)',
-                entry: matchedEntry.name,
-                exit: matchedExit.name,
+                name: entry.name + ' → ' + exit.name + ' (Closed Ticket)',
+                entry: entry.name,
+                exit: exit.name,
                 system: hw.short,
                 highwayCode: hwCode,
                 highwayName: hwFullName,
                 type: 'closed',
                 estimated: false,
-                matrixFallback,
+                matrixFallback: false,
                 amount: Math.max(0.50, amount),
-                atKm: matchedExit.atKm
+                atKm: exit.atKm
               });
+              tollAudit.matchedCharges++;
+            } else {
+              tollAudit.unmatchedClosedPairs.push({ highway: hw.short, entry: entry.name, exit: exit.name });
             }
           }
         }
@@ -29031,11 +29012,14 @@
               amount: Number(rate),
               atKm: bestOffset
             });
+            tollAudit.matchedCharges++;
+            if (hw.confidence === 'estimated') tollAudit.estimatedCharges++;
           }
         }
       }
     }
     found.sort((a, b) => a.atKm - b.atKm);
+    Object.defineProperty(found, 'audit', { value: tollAudit, enumerable: false });
     return found;
   }
 
@@ -29046,7 +29030,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.12';
+  const APP_VERSION = '6.9.14';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -29175,18 +29159,43 @@
     }, 1500);
   }
 
+  function sanitizeSettings(raw) {
+    const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const number = (key, min, max) => {
+      const candidate = source[key] == null ? DEFAULT_SETTINGS[key] : Number(source[key]);
+      return Number.isFinite(candidate) ? Math.min(max, Math.max(min, candidate)) : DEFAULT_SETTINGS[key];
+    };
+    const rounding = Number(source.roundingUnit);
+    const allowedRounding = [0.1, 0.5, 1, 5, 10];
+    return {
+      ratePerKm: number('ratePerKm', 0.01, 100),
+      minimumFare: number('minimumFare', 0, 10000),
+      urbanSurcharge: number('urbanSurcharge', 0, 10000),
+      hillSurcharge: number('hillSurcharge', 0, 10000),
+      longHaulTriggerKm: number('longHaulTriggerKm', 0, 100000),
+      longHaulPercent: number('longHaulPercent', 0, 100),
+      longHaulCap: number('longHaulCap', 0, 100000),
+      adminPercent: number('adminPercent', 0, 100),
+      adminMinimum: number('adminMinimum', 0, 10000),
+      roundingUnit: allowedRounding.includes(rounding) ? rounding : DEFAULT_SETTINGS.roundingUnit,
+      includeTollsInQuote: typeof source.includeTollsInQuote === 'boolean' ? source.includeTollsInQuote : DEFAULT_SETTINGS.includeTollsInQuote
+    };
+  }
+
   function loadSettings() {
     try {
-      const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-      return { ...DEFAULT_SETTINGS, ...s };
+      return sanitizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
     } catch {
       return { ...DEFAULT_SETTINGS };
     }
   }
 
   function saveSettings(s) {
-    state.settings = s;
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+    const clean = sanitizeSettings(s);
+    state.settings = clean;
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(clean)); }
+    catch (err) { showError('Settings could not be saved in this browser. Check storage availability.'); }
+    return clean;
   }
 
   function isValidRouteItem(r) {
@@ -29206,8 +29215,18 @@
   }
 
   function saveSavedRoutes(data) {
-    localStorage.setItem(ROUTES_STORAGE_KEY, JSON.stringify(data));
-    renderQuickBar();
+    const clean = {
+      pinned: Array.isArray(data?.pinned) ? data.pinned.filter(isValidRouteItem).slice(0, MAX_PINNED_ROUTES) : [],
+      recent: Array.isArray(data?.recent) ? data.recent.filter(isValidRouteItem).slice(0, MAX_RECENT_ROUTES) : []
+    };
+    try {
+      localStorage.setItem(ROUTES_STORAGE_KEY, JSON.stringify(clean));
+      renderQuickBar();
+      return true;
+    } catch (err) {
+      showError('Routes could not be saved in this browser. Storage may be full or disabled.');
+      return false;
+    }
   }
 
   function copyTextSafe(text) {
@@ -29373,6 +29392,7 @@
     let timer;
     let currentItems = [];
     let activeIdx = -1;
+    let requestSeq = 0;
 
     function highlightItem(idx) {
       const nodes = sugEl.querySelectorAll('.suggestion-item');
@@ -29405,8 +29425,10 @@
         } else if (currentItems[0]) {
           chooseItem(currentItems[0]);
         } else if (inputEl.value.trim().length >= 2) {
-          const quick = await searchPlaces(inputEl.value);
-          if (quick[0]) chooseItem(quick[0]);
+          const query = inputEl.value;
+          const seq = ++requestSeq;
+          const quick = await searchPlaces(query);
+          if (seq === requestSeq && inputEl.value === query && quick[0]) chooseItem(quick[0]);
         }
       } else if (e.key === 'Escape') {
         sugEl.style.display = 'none';
@@ -29417,13 +29439,16 @@
       if (onClear) onClear();
       syncInputStates();
       clearTimeout(timer);
+      const seq = ++requestSeq;
       if (!inputEl.value.trim()) {
         sugEl.style.display = 'none';
         currentItems = [];
         return;
       }
+      const query = inputEl.value;
       timer = setTimeout(async () => {
-        const items = await searchPlaces(inputEl.value);
+        const items = await searchPlaces(query);
+        if (seq !== requestSeq || inputEl.value !== query) return;
         currentItems = items;
         activeIdx = -1;
         sugEl.innerHTML = '';
@@ -29608,22 +29633,31 @@
   el.addViaBtn.onclick = () => addViaStop(null);
 
   function calcFare(distanceKm, tolls, pickupTitle, dropoffTitle, viaTitles = []) {
-    const s = state.settings;
-    const distanceFare = Math.max(s.minimumFare, distanceKm * s.ratePerKm);
+    const s = sanitizeSettings(state.settings);
+    const safeDistanceKm = Number.isFinite(Number(distanceKm)) ? Math.max(0, Number(distanceKm)) : 0;
+    const distanceFare = Math.max(s.minimumFare, safeDistanceKm * s.ratePerKm);
     const combinedNames = [pickupTitle, ...viaTitles, dropoffTitle].join(' ');
     const isHill = /genting|cameron|fraser/i.test(combinedNames);
     const hillSurcharge = isHill ? s.hillSurcharge : 0;
     const isUrban = /klcc|kl sentral|mid valley|klia/i.test(combinedNames);
     const urbanSurcharge = isUrban ? s.urbanSurcharge : 0;
-    const longHaul = distanceKm >= s.longHaulTriggerKm ? Math.min(s.longHaulCap, distanceFare * (s.longHaulPercent / 100)) : 0;
+    const longHaul = s.longHaulTriggerKm > 0 && safeDistanceKm >= s.longHaulTriggerKm
+      ? Math.min(s.longHaulCap, distanceFare * (s.longHaulPercent / 100)) : 0;
     const transportFare = distanceFare + hillSurcharge + urbanSurcharge + longHaul;
-    const tollTotal = tolls.reduce((sum, t) => sum + (t.amount || 0), 0);
+    const safeTolls = Array.isArray(tolls) ? tolls : [];
+    const tollTotal = safeTolls.reduce((sum, t) => {
+      const amount = Number(t && t.amount);
+      return sum + (Number.isFinite(amount) && amount >= 0 ? amount : 0);
+    }, 0);
     const exactGrand = transportFare + (s.includeTollsInQuote ? tollTotal : 0);
-    const customerTotal = roundBy(exactGrand, s.roundingUnit);
-    const deduction = Math.max(s.adminMinimum, transportFare * (s.adminPercent / 100));
-    const driverFareNet = transportFare - deduction;
+    const roundedGrand = roundBy(exactGrand, s.roundingUnit);
+    const customerTotal = Number.isFinite(roundedGrand) ? Math.max(0, roundedGrand) : 0;
+    // Commission/minimum fee must never exceed the transport fare itself.
+    const requestedDeduction = Math.max(s.adminMinimum, transportFare * (s.adminPercent / 100));
+    const deduction = Math.min(transportFare, requestedDeduction);
+    const driverFareNet = Math.max(0, transportFare - deduction);
     const driverGross = customerTotal - deduction;
-    const driverPocket = s.includeTollsInQuote ? (driverGross - tollTotal) : driverGross;
+    const driverPocket = Math.max(0, s.includeTollsInQuote ? (driverGross - tollTotal) : driverGross);
     return { distanceFare, hillSurcharge, urbanSurcharge, longHaul, transportFare, tollTotal, exactGrand, customerTotal, deduction, driverFareNet, driverGross, driverPocket };
   }
 
@@ -29642,8 +29676,9 @@
         }
       });
       const tolls = window.MY_TOLL_ENGINE.matchRouteTolls(points);
+      const tollAudit = tolls.audit || { unmatchedClosedPairs: [], estimatedCharges: 0, matchedCharges: tolls.length };
       const fare = calcFare(distanceKm, tolls, state.pickup.title, state.dropoff.title, viaTitles);
-      return { distanceKm, durationMin: Math.round(durationS / 60), points, tolls, fare, raw: r };
+      return { distanceKm, durationMin: Math.round(durationS / 60), points, tolls, tollAudit, fare, raw: r };
     });
   }
 
@@ -29723,7 +29758,8 @@
 
     state.routes.forEach((rt, idx) => {
       const corridorParts = [...new Set(rt.tolls.map(t => t.highwayCode ? `${t.system} (${t.highwayCode})` : t.system))];
-      const viaCorridor = corridorParts.length ? 'via ' + corridorParts.join(' · ') : 'Toll-free / local roads';
+      const viaCorridor = corridorParts.length ? 'via ' + corridorParts.join(' · ') : 'No toll plaza matched';
+      const tollStatus = rt.tollAudit?.unmatchedClosedPairs?.length ? ' · ⚠ toll pair unresolved' : (rt.tollAudit?.estimatedCharges ? ' · estimated toll' : ' · map estimate');
       const shortestBadge = idx === 0 ? '<span class="route-badge-shortest">Shortest</span>' : '';
       const card = document.createElement('div');
       card.className = 'route-option-card' + (idx === state.selectedRouteIndex ? ' selected' : '');
@@ -29734,7 +29770,7 @@
         </div>
         <div class="route-opt-right">
           <span class="route-opt-fare">${rm(rt.fare.customerTotal)}</span>
-          <span class="route-opt-meta">Toll: ${rm(rt.fare.tollTotal)}</span>
+          <span class="route-opt-meta">Toll: ${rm(rt.fare.tollTotal)}${tollStatus}</span>
         </div>
       `;
       card.onclick = () => selectRoute(idx);
@@ -29781,8 +29817,12 @@
 
     $('toll-details-summary').textContent = `🛣️ Toll Sequence (${rt.tolls.length} charge${rt.tolls.length === 1 ? '' : 's'} · ${rm(rt.fare.tollTotal)})`;
     const listEl = $('toll-breakdown-list');
+    const unresolved = rt.tollAudit?.unmatchedClosedPairs || [];
+    const tollCaveat = unresolved.length
+      ? `<div class="toll-est-badge">⚠ Toll estimate incomplete: ${unresolved.map(x => escHtml(x.highway + ' ' + x.entry + ' → ' + x.exit)).join('; ')} has no exact directional matrix match. Verify manually; this is not a confirmed zero-toll route.</div>`
+      : '<div class="toll-est-badge">Map-based toll estimate only. Confirm actual charges and route entry/exit before quoting.</div>';
     if (!rt.tolls.length) {
-      listEl.innerHTML = '<div class="toll-empty">No tolls detected along this route.</div>';
+      listEl.innerHTML = tollCaveat + '<div class="toll-empty">No toll charges matched in the local database. This does not guarantee a toll-free journey.</div>';
     } else {
       const fromShort = shortPlaceName(state.pickup?.title || 'Origin');
       const toShort = shortPlaceName(state.dropoff?.title || 'Destination');
@@ -29822,7 +29862,7 @@
           </div>
         </div>`;
       }).join('');
-      listEl.innerHTML = directionBanner + stepsHtml;
+      listEl.innerHTML = tollCaveat + directionBanner + stepsHtml;
     }
 
     if (map && mapGroup && rt.points.length > 1) {
@@ -29853,8 +29893,8 @@
       ? '\nStops: ' + activeVias.map((v, i) => `(${i + 1}) ${v.title.split(',')[0]}`).join(' → ')
       : '';
     const tollNote = state.settings.includeTollsInQuote
-      ? `incl. Class 1 Tolls: ${rm(rt.fare.tollTotal)}`
-      : `excl. Class 1 Tolls: ${rm(rt.fare.tollTotal)}`;
+      ? `incl. estimated Class 1 Tolls: ${rm(rt.fare.tollTotal)}`
+      : `excl. estimated Class 1 Tolls: ${rm(rt.fare.tollTotal)}`;
     return `Rideshare MY Quote
 From: ${state.pickup.title}${viaLines}
 To: ${state.dropoff.title}
@@ -29876,7 +29916,8 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
     const tollBreakdown = rt.tolls.length
       ? '\nTolls: ' + rt.tolls.map(t => `${t.name} [${t.system}${t.highwayCode ? ' / ' + t.highwayCode : ''}] ${rm(t.amount)}`).join(', ')
       : '';
-    await copyTextSafe(buildCustomerQuote() + tollBreakdown + `\nDriver Net Pocket: ${rm(rt.fare.driverPocket)}`);
+    const tollWarning = rt.tollAudit?.unmatchedClosedPairs?.length ? '\nWARNING: Toll estimate incomplete; verify unmatched closed-system plaza pairs.' : '\nToll figures are map-based estimates; verify actual charges.';
+    await copyTextSafe(buildCustomerQuote() + tollBreakdown + tollWarning + `\nDriver Net Pocket: ${rm(rt.fare.driverPocket)}`);
     flashCopied(shareDriverBtn, '📋 Copy Driver Log');
   };
   $('whatsapp-customer-btn').onclick = () => {
@@ -29924,16 +29965,16 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
       return Math.min(maxVal, Math.max(0, n));
     };
     saveSettings({
-      ratePerKm: numVal('rate', DEFAULT_SETTINGS.ratePerKm),
-      minimumFare: numVal('minimum', DEFAULT_SETTINGS.minimumFare),
-      urbanSurcharge: numVal('urban', 0),
-      hillSurcharge: numVal('hill', 0),
-      longHaulTriggerKm: numVal('longhaul-km', 0),
-      longHaulPercent: numVal('longhaul-percent', 0, 100),
-      longHaulCap: numVal('longhaul-cap', 0),
-      adminPercent: numVal('admin-percent', 0, 100),
-      adminMinimum: numVal('admin-min', 0),
-      roundingUnit: Number($('setting-rounding').value) || 1,
+      ratePerKm: numVal('rate', DEFAULT_SETTINGS.ratePerKm, 100),
+      minimumFare: numVal('minimum', DEFAULT_SETTINGS.minimumFare, 10000),
+      urbanSurcharge: numVal('urban', DEFAULT_SETTINGS.urbanSurcharge, 10000),
+      hillSurcharge: numVal('hill', DEFAULT_SETTINGS.hillSurcharge, 10000),
+      longHaulTriggerKm: numVal('longhaul-km', DEFAULT_SETTINGS.longHaulTriggerKm, 100000),
+      longHaulPercent: numVal('longhaul-percent', DEFAULT_SETTINGS.longHaulPercent, 100),
+      longHaulCap: numVal('longhaul-cap', DEFAULT_SETTINGS.longHaulCap, 100000),
+      adminPercent: numVal('admin-percent', DEFAULT_SETTINGS.adminPercent, 100),
+      adminMinimum: numVal('admin-min', DEFAULT_SETTINGS.adminMinimum, 10000),
+      roundingUnit: Number($('setting-rounding').value),
       includeTollsInQuote: $('setting-include-tolls').checked
     });
     if (state.routes.length && state.pickup && state.dropoff) {
@@ -30012,6 +30053,49 @@ Estimated Fare: ${rm(rt.fare.customerTotal)} (${tollNote})`;
     e.target.value = '';
   };
 
+  function runRegressionChecks() {
+    const results = [];
+    const check = (name, condition) => results.push({ name, passed: !!condition });
+    const originalSettings = state.settings;
+    try {
+      const cleaned = sanitizeSettings({ ratePerKm: -5, adminPercent: 250, roundingUnit: 3, includeTollsInQuote: 'yes' });
+      check('Settings clamp invalid numeric values', cleaned.ratePerKm > 0 && cleaned.adminPercent === 100);
+      check('Unsupported rounding unit falls back', [0.1, 0.5, 1, 5, 10].includes(cleaned.roundingUnit));
+      check('Boolean settings reject non-booleans', typeof cleaned.includeTollsInQuote === 'boolean');
+
+      state.settings = sanitizeSettings({
+        ...DEFAULT_SETTINGS, ratePerKm: 2, minimumFare: 0, urbanSurcharge: 0,
+        hillSurcharge: 0, longHaulTriggerKm: 0, longHaulPercent: 50,
+        longHaulCap: 999, adminPercent: 150, adminMinimum: 0,
+        roundingUnit: 0.1, includeTollsInQuote: true
+      });
+      const fare = calcFare(100, [{ amount: 4 }, { amount: -8 }, { amount: 'bad' }], 'A', 'B');
+      check('Zero long-haul trigger disables surcharge', fare.longHaul === 0);
+      check('Invalid toll amounts are excluded', fare.tollTotal === 4);
+      check('Commission cannot exceed transport fare', fare.deduction <= fare.transportFare);
+      check('Driver pocket cannot be negative', fare.driverPocket >= 0);
+
+      check('Toll matcher rejects invalid geometry safely', Array.isArray(window.MY_TOLL_ENGINE.matchRouteTolls(null)) && window.MY_TOLL_ENGINE.matchRouteTolls([]).length === 0);
+      check('Saved-route validator rejects incomplete records', !isValidRouteItem({ pickup: { title: 'A' } }));
+    } catch (err) {
+      results.push({ name: 'Regression harness exception: ' + (err?.message || 'unknown error'), passed: false });
+    } finally {
+      state.settings = originalSettings;
+    }
+    const failed = results.filter(r => !r.passed);
+    window.MY_RIDESHARE_DIAGNOSTICS = { version: '6.9.15', timestamp: new Date().toISOString(), passed: results.length - failed.length, total: results.length, failed: failed.map(r => r.name) };
+    const badge = $('regression-status');
+    if (badge) {
+      badge.textContent = failed.length ? `· ${failed.length} check(s) need review` : `· ${results.length}/${results.length} checks passed`;
+      badge.style.color = failed.length ? '#c62828' : '#16803c';
+      badge.title = failed.length ? failed.map(r => r.name).join('; ') : 'Built-in regression checks passed';
+    }
+    if (failed.length) console.warn('Rideshare MY regression checks:', failed);
+    else console.info('Rideshare MY v6.9.15 regression checks passed:', results.length);
+    return window.MY_RIDESHARE_DIAGNOSTICS;
+  }
+
+  runRegressionChecks();
   populateSettingsForm();
   renderQuickBar();
 })();
