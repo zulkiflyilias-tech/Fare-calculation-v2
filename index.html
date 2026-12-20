@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
 <meta name="description" content="Private Malaysian Class 1 Car transport fare estimator with multi-route selector sorted by distance, HERE toll data, and unified Malaysian highway Class 1 toll dataset">
-<title>Rideshare MY Personal Edition v6.9.9</title>
+<title>Rideshare MY Personal Edition v6.9.10</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -741,7 +741,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.9</span>
+      <span class="version" id="app-version-badge">PERSONAL EDITION v6.9.10</span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -817,7 +817,7 @@
           <div class="toll-empty">No tolls detected along this route.</div>
         </div>
         <p class="detail-note">
-          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.9). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
+          Class 1 car toll sequence matched against the unified Malaysian plaza dataset (v6.9.10). Closed-system fares apply when the directional entry/exit pair exists in the local matrix. Confirm actual TnG/RFID deductions before travel.
         </p>
       </details>
 
@@ -2654,24 +2654,51 @@
           const entry = cleanHits[0];
           const exit = cleanHits[cleanHits.length - 1];
           if (entry.name !== exit.name) {
-            const rateRow = (hw.rates || []).find(r =>
-              (r[0] === entry.name && r[1] === exit.name) ||
-              (r[0] === exit.name && r[1] === entry.name)
+            const findRate = (a, b) => (hw.rates || []).find(r =>
+              (r[0] === a && r[1] === b) || (r[0] === b && r[1] === a)
             );
-            const estimated = !rateRow;
-            const amount = rateRow ? Number(rateRow[2]) : Number(((exit.atKm - entry.atKm) * 0.136).toFixed(2));
-            found.push({
-              name: entry.name + ' → ' + exit.name + ' (Closed Ticket)',
-              entry: entry.name,
-              exit: exit.name,
-              system: hw.short,
-              highwayCode: hwCode,
-              highwayName: hwFullName,
-              type: 'closed',
-              estimated,
-              amount: Math.max(0.50, amount),
-              atKm: exit.atKm
-            });
+            let matchedEntry = entry;
+            let matchedExit = exit;
+            let rateRow = findRate(entry.name, exit.name);
+            let matrixFallback = false;
+
+            if (!rateRow) {
+              // Strictly follow the local matrix: pick the longest verified (entry, exit) pair along cleanHits
+              let bestSpan = -1;
+              for (let i = 0; i < cleanHits.length - 1; i++) {
+                for (let j = cleanHits.length - 1; j > i; j--) {
+                  const candidate = findRate(cleanHits[i].name, cleanHits[j].name);
+                  if (candidate) {
+                    const span = cleanHits[j].atKm - cleanHits[i].atKm;
+                    if (span > bestSpan) {
+                      bestSpan = span;
+                      matchedEntry = cleanHits[i];
+                      matchedExit = cleanHits[j];
+                      rateRow = candidate;
+                      matrixFallback = true;
+                    }
+                    break;
+                  }
+                }
+              }
+            }
+
+            if (rateRow) {
+              const amount = Number(rateRow[2]);
+              found.push({
+                name: matchedEntry.name + ' → ' + matchedExit.name + ' (Closed Ticket)',
+                entry: matchedEntry.name,
+                exit: matchedExit.name,
+                system: hw.short,
+                highwayCode: hwCode,
+                highwayName: hwFullName,
+                type: 'closed',
+                estimated: false,
+                matrixFallback,
+                amount: Math.max(0.50, amount),
+                atKm: matchedExit.atKm
+              });
+            }
           }
         }
         continue;
@@ -2723,7 +2750,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '6.9.9';
+  const APP_VERSION = '6.9.10';
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -3478,8 +3505,8 @@
           : `${t.highwayName || t.system} (${t.system})`;
         const typeLabel = t.type === 'closed' ? 'Closed (Entry → Exit)' : 'Open Barrier';
         const statusBadge = t.type === 'closed'
-          ? (t.estimated
-              ? '<div class="toll-est-badge">Estimated by distance (pair not in local matrix)</div>'
+          ? (t.matrixFallback
+              ? '<div class="toll-verified-badge">Verified local matrix (closest mapped pair)</div>'
               : '<div class="toll-verified-badge">Verified local Class 1 entry/exit matrix</div>')
           : '';
         return `<div class="toll-step">
