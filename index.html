@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.0.0">
+<meta name="application-version" content="7.0.1">
 <meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance.">
-<title>Rideshare MY Personal Edition v7.0.0</title>
+<title>Rideshare MY Personal Edition v7.0.1</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -414,6 +414,10 @@
     gap:8px;
     flex-shrink:0;
   }
+  .status-line.warn {
+    color:#b25900;
+    font-weight:600;
+  }
   .retry-link {
     border:1px solid var(--primary);
     background:#f3e5f5;
@@ -645,7 +649,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v7.0.0 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">PERSONAL EDITION v7.0.1 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -685,7 +689,7 @@
         <button type="button" id="inline-confirm-no" class="inline-confirm-no">Cancel</button>
       </div>
     </div>
-    <div class="status-line" aria-live="polite">
+    <div class="status-line" id="status-line" aria-live="polite">
       <span id="route-status"></span>
       <button id="retry-route-btn" class="retry-link" type="button" style="display:none">↻ Retry</button>
     </div>
@@ -834,7 +838,8 @@
     activeField: 'pickup',
     lastCalc: null,
     pendingConfirm: null,
-    fetchAbortCtrl: null
+    fetchAbortCtrl: null,
+    revGeoAbortCtrl: null
   };
 
   const $ = id => document.getElementById(id);
@@ -853,6 +858,7 @@
     confirmText: $('inline-confirm-text'),
     confirmYes: $('inline-confirm-yes'),
     confirmNo: $('inline-confirm-no'),
+    statusLine: $('status-line'),
     status: $('route-status'),
     retryBtn: $('retry-route-btn'),
     routeBox: $('route-selector-container'),
@@ -867,6 +873,11 @@
   function roundBy(val, unit) { return unit <= 0.01 ? Math.round(val * 100) / 100 : Math.round(val / unit) * unit; }
   function escHtml(str) {
     return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function setStatus(text, isWarning = false) {
+    el.status.textContent = text || '';
+    el.statusLine.classList.toggle('warn', Boolean(text && isWarning));
   }
 
   function setActiveField(field) {
@@ -941,8 +952,25 @@
     return clean;
   }
 
+  function isValidPoint(pt) {
+    if (!pt || typeof pt !== 'object' || typeof pt.title !== 'string' || !pt.title.trim()) return false;
+    const lat = Number(pt.lat);
+    const lng = Number(pt.lng);
+    return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+  }
+
   function isValidRouteItem(r) {
-    return !!(r && r.pickup && r.pickup.title && r.dropoff && r.dropoff.title);
+    if (!r || !isValidPoint(r.pickup) || !isValidPoint(r.dropoff)) return false;
+    if (r.vias != null) {
+      if (!Array.isArray(r.vias)) return false;
+      if (!r.vias.every(isValidPoint)) return false;
+    }
+    return true;
+  }
+
+  function routeSignature(r) {
+    const viaKey = Array.isArray(r.vias) ? r.vias.map(v => `${v.title}|${Number(v.lat).toFixed(5)},${Number(v.lng).toFixed(5)}`).join('>') : '';
+    return `${r.pickup.title}|${Number(r.pickup.lat).toFixed(5)},${Number(r.pickup.lng).toFixed(5)}=>${viaKey}=>${r.dropoff.title}|${Number(r.dropoff.lat).toFixed(5)},${Number(r.dropoff.lng).toFixed(5)}`;
   }
 
   function loadSavedRoutes() {
@@ -1048,22 +1076,24 @@
 
   let map, mapGroup;
   try {
-    const platform = new H.service.Platform({ apikey: HERE_API_KEY });
-    const layers = platform.createDefaultLayers();
-    map = new H.Map($('map'), layers.vector.normal.map, {
-      center: { lat: 3.139, lng: 101.6869 },
-      zoom: 11,
-      pixelRatio: window.devicePixelRatio || 1
-    });
-    new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
-    H.ui.UI.createDefault(map, layers);
-    mapGroup = new H.map.Group();
-    map.addObject(mapGroup);
-    map.addEventListener('tap', evt => {
-      const coord = map.screenToGeo(evt.currentPointer.viewportX, evt.currentPointer.viewportY);
-      reverseGeocode(coord.lat, coord.lng, state.activeField === 'dropoff' ? 'dropoff' : 'pickup');
-    });
-    window.addEventListener('resize', () => map.getViewPort().resize());
+    if (typeof H !== 'undefined') {
+      const platform = new H.service.Platform({ apikey: HERE_API_KEY });
+      const layers = platform.createDefaultLayers();
+      map = new H.Map($('map'), layers.vector.normal.map, {
+        center: { lat: 3.139, lng: 101.6869 },
+        zoom: 11,
+        pixelRatio: window.devicePixelRatio || 1
+      });
+      new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
+      H.ui.UI.createDefault(map, layers);
+      mapGroup = new H.map.Group();
+      map.addObject(mapGroup);
+      map.addEventListener('tap', evt => {
+        const coord = map.screenToGeo(evt.currentPointer.viewportX, evt.currentPointer.viewportY);
+        reverseGeocode(coord.lat, coord.lng, state.activeField === 'dropoff' ? 'dropoff' : 'pickup');
+      });
+      window.addEventListener('resize', () => map.getViewPort().resize());
+    }
   } catch (e) {
     console.warn('Map init warning:', e);
   }
@@ -1078,17 +1108,20 @@
     el.clearDropoff.style.display = el.dropoff.value ? 'inline-flex' : 'none';
   }
 
-  let revGeoSeq = 0;
   async function reverseGeocode(lat, lng, target) {
-    const mySeq = ++revGeoSeq;
+    if (state.revGeoAbortCtrl) state.revGeoAbortCtrl.abort();
+    const ctrl = new AbortController();
+    state.revGeoAbortCtrl = ctrl;
     try {
       const url = `https://revgeocode.search.hereapi.com/v1/revgeocode?at=${lat},${lng}&lang=en-US&apiKey=${HERE_API_KEY}`;
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) throw new Error('Reverse geocode HTTP ' + res.status);
       const data = await res.json();
-      if (mySeq !== revGeoSeq) return;
+      if (state.revGeoAbortCtrl !== ctrl) return;
       const item = data.items && data.items[0];
       const title = item ? (item.title || item.address?.label || 'Pinned location') : 'Pinned location';
       const point = { title, lat, lng };
+      showError('');
       if (target === 'pickup') {
         state.pickup = point;
         el.pickup.value = title;
@@ -1097,12 +1130,13 @@
         state.dropoff = point;
         el.dropoff.value = title;
       }
-      el.status.textContent = '';
+      setStatus('');
       toggleClearBtns();
       syncInputStates();
       if (state.pickup && state.dropoff) fetchRoutes();
-    } catch {
-      el.status.textContent = '';
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      setStatus('');
       showError('Unable to resolve street address for this pin.');
     }
   }
@@ -1263,6 +1297,8 @@
       Array.from(el.viaList.children).reverse().forEach(r => el.viaList.appendChild(r));
       updateViaBadges();
     }
+    if (!state.pickup) setActiveField('pickup');
+    else if (!state.dropoff) setActiveField('dropoff');
     toggleClearBtns();
     syncInputStates();
     if (state.pickup && state.dropoff) fetchRoutes();
@@ -1270,11 +1306,11 @@
 
   $('current-loc-btn').onclick = () => {
     if (!navigator.geolocation) return showError('Geolocation is not supported on this device.');
-    el.status.textContent = 'Getting current GPS address…';
+    setStatus('Getting current GPS address…');
     navigator.geolocation.getCurrentPosition(
       pos => reverseGeocode(pos.coords.latitude, pos.coords.longitude, 'pickup'),
       () => {
-        el.status.textContent = '';
+        setStatus('');
         showError('Could not retrieve current GPS location.');
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
@@ -1302,7 +1338,8 @@
       id,
       title: prefill?.title || '',
       lat: prefill?.lat ?? null,
-      lng: prefill?.lng ?? null
+      lng: prefill?.lng ?? null,
+      rawText: prefill?.title || ''
     };
     state.vias.push(viaObj);
 
@@ -1334,6 +1371,7 @@
         viaObj.title = item.title;
         viaObj.lat = item.lat;
         viaObj.lng = item.lng;
+        viaObj.rawText = item.title;
         clearBtn.style.display = 'inline-flex';
         inputEl.classList.remove('unconfirmed');
         if (state.pickup && state.dropoff) fetchRoutes();
@@ -1342,6 +1380,7 @@
         viaObj.title = '';
         viaObj.lat = null;
         viaObj.lng = null;
+        viaObj.rawText = inputEl.value;
         clearBtn.style.display = inputEl.value ? 'inline-flex' : 'none';
         inputEl.classList.toggle('unconfirmed', Boolean(inputEl.value.trim()));
       }
@@ -1352,6 +1391,7 @@
       viaObj.title = '';
       viaObj.lat = null;
       viaObj.lng = null;
+      viaObj.rawText = '';
       clearBtn.style.display = 'none';
       inputEl.classList.remove('unconfirmed');
       if (state.pickup && state.dropoff) fetchRoutes();
@@ -1424,6 +1464,13 @@
     el.resultCard.style.display = 'none';
     el.retryBtn.style.display = 'none';
 
+    const unconfirmedVias = state.vias.filter(v => (v.lat == null || v.lng == null) && String(v.rawText || '').trim());
+    if (unconfirmedVias.length) {
+      setStatus(`⚠ ${unconfirmedVias.length} unconfirmed stop(s) skipped — select from dropdown to include.`, true);
+    } else {
+      setStatus('');
+    }
+
     try {
       const origin = `${state.pickup.lat},${state.pickup.lng}`;
       const dest = `${state.dropoff.lat},${state.dropoff.lng}`;
@@ -1466,7 +1513,8 @@
       const saved = loadSavedRoutes();
       const validVias = activeVias.map(v => ({ title: v.title, lat: v.lat, lng: v.lng }));
       const recentEntry = { pickup: state.pickup, dropoff: state.dropoff, vias: validVias };
-      saved.recent = [recentEntry, ...(saved.recent || []).filter(r => isValidRouteItem(r) && (r.pickup.title !== state.pickup.title || r.dropoff.title !== state.dropoff.title))].slice(0, MAX_RECENT_ROUTES);
+      const newSig = routeSignature(recentEntry);
+      saved.recent = [recentEntry, ...(saved.recent || []).filter(r => isValidRouteItem(r) && routeSignature(r) !== newSig)].slice(0, MAX_RECENT_ROUTES);
       saveSavedRoutes(saved);
     } catch (err) {
       if (err.name === 'AbortError') return;
@@ -1505,6 +1553,7 @@
   }
 
   function makeSvgIcon(label, bg) {
+    if (typeof H === 'undefined') return null;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><circle cx="13" cy="13" r="11" fill="${bg}" stroke="#fff" stroke-width="2"/><text x="13" y="17" font-size="11" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle" fill="#fff">${label}</text></svg>`;
     return new H.map.Icon(svg, { anchor: { x: 13, y: 13 } });
   }
@@ -1537,7 +1586,7 @@
     const s = state.settings;
     $('fare-policy-note').textContent = `Rate: RM ${Number(s.ratePerKm).toFixed(2)}/km (min RM ${Number(s.minimumFare).toFixed(2)}) · Comm: ${s.adminPercent}% (min RM ${Number(s.adminMinimum).toFixed(2)}).`;
 
-    if (map && mapGroup && rt.points.length > 1) {
+    if (typeof H !== 'undefined' && map && mapGroup && rt.points.length > 1) {
       mapGroup.removeAll();
       const line = new H.geo.LineString();
       rt.points.forEach(p => line.pushLatLngAlt(p.lat, p.lng, 0));
@@ -1602,7 +1651,9 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
     const label = $('pin-label-input').value.trim();
     const saved = loadSavedRoutes();
     const validVias = state.vias.filter(v => v.lat != null && v.lng != null).map(v => ({ title: v.title, lat: v.lat, lng: v.lng }));
-    saved.pinned = [{ label, pickup: state.pickup, dropoff: state.dropoff, vias: validVias }, ...(saved.pinned || [])].slice(0, MAX_PINNED_ROUTES);
+    const newPin = { label, pickup: state.pickup, dropoff: state.dropoff, vias: validVias };
+    const newSig = routeSignature(newPin);
+    saved.pinned = [newPin, ...(saved.pinned || []).filter(p => routeSignature(p) !== newSig)].slice(0, MAX_PINNED_ROUTES);
     saveSavedRoutes(saved);
     $('pin-inline-bar').style.display = 'none';
   };
@@ -1725,6 +1776,14 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
       check('Commission cannot exceed transport fare', fare.deduction <= fare.transportFare);
       check('Driver gross cannot be negative', fare.driverGross >= 0);
       check('Saved-route validator rejects incomplete records', !isValidRouteItem({ pickup: { title: 'A' } }));
+      check('Saved-route validator rejects missing coordinates', !isValidRouteItem({
+        pickup: { title: 'A', lat: 3.1, lng: 101.5 },
+        dropoff: { title: 'B', lat: 'bad', lng: 101.6 }
+      }));
+      check('Route signature distinguishes intermediate stops',
+        routeSignature({ pickup: { title: 'A', lat: 3.1, lng: 101.5 }, dropoff: { title: 'B', lat: 3.2, lng: 101.6 }, vias: [] }) !==
+        routeSignature({ pickup: { title: 'A', lat: 3.1, lng: 101.5 }, dropoff: { title: 'B', lat: 3.2, lng: 101.6 }, vias: [{ title: 'C', lat: 3.15, lng: 101.55 }] })
+      );
     } catch (err) {
       results.push({ name: 'Regression harness exception: ' + (err?.message || 'unknown error'), passed: false });
     } finally {
