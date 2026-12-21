@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.0.0">
+<meta name="application-version" content="7.0.1">
 <meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance.">
-<title>Rideshare MY Personal Edition v7.0.0</title>
+<title>Rideshare MY Personal Edition v7.0.1</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -358,6 +358,19 @@
     justify-content:space-between;
     align-items:center;
   }
+  .route-expand-btn {
+    border:1px solid var(--border);
+    background:#fff;
+    color:var(--primary);
+    border-radius:8px;
+    padding:8px 12px;
+    font-size:12px;
+    font-weight:700;
+    cursor:pointer;
+    width:100%;
+    margin:2px 0 4px;
+  }
+  .route-expand-btn:hover {background:#f5f0f8;border-color:#ce93d8}
   .route-option-card {
     border:1.5px solid var(--border);
     background:#fafafa;
@@ -696,6 +709,7 @@
         <span id="route-count-badge"></span>
       </div>
       <div id="route-options-list"></div>
+      <button id="route-expand-btn" class="route-expand-btn" type="button" style="display:none" aria-expanded="false">Show all distinct routes</button>
     </div>
 
     <section id="result-card">
@@ -834,6 +848,7 @@
     viaSeq: 0,
     routes: [],
     selectedRouteIndex: 0,
+    routeListExpanded: false,
     activeField: 'pickup',
     lastCalc: null,
     pendingConfirm: null,
@@ -861,6 +876,7 @@
     routeBox: $('route-selector-container'),
     routeList: $('route-options-list'),
     routeCount: $('route-count-badge'),
+    routeExpandBtn: $('route-expand-btn'),
     resultCard: $('result-card'),
     quickBar: $('quick-bar'),
     mapHintBadge: $('map-hint-badge')
@@ -1472,7 +1488,12 @@
       const processed = processHereRoutes(combinedRaw, activeVias);
       processed.sort((a, b) => a.distanceKm - b.distanceKm);
 
-      state.routes = processed;
+      // Keep the shortest and fastest routes even when they are near-duplicates.
+      // Other routes are removed only when BOTH distance and ETA differences
+      // are within the configured thresholds.
+      state.routesReceivedCount = processed.length;
+      state.routes = filterNearDuplicateRoutes(processed, 1.0, 5);
+      state.routeListExpanded = false;
       state.selectedRouteIndex = 0;
       renderRouteOptions();
       selectRoute(0);
@@ -1495,18 +1516,68 @@
 
   el.retryBtn.onclick = fetchRoutes;
 
+  function filterNearDuplicateRoutes(routes, maxDistanceKm = 1.0, maxDurationMin = 5) {
+    if (!routes.length) return [];
+    const sorted = [...routes].sort((a, b) => a.distanceKm - b.distanceKm);
+    const shortest = sorted[0];
+    const fastest = sorted.reduce((best, route) => route.durationMin < best.durationMin ? route : best, sorted[0]);
+    const kept = [shortest];
+    if (fastest !== shortest) kept.push(fastest);
+
+    for (const route of sorted) {
+      if (kept.includes(route)) continue;
+      const nearDuplicate = kept.some(existing =>
+        Math.abs(existing.distanceKm - route.distanceKm) <= maxDistanceKm &&
+        Math.abs(existing.durationMin - route.durationMin) <= maxDurationMin
+      );
+      if (!nearDuplicate) kept.push(route);
+    }
+    return kept.sort((a, b) => a.distanceKm - b.distanceKm);
+  }
+
+  function getVisibleRouteIndexes() {
+    const total = state.routes.length;
+    if (state.routeListExpanded || total <= 5) return state.routes.map((_, i) => i);
+    const visible = state.routes.slice(0, 5).map((_, i) => i);
+    const fastestIndex = state.routes.reduce((best, route, i, arr) => route.durationMin < arr[best].durationMin ? i : best, 0);
+    [fastestIndex, state.selectedRouteIndex].forEach(requiredIndex => {
+      if (!visible.includes(requiredIndex)) visible[visible.length - 1] = requiredIndex;
+    });
+    return [...new Set(visible)].sort((a, b) => a - b);
+  }
+
   function renderRouteOptions() {
     el.routeList.innerHTML = '';
-    el.routeCount.textContent = state.routes.length + ' option' + (state.routes.length === 1 ? '' : 's');
+    const received = state.routesReceivedCount ?? state.routes.length;
+    el.routeCount.textContent = `${state.routes.length} distinct · ${received} received`;
     el.routeBox.style.display = state.routes.length ? 'flex' : 'none';
+    const visibleIndexes = getVisibleRouteIndexes();
+    const fastestIndex = state.routes.reduce((best, route, i, arr) => route.durationMin < arr[best].durationMin ? i : best, 0);
+    const distanceValues = state.routes.map(r => r.distanceKm);
+    const timeValues = state.routes.map(r => r.durationMin);
+    const distanceRange = Math.max(1e-9, Math.max(...distanceValues) - Math.min(...distanceValues));
+    const timeRange = Math.max(1e-9, Math.max(...timeValues) - Math.min(...timeValues));
+    const bestBalanceIndex = state.routes.reduce((best, route, i) => {
+      const score = (route.distanceKm - Math.min(...distanceValues)) / distanceRange +
+        (route.durationMin - Math.min(...timeValues)) / timeRange;
+      const bestRoute = state.routes[best];
+      const bestScore = (bestRoute.distanceKm - Math.min(...distanceValues)) / distanceRange +
+        (bestRoute.durationMin - Math.min(...timeValues)) / timeRange;
+      return score < bestScore ? i : best;
+    }, 0);
 
-    state.routes.forEach((rt, idx) => {
-      const shortestBadge = idx === 0 ? '<span class="route-badge-shortest">Shortest</span>' : '';
+    visibleIndexes.forEach(idx => {
+      const rt = state.routes[idx];
+      const badges = [
+        idx === 0 ? '<span class="route-badge-shortest">Shortest</span>' : '',
+        idx === fastestIndex ? '<span class="route-badge-shortest">Fastest</span>' : '',
+        idx === bestBalanceIndex && idx !== fastestIndex && idx !== 0 ? '<span class="route-badge-shortest">Best Balance</span>' : ''
+      ].filter(Boolean).join(' ');
       const card = document.createElement('div');
       card.className = 'route-option-card' + (idx === state.selectedRouteIndex ? ' selected' : '');
       card.innerHTML = `
         <div class="route-opt-left">
-          <div class="route-opt-title">Option ${idx + 1} · ${rt.distanceKm.toFixed(1)} km ${shortestBadge}</div>
+          <div class="route-opt-title">Option ${idx + 1} · ${rt.distanceKm.toFixed(1)} km ${badges}</div>
           <div class="route-opt-meta-sub">Estimated travel time: ~${rt.durationMin} mins</div>
         </div>
         <div class="route-opt-right">
@@ -1516,7 +1587,17 @@
       card.onclick = () => selectRoute(idx);
       el.routeList.appendChild(card);
     });
+
+    const canExpand = state.routes.length > 5;
+    el.routeExpandBtn.style.display = canExpand ? 'block' : 'none';
+    el.routeExpandBtn.textContent = state.routeListExpanded ? 'Show fewer routes' : `Show all ${state.routes.length} distinct routes`;
+    el.routeExpandBtn.setAttribute('aria-expanded', String(state.routeListExpanded));
   }
+
+  el.routeExpandBtn.onclick = () => {
+    state.routeListExpanded = !state.routeListExpanded;
+    renderRouteOptions();
+  };
 
   function makeSvgIcon(label, bg) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><circle cx="13" cy="13" r="11" fill="${bg}" stroke="#fff" stroke-width="2"/><text x="13" y="17" font-size="11" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle" fill="#fff">${label}</text></svg>`;
@@ -1528,7 +1609,7 @@
     const rt = state.routes[idx];
     if (!rt) return;
 
-    Array.from(el.routeList.children).forEach((c, i) => c.classList.toggle('selected', i === idx));
+    renderRouteOptions();
 
     el.resultCard.style.display = 'block';
     $('total-fare').textContent = rm(rt.fare.customerTotal);
