@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.0.4">
+<meta name="application-version" content="7.0.5">
 <meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance.">
-<title>Rideshare MY Personal Edition v7.0.4</title>
+<title>Rideshare MY Personal Edition v7.0.5</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -658,7 +658,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v7.0.4 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">PERSONAL EDITION v7.0.5 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -736,8 +736,7 @@
         <div class="detail-row total-bold"><span>Exact transport fare</span><span id="calc-transport-fare" style="color:var(--primary-light)">RM 0.00</span></div>
         <div class="detail-row"><span>Rounded customer quotation</span><span id="calc-customer-total">RM 0.00</span></div>
         <div class="detail-row"><span>Admin commission</span><span id="calc-deduction">RM 0.00</span></div>
-        <div class="detail-row"><span>Driver fare earnings (exact)</span><span id="driver-fare-net">RM 0.00</span></div>
-        <div class="detail-row driver-net-highlight"><span>Driver net collection (less comm.)</span><span id="driver-net-fare">RM 0.00</span></div>
+        <div class="detail-row driver-net-highlight"><span>Driver net collection (after commission)</span><span id="driver-net-fare">RM 0.00</span></div>
         <p class="detail-note" id="fare-policy-note"></p>
       </details>
 
@@ -1431,9 +1430,8 @@
     const maxDeductionByExactFare = Math.max(0, transportFare - GUARANTEED_DRIVER_MIN_CENTS);
     const maxDeductionByCollection = Math.max(0, customerTotal - GUARANTEED_DRIVER_MIN_CENTS);
     const deduction = Math.min(requestedDeduction, maxDeductionByExactFare, maxDeductionByCollection);
-    const driverFareNet = Math.max(GUARANTEED_DRIVER_MIN_CENTS, transportFare - deduction);
     const driverGross = Math.max(GUARANTEED_DRIVER_MIN_CENTS, customerTotal - deduction);
-    return { distanceFare, hillSurcharge, urbanSurcharge, longHaul, transportFare, customerTotal, deduction, driverFareNet, driverGross };
+    return { distanceFare, hillSurcharge, urbanSurcharge, longHaul, transportFare, customerTotal, deduction, driverGross };
   }
 
   function processHereRoutes(rawRoutes, activeVias) {
@@ -1633,7 +1631,6 @@
     $('calc-transport-fare').textContent = rm(rt.fare.transportFare);
     $('calc-customer-total').textContent = rm(rt.fare.customerTotal);
     $('calc-deduction').textContent = rm(rt.fare.deduction);
-    $('driver-fare-net').textContent = rm(rt.fare.driverFareNet);
     $('driver-net-fare').textContent = rm(rt.fare.driverGross);
 
     const s = state.settings;
