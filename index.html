@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.1.0">
+<meta name="application-version" content="7.1.1">
 <meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance.">
-<title>Rideshare MY Personal Edition v7.1.0</title>
-<link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
+<title>Rideshare MY Personal Edition v7.1.1</title>
+<link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
 <style>
   :root {
     --primary:#8e24aa;
@@ -59,6 +59,20 @@
     border-radius:6px;
     pointer-events:none;
     backdrop-filter:blur(4px);
+  }
+  .map-host-badge {
+    position:absolute;
+    bottom:8px;
+    left:8px;
+    z-index:5;
+    background:rgba(255,255,255,0.88);
+    color:#3c4043;
+    font-size:9.5px;
+    font-weight:600;
+    padding:3px 7px;
+    border-radius:5px;
+    pointer-events:none;
+    box-shadow:0 1px 4px rgba(0,0,0,0.18);
   }
   #search-panel {
     flex:1;
@@ -760,20 +774,21 @@
     .share-actions {grid-template-columns:1fr}
   }
 </style>
-<script src="https://js.api.here.com/v3/3.1/mapsjs-core.js"></script>
-<script src="https://js.api.here.com/v3/3.1/mapsjs-service.js"></script>
-<script src="https://js.api.here.com/v3/3.1/mapsjs-ui.js"></script>
-<script src="https://js.api.here.com/v3/3.1/mapsjs-mapevents.js"></script>
+<script src="https://js.api.here.com/v3/3.2/mapsjs-core.js" type="text/javascript" charset="utf-8"></script>
+<script src="https://js.api.here.com/v3/3.2/mapsjs-service.js" type="text/javascript" charset="utf-8"></script>
+<script src="https://js.api.here.com/v3/3.2/mapsjs-mapevents.js" type="text/javascript" charset="utf-8"></script>
+<script src="https://js.api.here.com/v3/3.2/mapsjs-ui.js" type="text/javascript" charset="utf-8"></script>
 </head>
 <body>
 <div id="container">
   <div id="map" aria-label="Route map">
     <div class="map-hint-badge" id="map-hint-badge">Tap map to set Pickup pin</div>
+    <div class="map-host-badge" id="map-host-badge">HERE v3.2 · zulkiflyilias-tech.github.io/*</div>
   </div>
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v7.1.0 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">PERSONAL EDITION v7.1.1 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -893,7 +908,7 @@
         <input id="import-backup-file" type="file" accept=".json,application/json" style="display:none">
       </div>
       <p class="small-muted">
-        Settings and saved routes are stored locally on this device.
+        Settings and saved routes are stored locally on this device. API key referrer: <code>zulkiflyilias-tech.github.io/*</code>.
       </p>
     </details>
 
@@ -903,11 +918,13 @@
   </main>
 </div>
 
-<script>
+<script type="text/javascript">
 (() => {
   'use strict';
 
+  // Ensure HERE platform Access Manager restricts this key to: zulkiflyilias-tech.github.io/*
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
+  const EXPECTED_HOST = 'zulkiflyilias-tech.github.io';
 
   // All monetary values are stored and calculated as integer sen (cents).
   const GUARANTEED_DRIVER_MIN_CENTS = 800;
@@ -1132,7 +1149,8 @@
     routeExpandBtn: $('route-expand-btn'),
     resultCard: $('result-card'),
     quickBar: $('quick-bar'),
-    mapHintBadge: $('map-hint-badge')
+    mapHintBadge: $('map-hint-badge'),
+    mapHostBadge: $('map-host-badge')
   };
 
   function rm(cents) { return 'RM ' + (Math.round(Number(cents || 0)) / 100).toFixed(2); }
@@ -1170,14 +1188,15 @@
     return Math.round(km) + ' km';
   }
 
-  // Highlight matching typed words in purple bold (Google Maps style)
+  // Entity-safe highlighting: match on raw string first, then escape segments individually
   function highlightMatch(text, query) {
-    const safeText = escHtml(text);
+    const raw = String(text || '');
     const tokens = String(query || '').trim().split(/\s+/).filter(t => t.length >= 2);
-    if (!tokens.length) return safeText;
+    if (!tokens.length) return escHtml(raw);
     const escapedTokens = tokens.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const regex = new RegExp(`(${escapedTokens.join('|')})`, 'gi');
-    return safeText.replace(regex, '<mark>$1</mark>');
+    const parts = raw.split(regex);
+    return parts.map((part, idx) => (idx % 2 === 1 ? `<mark>${escHtml(part)}</mark>` : escHtml(part))).join('');
   }
 
   function getCategoryIcon(cat, sourceType) {
@@ -1375,26 +1394,60 @@
     });
   }
 
-  let map, mapGroup;
+  // Host referrer indicator & silent initial GPS proximity calibration
+  function updateHostBadge() {
+    if (!el.mapHostBadge) return;
+    const host = window.location.hostname || 'local';
+    const matched = host === EXPECTED_HOST || host.endsWith('.' + EXPECTED_HOST);
+    el.mapHostBadge.textContent = matched
+      ? `🔒 HERE v3.2 · ${EXPECTED_HOST}/*`
+      : `HERE v3.2 · ${host} (restrict: ${EXPECTED_HOST}/*)`;
+  }
+
+  function warmUpUserGeoSilently() {
+    if (!navigator.geolocation || !navigator.permissions?.query) return;
+    navigator.permissions.query({ name: 'geolocation' }).then(status => {
+      if (status.state === 'granted') {
+        navigator.geolocation.getCurrentPosition(
+          pos => { state.userGeo = { lat: pos.coords.latitude, lng: pos.coords.longitude }; },
+          () => {},
+          { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+        );
+      }
+    }).catch(() => {});
+  }
+
+  let map, mapGroup, mapUi, activeInfoBubble;
   try {
     const platform = new H.service.Platform({ apikey: HERE_API_KEY });
     const layers = platform.createDefaultLayers();
     map = new H.Map($('map'), layers.vector.normal.map, {
-      center: { lat: 3.139, lng: 101.6869 },
+      center: { lat: 3.1390, lng: 101.6869 },
       zoom: 11,
       pixelRatio: window.devicePixelRatio || 1
     });
     new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
-    H.ui.UI.createDefault(map, layers);
+    mapUi = H.ui.UI.createDefault(map, layers);
     mapGroup = new H.map.Group();
     map.addObject(mapGroup);
     map.addEventListener('tap', evt => {
+      if (evt.target && evt.target !== map) return;
       const coord = map.screenToGeo(evt.currentPointer.viewportX, evt.currentPointer.viewportY);
       reverseGeocode(coord.lat, coord.lng, state.activeField === 'dropoff' ? 'dropoff' : 'pickup');
     });
     window.addEventListener('resize', () => map.getViewPort().resize());
   } catch (e) {
     console.warn('Map init warning:', e);
+  }
+
+  function showMarkerBubble(coord, htmlContent) {
+    if (!mapUi) return;
+    if (activeInfoBubble) {
+      try { mapUi.removeBubble(activeInfoBubble); } catch {}
+      activeInfoBubble = null;
+    }
+    activeInfoBubble = new H.ui.InfoBubble(coord, { content: htmlContent });
+    mapUi.addBubble(activeInfoBubble);
   }
 
   function showError(msg) {
@@ -1473,6 +1526,14 @@
   // Determine reference point for distance badge (Pickup -> User GPS -> Klang Valley)
   function getReferenceCoord(fieldRole) {
     if (fieldRole === 'dropoff' && state.pickup) return { lat: state.pickup.lat, lng: state.pickup.lng };
+    if (fieldRole === 'via') {
+      const confirmedVias = state.vias.filter(v => v.lat != null && v.lng != null);
+      if (confirmedVias.length) {
+        const lastVia = confirmedVias[confirmedVias.length - 1];
+        return { lat: lastVia.lat, lng: lastVia.lng };
+      }
+      if (state.pickup) return { lat: state.pickup.lat, lng: state.pickup.lng };
+    }
     if (state.userGeo) return state.userGeo;
     if (state.pickup) return { lat: state.pickup.lat, lng: state.pickup.lng };
     return { lat: 3.139, lng: 101.6869 };
@@ -1486,7 +1547,7 @@
 
     const historyItems = getHistoryPlaces(qLower);
 
-    // If input is empty on focus, show Recent/Pinned places + Top Quick Hubs (Zero-query UX)
+    // Zero-query UX: show Recent/Pinned places + Top Quick Hubs on focus
     if (!qLower) {
       const topHubs = MY_QUICK_PLACES.slice(0, 5).map(p => ({ ...p, sourceType: 'curated' }));
       const combinedZero = [...historyItems];
@@ -1564,7 +1625,6 @@
     const addUnique = item => {
       const titleKey = item.title.toLowerCase().trim();
       const duplicateTitle = merged.some(m => m.title.toLowerCase().trim() === titleKey);
-      // Also avoid exact coordinate duplicates (< 40m apart with similar prefix)
       const duplicateCoord = seenCoords.some(c =>
         haversineKm(c.lat, c.lng, item.lat, item.lng) < 0.04 &&
         c.prefix === titleKey.slice(0, 8)
@@ -1923,7 +1983,8 @@
     const combinedNames = [pickupTitle, ...viaTitles, dropoffTitle].join(' ');
     const isHill = /genting|cameron|fraser/i.test(combinedNames);
     const hillSurcharge = isHill ? s.hillSurcharge : 0;
-    const isUrban = /klcc|kl sentral|mid valley|klia/i.test(combinedNames);
+    // Includes sub-pill entrances such as NU Sentral & The Gardens Mall
+    const isUrban = /klcc|kl sentral|nu sentral|mid valley|the gardens|klia/i.test(combinedNames);
     const urbanSurcharge = isUrban ? s.urbanSurcharge : 0;
     const longHaul = s.longHaulTriggerKm > 0 && safeDistanceKm >= s.longHaulTriggerKm
       ? Math.min(s.longHaulCap, Math.round(distanceFare * (s.longHaulPercent / 100))) : 0;
@@ -2142,17 +2203,27 @@
 
     if (map && mapGroup && rt.points.length > 1) {
       mapGroup.removeAll();
+      if (activeInfoBubble && mapUi) {
+        try { mapUi.removeBubble(activeInfoBubble); } catch {}
+        activeInfoBubble = null;
+      }
       const line = new H.geo.LineString();
       rt.points.forEach(p => line.pushLatLngAlt(p.lat, p.lng, 0));
       mapGroup.addObject(new H.map.Polyline(line, { style: { lineWidth: 5, strokeColor: '#8e24aa' } }));
       if (state.pickup) {
-        mapGroup.addObject(new H.map.Marker({ lat: state.pickup.lat, lng: state.pickup.lng }, { icon: makeSvgIcon('A', '#2e7d32') }));
+        const pMarker = new H.map.Marker({ lat: state.pickup.lat, lng: state.pickup.lng }, { icon: makeSvgIcon('A', '#2e7d32') });
+        pMarker.addEventListener('tap', () => showMarkerBubble({ lat: state.pickup.lat, lng: state.pickup.lng }, `<div style="padding:4px 6px;font-size:12px;"><b>Pickup:</b> ${escHtml(state.pickup.title)}</div>`));
+        mapGroup.addObject(pMarker);
       }
       state.vias.filter(v => v.lat != null && v.lng != null).forEach((v, i) => {
-        mapGroup.addObject(new H.map.Marker({ lat: v.lat, lng: v.lng }, { icon: makeSvgIcon(String(i + 1), '#f57c00') }));
+        const vMarker = new H.map.Marker({ lat: v.lat, lng: v.lng }, { icon: makeSvgIcon(String(i + 1), '#f57c00') });
+        vMarker.addEventListener('tap', () => showMarkerBubble({ lat: v.lat, lng: v.lng }, `<div style="padding:4px 6px;font-size:12px;"><b>Stop ${i + 1}:</b> ${escHtml(v.title)}</div>`));
+        mapGroup.addObject(vMarker);
       });
       if (state.dropoff) {
-        mapGroup.addObject(new H.map.Marker({ lat: state.dropoff.lat, lng: state.dropoff.lng }, { icon: makeSvgIcon('B', '#c62828') }));
+        const dMarker = new H.map.Marker({ lat: state.dropoff.lat, lng: state.dropoff.lng }, { icon: makeSvgIcon('B', '#c62828') });
+        dMarker.addEventListener('tap', () => showMarkerBubble({ lat: state.dropoff.lat, lng: state.dropoff.lng }, `<div style="padding:4px 6px;font-size:12px;"><b>Drop-off:</b> ${escHtml(state.dropoff.title)}</div>`));
+        mapGroup.addObject(dMarker);
       }
       const bbox = mapGroup.getBoundingBox();
       if (bbox) map.getViewModel().setLookAtData({ bounds: bbox, padding: { top: 24, right: 24, bottom: 24, left: 24 } });
@@ -2205,7 +2276,14 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
     const label = $('pin-label-input').value.trim();
     const saved = loadSavedRoutes();
     const validVias = state.vias.filter(v => v.lat != null && v.lng != null).map(v => ({ title: v.title, lat: v.lat, lng: v.lng }));
-    saved.pinned = [{ label, pickup: state.pickup, dropoff: state.dropoff, vias: validVias }, ...(saved.pinned || [])].slice(0, MAX_PINNED_ROUTES);
+    const isSameTrip = p =>
+      p.pickup?.title === state.pickup.title &&
+      p.dropoff?.title === state.dropoff.title &&
+      JSON.stringify(p.vias || []) === JSON.stringify(validVias);
+    saved.pinned = [
+      { label, pickup: state.pickup, dropoff: state.dropoff, vias: validVias },
+      ...(saved.pinned || []).filter(p => !isSameTrip(p))
+    ].slice(0, MAX_PINNED_ROUTES);
     saveSavedRoutes(saved);
     $('pin-inline-bar').style.display = 'none';
   };
@@ -2314,7 +2392,7 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
       check('Unsupported rounding unit falls back', [1, 10, 50, 100].includes(cleaned.roundingUnit));
 
       state.settings = sanitizeSettings({
-        ...DEFAULT_SETTINGS, ratePerKm: 200, minimumFare: 800, urbanSurcharge: 0,
+        ...DEFAULT_SETTINGS, ratePerKm: 200, minimumFare: 800, urbanSurcharge: 300,
         hillSurcharge: 0, longHaulTriggerKm: 0, longHaulPercent: 50,
         longHaulCap: 99900, adminPercent: 150, adminMinimum: 0, roundingUnit: 10,
         moneyUnit: 'cents'
@@ -2326,6 +2404,10 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
       const belowThreshold = calcFare(4, 'A', 'B');
       check('Admin commission is zero below 1000 cents', belowThreshold.deduction === 0);
       check('Fare calculations return integer cents', Object.values(fare).every(Number.isInteger));
+      const nuSentralFare = calcFare(10, 'Kapar Town', 'NU Sentral Shopping Centre, Brickfields, KL');
+      check('NU Sentral sub-pill applies urban surcharge', nuSentralFare.urbanSurcharge === 300);
+      const safeHighlight = highlightMatch('Landmark & Mall', 'amp');
+      check('Highlight does not match HTML entities', safeHighlight === 'Landmark &amp; Mall');
     } catch (err) {
       results.push({ name: 'Regression harness exception: ' + (err?.message || 'unknown error'), passed: false });
     } finally {
@@ -2340,6 +2422,8 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
     }
   }
 
+  updateHostBadge();
+  warmUpUserGeoSilently();
   runRegressionChecks();
   populateSettingsForm();
   renderQuickBar();
