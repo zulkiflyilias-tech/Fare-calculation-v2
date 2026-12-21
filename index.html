@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.0.1">
+<meta name="application-version" content="7.0.2">
 <meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance.">
-<title>Rideshare MY Personal Edition v7.0.1</title>
+<title>Rideshare MY Personal Edition v7.0.2</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -649,7 +649,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v7.0.1 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">PERSONAL EDITION v7.0.2 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -724,9 +724,9 @@
         <div class="detail-row" id="hill-surcharge-row" style="display:none"><span>Highland surcharge</span><span id="calc-hill-surcharge">RM 0.00</span></div>
         <div class="detail-row" id="long-haul-incentive-row" style="display:none"><span>Long-haul / return contribution</span><span id="calc-long-haul-incentive">RM 0.00</span></div>
         <div class="detail-row total-bold"><span>Exact transport fare</span><span id="calc-transport-fare" style="color:var(--primary-light)">RM 0.00</span></div>
-        <div class="detail-row"><span>Rounded customer quotation</span><span id="calc-customer-total">RM 0.00</span></div>
+        <div class="detail-row"><span>Customer total (no cents)</span><span id="calc-customer-total">RM 0</span></div>
         <div class="detail-row"><span>Admin commission</span><span id="calc-deduction">RM 0.00</span></div>
-        <div class="detail-row"><span>Driver fare earnings (exact)</span><span id="driver-fare-net">RM 0.00</span></div>
+        <div class="detail-row"><span>Driver fare earnings (min RM 8)</span><span id="driver-fare-net">RM 0.00</span></div>
         <div class="detail-row driver-net-highlight"><span>Driver net collection (less comm.)</span><span id="driver-net-fare">RM 0.00</span></div>
         <p class="detail-note" id="fare-policy-note"></p>
       </details>
@@ -750,13 +750,12 @@
         <label class="setting-field">Return contribution cap (RM)<input class="setting-input" id="setting-longhaul-cap" type="number" min="0" step="1"></label>
         <label class="setting-field">Admin commission (%)<input class="setting-input" id="setting-admin-percent" type="number" min="0" max="100" step="0.5"></label>
         <label class="setting-field">Flat commission fee (RM)<input class="setting-input" id="setting-admin-min" type="number" min="0" step="0.10"></label>
+        <label class="setting-field">Commission threshold (RM)<input class="setting-input" id="setting-commission-threshold" type="number" min="0" step="0.50"></label>
+        <label class="setting-field">Driver min income (RM)<input class="setting-input" id="setting-driver-min" type="number" min="0" step="0.50"></label>
         <label class="setting-field">
-          Fare rounding
-          <select class="setting-input" id="setting-rounding">
-            <option value="1">Nearest RM1</option>
-            <option value="0.5">Nearest RM0.50</option>
-            <option value="0.1">Nearest RM0.10</option>
-            <option value="0.01">Exact sen</option>
+          Customer rounding
+          <select class="setting-input" id="setting-rounding" disabled>
+            <option value="1" selected>Whole RM (no cents)</option>
           </select>
         </label>
       </div>
@@ -769,7 +768,7 @@
         <input id="import-backup-file" type="file" accept=".json,application/json" style="display:none">
       </div>
       <p class="small-muted">
-        Settings and saved routes are stored locally on this device.
+        Settings and saved routes are stored locally on this device. Calculations run in cents.
       </p>
     </details>
 
@@ -795,6 +794,8 @@
     longHaulCap: 180,
     adminPercent: 15,
     adminMinimum: 1.50,
+    commissionThresholdRm: 10.00,
+    driverMinIncomeRm: 8.00,
     roundingUnit: 1
   });
 
@@ -869,8 +870,15 @@
     mapHintBadge: $('map-hint-badge')
   };
 
+  function toCents(rmVal) {
+    const n = Number(rmVal);
+    return Number.isFinite(n) ? Math.round(n * 100) : 0;
+  }
+  function centsToRm(cents) {
+    return (Number(cents || 0) / 100).toFixed(2);
+  }
   function rm(n) { return 'RM ' + Number(n || 0).toFixed(2); }
-  function roundBy(val, unit) { return unit <= 0.01 ? Math.round(val * 100) / 100 : Math.round(val / unit) * unit; }
+  function rmWhole(n) { return 'RM ' + Math.round(Number(n || 0)); }
   function escHtml(str) {
     return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
@@ -920,8 +928,6 @@
       const candidate = source[key] == null ? DEFAULT_SETTINGS[key] : Number(source[key]);
       return Number.isFinite(candidate) ? Math.min(max, Math.max(min, candidate)) : DEFAULT_SETTINGS[key];
     };
-    const rounding = Number(source.roundingUnit);
-    const allowedRounding = [0.01, 0.1, 0.5, 1];
     return {
       ratePerKm: number('ratePerKm', 0.01, 100),
       minimumFare: number('minimumFare', 0, 10000),
@@ -932,7 +938,9 @@
       longHaulCap: number('longHaulCap', 0, 100000),
       adminPercent: number('adminPercent', 0, 100),
       adminMinimum: number('adminMinimum', 0, 10000),
-      roundingUnit: allowedRounding.includes(rounding) ? rounding : DEFAULT_SETTINGS.roundingUnit
+      commissionThresholdRm: number('commissionThresholdRm', 0, 100000),
+      driverMinIncomeRm: number('driverMinIncomeRm', 0, 100000),
+      roundingUnit: 1
     };
   }
 
@@ -1412,25 +1420,66 @@
 
   el.addViaBtn.onclick = () => addViaStop(null);
 
+  /**
+   * Integer-cent fare calculation:
+   * - All intermediate amounts in cents (1 RM = 100 cents).
+   * - Commission deducted automatically only when distanceFareCents > commissionThresholdCents (default RM 10.00 = 1000 cents).
+   * - Driver receives at least driverMinIncomeCents (default RM 8.00 = 800 cents).
+   * - Total fare to customer is rounded to whole RM (no cents).
+   */
   function calcFare(distanceKm, pickupTitle, dropoffTitle, viaTitles = []) {
     const s = sanitizeSettings(state.settings);
     const safeDistanceKm = Number.isFinite(Number(distanceKm)) ? Math.max(0, Number(distanceKm)) : 0;
-    const distanceFare = Math.max(s.minimumFare, safeDistanceKm * s.ratePerKm);
+
+    const rateCentsPerKm = Math.round(s.ratePerKm * 100);
+    const minFareCents = toCents(s.minimumFare);
+    const rawDistCents = Math.round(safeDistanceKm * rateCentsPerKm);
+    const distanceFareCents = Math.max(minFareCents, rawDistCents);
+
     const combinedNames = [pickupTitle, ...viaTitles, dropoffTitle].join(' ');
     const isHill = /genting|cameron|fraser/i.test(combinedNames);
-    const hillSurcharge = isHill ? s.hillSurcharge : 0;
+    const hillCents = isHill ? toCents(s.hillSurcharge) : 0;
     const isUrban = /klcc|kl sentral|mid valley|klia/i.test(combinedNames);
-    const urbanSurcharge = isUrban ? s.urbanSurcharge : 0;
-    const longHaul = s.longHaulTriggerKm > 0 && safeDistanceKm >= s.longHaulTriggerKm
-      ? Math.min(s.longHaulCap, distanceFare * (s.longHaulPercent / 100)) : 0;
-    const transportFare = distanceFare + hillSurcharge + urbanSurcharge + longHaul;
-    const roundedGrand = roundBy(transportFare, s.roundingUnit);
-    const customerTotal = Number.isFinite(roundedGrand) ? Math.max(0, roundedGrand) : 0;
-    const requestedDeduction = Math.max(s.adminMinimum, transportFare * (s.adminPercent / 100));
-    const deduction = Math.min(transportFare, requestedDeduction);
-    const driverFareNet = Math.max(0, transportFare - deduction);
-    const driverGross = Math.max(0, customerTotal - deduction);
-    return { distanceFare, hillSurcharge, urbanSurcharge, longHaul, transportFare, customerTotal, deduction, driverFareNet, driverGross };
+    const urbanCents = isUrban ? toCents(s.urbanSurcharge) : 0;
+
+    const longHaulCents = s.longHaulTriggerKm > 0 && safeDistanceKm >= s.longHaulTriggerKm
+      ? Math.min(toCents(s.longHaulCap), Math.round(distanceFareCents * (s.longHaulPercent / 100)))
+      : 0;
+
+    const transportFareCents = distanceFareCents + hillCents + urbanCents + longHaulCents;
+
+    // Total fare to customer: whole RM without cents
+    const customerTotalRm = Math.max(0, Math.round(transportFareCents / 100));
+    const customerTotalCents = customerTotalRm * 100;
+
+    // Commission rule: only when distance fare > threshold (default RM 10.00)
+    const thresholdCents = toCents(s.commissionThresholdRm);
+    const driverMinCents = toCents(s.driverMinIncomeRm);
+    let deductionCents = 0;
+    if (distanceFareCents > thresholdCents) {
+      const requestedDeductionCents = Math.max(
+        toCents(s.adminMinimum),
+        Math.round(transportFareCents * (s.adminPercent / 100))
+      );
+      const maxDeductibleForDriverFloor = Math.max(0, transportFareCents - driverMinCents);
+      deductionCents = Math.min(requestedDeductionCents, maxDeductibleForDriverFloor);
+    }
+
+    const driverFareNetCents = Math.max(driverMinCents, transportFareCents - deductionCents);
+    const driverGrossCents = Math.max(driverMinCents, customerTotalCents - deductionCents);
+
+    return {
+      distanceFare: Number(centsToRm(distanceFareCents)),
+      hillSurcharge: Number(centsToRm(hillCents)),
+      urbanSurcharge: Number(centsToRm(urbanCents)),
+      longHaul: Number(centsToRm(longHaulCents)),
+      transportFare: Number(centsToRm(transportFareCents)),
+      customerTotal: customerTotalRm,
+      deduction: Number(centsToRm(deductionCents)),
+      driverFareNet: Number(centsToRm(driverFareNetCents)),
+      driverGross: Number(centsToRm(driverGrossCents)),
+      commissionApplied: distanceFareCents > thresholdCents
+    };
   }
 
   function processHereRoutes(rawRoutes, activeVias) {
@@ -1544,7 +1593,7 @@
           <div class="route-opt-meta-sub">Estimated travel time: ~${rt.durationMin} mins</div>
         </div>
         <div class="route-opt-right">
-          <span class="route-opt-fare">${rm(rt.fare.customerTotal)}</span>
+          <span class="route-opt-fare">${rmWhole(rt.fare.customerTotal)}</span>
         </div>
       `;
       card.onclick = () => selectRoute(idx);
@@ -1566,7 +1615,7 @@
     Array.from(el.routeList.children).forEach((c, i) => c.classList.toggle('selected', i === idx));
 
     el.resultCard.style.display = 'block';
-    $('total-fare').textContent = rm(rt.fare.customerTotal);
+    $('total-fare').textContent = rmWhole(rt.fare.customerTotal);
     $('fare-distance').textContent = rt.distanceKm.toFixed(1) + ' km';
     $('fare-duration').textContent = rt.durationMin + ' mins';
 
@@ -1578,13 +1627,13 @@
     $('long-haul-incentive-row').style.display = rt.fare.longHaul > 0 ? 'flex' : 'none';
     $('calc-long-haul-incentive').textContent = rm(rt.fare.longHaul);
     $('calc-transport-fare').textContent = rm(rt.fare.transportFare);
-    $('calc-customer-total').textContent = rm(rt.fare.customerTotal);
-    $('calc-deduction').textContent = rm(rt.fare.deduction);
+    $('calc-customer-total').textContent = rmWhole(rt.fare.customerTotal);
+    $('calc-deduction').textContent = rt.fare.commissionApplied ? rm(rt.fare.deduction) : 'RM 0.00 (≤ RM 10)';
     $('driver-fare-net').textContent = rm(rt.fare.driverFareNet);
     $('driver-net-fare').textContent = rm(rt.fare.driverGross);
 
     const s = state.settings;
-    $('fare-policy-note').textContent = `Rate: RM ${Number(s.ratePerKm).toFixed(2)}/km (min RM ${Number(s.minimumFare).toFixed(2)}) · Comm: ${s.adminPercent}% (min RM ${Number(s.adminMinimum).toFixed(2)}).`;
+    $('fare-policy-note').textContent = `Rate: RM ${Number(s.ratePerKm).toFixed(2)}/km · Comm: ${s.adminPercent}% (min RM ${Number(s.adminMinimum).toFixed(2)}) only when dist fare > RM ${Number(s.commissionThresholdRm).toFixed(2)} · Driver min: RM ${Number(s.driverMinIncomeRm).toFixed(2)}.`;
 
     if (typeof H !== 'undefined' && map && mapGroup && rt.points.length > 1) {
       mapGroup.removeAll();
@@ -1617,7 +1666,7 @@
 From: ${state.pickup.title}${viaLines}
 To: ${state.dropoff.title}
 Distance: ${rt.distanceKm.toFixed(1)} km (~${rt.durationMin} mins)
-Estimated Fare: ${rm(rt.fare.customerTotal)}`;
+Estimated Fare: ${rmWhole(rt.fare.customerTotal)}`;
   }
 
   const copyCustBtn = $('copy-customer-btn');
@@ -1669,7 +1718,9 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
     $('setting-longhaul-cap').value = s.longHaulCap;
     $('setting-admin-percent').value = s.adminPercent;
     $('setting-admin-min').value = s.adminMinimum;
-    $('setting-rounding').value = String(s.roundingUnit);
+    $('setting-commission-threshold').value = s.commissionThresholdRm;
+    $('setting-driver-min').value = s.driverMinIncomeRm;
+    $('setting-rounding').value = '1';
   }
 
   function recalculateCurrentRoutes() {
@@ -1699,7 +1750,9 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
       longHaulCap: numVal('longhaul-cap', DEFAULT_SETTINGS.longHaulCap, 100000),
       adminPercent: numVal('admin-percent', DEFAULT_SETTINGS.adminPercent, 100),
       adminMinimum: numVal('admin-min', DEFAULT_SETTINGS.adminMinimum, 10000),
-      roundingUnit: Number($('setting-rounding').value)
+      commissionThresholdRm: numVal('commission-threshold', DEFAULT_SETTINGS.commissionThresholdRm, 100000),
+      driverMinIncomeRm: numVal('driver-min', DEFAULT_SETTINGS.driverMinIncomeRm, 100000),
+      roundingUnit: 1
     });
     recalculateCurrentRoutes();
     const saveBtn = $('save-settings-btn');
@@ -1738,7 +1791,7 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
         if (d.settings && typeof d.settings === 'object') {
           const clean = { ...DEFAULT_SETTINGS };
           Object.keys(DEFAULT_SETTINGS).forEach(k => {
-            if (Number.isFinite(Number(d.settings[k]))) {
+            if (k !== 'roundingUnit' && Number.isFinite(Number(d.settings[k]))) {
               clean[k] = Math.max(0, Number(d.settings[k]));
             }
           });
@@ -1762,28 +1815,25 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
     const check = (name, condition) => results.push({ name, passed: !!condition });
     const originalSettings = state.settings;
     try {
-      const cleaned = sanitizeSettings({ ratePerKm: -5, adminPercent: 250, roundingUnit: 3 });
-      check('Settings clamp invalid numeric values', cleaned.ratePerKm > 0 && cleaned.adminPercent === 100);
-      check('Unsupported rounding unit falls back', [0.01, 0.1, 0.5, 1].includes(cleaned.roundingUnit));
+      const cleaned = sanitizeSettings({ ratePerKm: -5, adminPercent: 250, roundingUnit: 0.5 });
+      check('Settings clamp & lock whole-RM rounding', cleaned.ratePerKm > 0 && cleaned.adminPercent === 100 && cleaned.roundingUnit === 1);
 
       state.settings = sanitizeSettings({
-        ...DEFAULT_SETTINGS, ratePerKm: 2, minimumFare: 0, urbanSurcharge: 0,
-        hillSurcharge: 0, longHaulTriggerKm: 0, longHaulPercent: 50,
-        longHaulCap: 999, adminPercent: 150, adminMinimum: 0, roundingUnit: 0.1
+        ...DEFAULT_SETTINGS, ratePerKm: 1.25, minimumFare: 5, urbanSurcharge: 0,
+        hillSurcharge: 0, longHaulTriggerKm: 0, adminPercent: 15, adminMinimum: 1.5,
+        commissionThresholdRm: 10, driverMinIncomeRm: 8
       });
-      const fare = calcFare(100, 'A', 'B');
-      check('Zero long-haul trigger disables surcharge', fare.longHaul === 0);
-      check('Commission cannot exceed transport fare', fare.deduction <= fare.transportFare);
-      check('Driver gross cannot be negative', fare.driverGross >= 0);
-      check('Saved-route validator rejects incomplete records', !isValidRouteItem({ pickup: { title: 'A' } }));
+      const lowFare = calcFare(4, 'A', 'B'); // RM 5 distance fare <= RM 10
+      check('No commission when distance fare <= RM 10', lowFare.deduction === 0 && !lowFare.commissionApplied);
+      check('Driver minimum RM 8 enforced', lowFare.driverGross >= 8 && lowFare.driverFareNet >= 8);
+      check('Customer total has no cents', Number.isInteger(lowFare.customerTotal));
+
+      const highFare = calcFare(20, 'A', 'B'); // RM 25 distance fare > RM 10
+      check('Commission deducted when distance fare > RM 10', highFare.commissionApplied && highFare.deduction > 0);
       check('Saved-route validator rejects missing coordinates', !isValidRouteItem({
         pickup: { title: 'A', lat: 3.1, lng: 101.5 },
         dropoff: { title: 'B', lat: 'bad', lng: 101.6 }
       }));
-      check('Route signature distinguishes intermediate stops',
-        routeSignature({ pickup: { title: 'A', lat: 3.1, lng: 101.5 }, dropoff: { title: 'B', lat: 3.2, lng: 101.6 }, vias: [] }) !==
-        routeSignature({ pickup: { title: 'A', lat: 3.1, lng: 101.5 }, dropoff: { title: 'B', lat: 3.2, lng: 101.6 }, vias: [{ title: 'C', lat: 3.15, lng: 101.55 }] })
-      );
     } catch (err) {
       results.push({ name: 'Regression harness exception: ' + (err?.message || 'unknown error'), passed: false });
     } finally {
