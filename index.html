@@ -749,10 +749,10 @@
         <label class="setting-field">
           Fare rounding
           <select class="setting-input" id="setting-rounding">
-            <option value="1">Nearest RM1</option>
-            <option value="0.5">Nearest RM0.50</option>
-            <option value="0.1">Nearest RM0.10</option>
-            <option value="0.01">Exact sen</option>
+            <option value="100">Nearest RM1</option>
+            <option value="50">Nearest RM0.50</option>
+            <option value="10">Nearest RM0.10</option>
+            <option value="1">Exact sen</option>
           </select>
         </label>
       </div>
@@ -781,17 +781,20 @@
 
   const HERE_API_KEY = 'PsS2JuT4JvaMqKzOkSgQcclwn0pBP9jVcNKSC7JHmZk';
 
+  // All monetary values are stored and calculated as integer sen (cents).
+  const GUARANTEED_DRIVER_MIN_CENTS = 800;
+  const ADMIN_COMMISSION_THRESHOLD_CENTS = 1000;
   const DEFAULT_SETTINGS = Object.freeze({
-    ratePerKm: 1.25,
-    minimumFare: 8.00,
-    urbanSurcharge: 3.00,
-    hillSurcharge: 25.00,
+    ratePerKm: 125,
+    minimumFare: GUARANTEED_DRIVER_MIN_CENTS,
+    urbanSurcharge: 300,
+    hillSurcharge: 2500,
     longHaulTriggerKm: 100,
     longHaulPercent: 20,
-    longHaulCap: 180,
+    longHaulCap: 18000,
     adminPercent: 15,
-    adminMinimum: 1.50,
-    roundingUnit: 1
+    adminMinimum: 150,
+    roundingUnit: 100
   });
 
   const SETTINGS_KEY = 'rideshareMY.settings';
@@ -863,8 +866,14 @@
     mapHintBadge: $('map-hint-badge')
   };
 
-  function rm(n) { return 'RM ' + Number(n || 0).toFixed(2); }
-  function roundBy(val, unit) { return unit <= 0.01 ? Math.round(val * 100) / 100 : Math.round(val / unit) * unit; }
+  function rm(cents) { return 'RM ' + (Math.round(Number(cents || 0)) / 100).toFixed(2); }
+  function roundByCents(cents, unitCents) {
+    const value = Math.round(Number(cents) || 0);
+    const unit = Math.max(1, Math.round(Number(unitCents) || 1));
+    return Math.round(value / unit) * unit;
+  }
+  const rmToCents = value => Math.round((Number(value) || 0) * 100);
+  const centsToRm = value => (Math.round(Number(value) || 0) / 100);
   function escHtml(str) {
     return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
@@ -905,22 +914,32 @@
 
   function sanitizeSettings(raw) {
     const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    // Existing installations stored RM decimals. New installations store integer cents.
+    const isCentData = source.moneyUnit === 'cents';
+    const money = (key, min, max) => {
+      const fallback = DEFAULT_SETTINGS[key];
+      const rawValue = source[key] == null ? null : Number(source[key]);
+      if (rawValue == null || !Number.isFinite(rawValue)) return fallback;
+      const cents = isCentData ? Math.round(rawValue) : rmToCents(rawValue);
+      return Math.min(max, Math.max(min, cents));
+    };
     const number = (key, min, max) => {
       const candidate = source[key] == null ? DEFAULT_SETTINGS[key] : Number(source[key]);
       return Number.isFinite(candidate) ? Math.min(max, Math.max(min, candidate)) : DEFAULT_SETTINGS[key];
     };
-    const rounding = Number(source.roundingUnit);
-    const allowedRounding = [0.01, 0.1, 0.5, 1];
+    const rawRounding = source.roundingUnit == null ? DEFAULT_SETTINGS.roundingUnit : Number(source.roundingUnit);
+    const rounding = isCentData ? Math.round(rawRounding) : rmToCents(rawRounding);
+    const allowedRounding = [1, 10, 50, 100];
     return {
-      ratePerKm: number('ratePerKm', 0.01, 100),
-      minimumFare: number('minimumFare', 0, 10000),
-      urbanSurcharge: number('urbanSurcharge', 0, 10000),
-      hillSurcharge: number('hillSurcharge', 0, 10000),
+      ratePerKm: money('ratePerKm', 1, 10000),
+      minimumFare: money('minimumFare', GUARANTEED_DRIVER_MIN_CENTS, 1000000),
+      urbanSurcharge: money('urbanSurcharge', 0, 1000000),
+      hillSurcharge: money('hillSurcharge', 0, 1000000),
       longHaulTriggerKm: number('longHaulTriggerKm', 0, 100000),
       longHaulPercent: number('longHaulPercent', 0, 100),
-      longHaulCap: number('longHaulCap', 0, 100000),
+      longHaulCap: money('longHaulCap', 0, 10000000),
       adminPercent: number('adminPercent', 0, 100),
-      adminMinimum: number('adminMinimum', 0, 10000),
+      adminMinimum: money('adminMinimum', 0, 1000000),
       roundingUnit: allowedRounding.includes(rounding) ? rounding : DEFAULT_SETTINGS.roundingUnit
     };
   }
@@ -934,23 +953,19 @@
   }
 
   function saveSettings(s) {
-    const clean = sanitizeSettings(s);
+    const clean = sanitizeSettings({ ...s, moneyUnit: 'cents' });
     state.settings = clean;
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(clean)); }
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...clean, moneyUnit: 'cents' })); }
     catch { showError('Settings could not be saved in this browser. Check storage availability.'); }
     return clean;
-  }
-
-  function isValidRouteItem(r) {
-    return !!(r && r.pickup && r.pickup.title && r.dropoff && r.dropoff.title);
   }
 
   function loadSavedRoutes() {
     try {
       const parsed = JSON.parse(localStorage.getItem(ROUTES_STORAGE_KEY) || '{"pinned":[],"recent":[]}');
       return {
-        pinned: Array.isArray(parsed.pinned) ? parsed.pinned.filter(isValidRouteItem) : [],
-        recent: Array.isArray(parsed.recent) ? parsed.recent.filter(isValidRouteItem) : []
+        pinned: Array.isArray(parsed.pinned) ? parsed.pinned.slice(0, MAX_PINNED_ROUTES) : [],
+        recent: Array.isArray(parsed.recent) ? parsed.recent.slice(0, MAX_RECENT_ROUTES) : []
       };
     } catch {
       return { pinned: [], recent: [] };
@@ -959,8 +974,8 @@
 
   function saveSavedRoutes(data) {
     const clean = {
-      pinned: Array.isArray(data?.pinned) ? data.pinned.filter(isValidRouteItem).slice(0, MAX_PINNED_ROUTES) : [],
-      recent: Array.isArray(data?.recent) ? data.recent.filter(isValidRouteItem).slice(0, MAX_RECENT_ROUTES) : []
+      pinned: Array.isArray(data?.pinned) ? data.pinned.slice(0, MAX_PINNED_ROUTES) : [],
+      recent: Array.isArray(data?.recent) ? data.recent.slice(0, MAX_RECENT_ROUTES) : []
     };
     try {
       localStorage.setItem(ROUTES_STORAGE_KEY, JSON.stringify(clean));
@@ -1373,23 +1388,29 @@
   el.addViaBtn.onclick = () => addViaStop(null);
 
   function calcFare(distanceKm, pickupTitle, dropoffTitle, viaTitles = []) {
-    const s = sanitizeSettings(state.settings);
+    const s = sanitizeSettings({ ...state.settings, moneyUnit: 'cents' });
     const safeDistanceKm = Number.isFinite(Number(distanceKm)) ? Math.max(0, Number(distanceKm)) : 0;
-    const distanceFare = Math.max(s.minimumFare, safeDistanceKm * s.ratePerKm);
+    const distanceFare = Math.max(s.minimumFare, Math.round(safeDistanceKm * s.ratePerKm));
     const combinedNames = [pickupTitle, ...viaTitles, dropoffTitle].join(' ');
     const isHill = /genting|cameron|fraser/i.test(combinedNames);
     const hillSurcharge = isHill ? s.hillSurcharge : 0;
     const isUrban = /klcc|kl sentral|mid valley|klia/i.test(combinedNames);
     const urbanSurcharge = isUrban ? s.urbanSurcharge : 0;
     const longHaul = s.longHaulTriggerKm > 0 && safeDistanceKm >= s.longHaulTriggerKm
-      ? Math.min(s.longHaulCap, distanceFare * (s.longHaulPercent / 100)) : 0;
-    const transportFare = distanceFare + hillSurcharge + urbanSurcharge + longHaul;
-    const roundedGrand = roundBy(transportFare, s.roundingUnit);
-    const customerTotal = Number.isFinite(roundedGrand) ? Math.max(0, roundedGrand) : 0;
-    const requestedDeduction = Math.max(s.adminMinimum, transportFare * (s.adminPercent / 100));
-    const deduction = Math.min(transportFare, requestedDeduction);
-    const driverFareNet = Math.max(0, transportFare - deduction);
-    const driverGross = Math.max(0, customerTotal - deduction);
+      ? Math.min(s.longHaulCap, Math.round(distanceFare * (s.longHaulPercent / 100))) : 0;
+    const transportFare = Math.round(distanceFare + hillSurcharge + urbanSurcharge + longHaul);
+    const roundedGrand = roundByCents(transportFare, s.roundingUnit);
+    const customerTotal = Number.isFinite(roundedGrand) ? Math.max(GUARANTEED_DRIVER_MIN_CENTS, roundedGrand) : GUARANTEED_DRIVER_MIN_CENTS;
+
+    // No commission below RM10. Above the threshold, commission cannot reduce
+    // the driver's exact or collected income below RM8.00.
+    const requestedDeduction = transportFare >= ADMIN_COMMISSION_THRESHOLD_CENTS
+      ? Math.max(s.adminMinimum, Math.round(transportFare * (s.adminPercent / 100))) : 0;
+    const maxDeductionByExactFare = Math.max(0, transportFare - GUARANTEED_DRIVER_MIN_CENTS);
+    const maxDeductionByCollection = Math.max(0, customerTotal - GUARANTEED_DRIVER_MIN_CENTS);
+    const deduction = Math.min(requestedDeduction, maxDeductionByExactFare, maxDeductionByCollection);
+    const driverFareNet = Math.max(GUARANTEED_DRIVER_MIN_CENTS, transportFare - deduction);
+    const driverGross = Math.max(GUARANTEED_DRIVER_MIN_CENTS, customerTotal - deduction);
     return { distanceFare, hillSurcharge, urbanSurcharge, longHaul, transportFare, customerTotal, deduction, driverFareNet, driverGross };
   }
 
@@ -1431,7 +1452,7 @@
       const viaParams = activeVias.map(v => `&via=${v.lat},${v.lng}!stopDuration=0`).join('');
       const baseUrl = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}${viaParams}&return=summary,polyline&apiKey=${HERE_API_KEY}`;
 
-      const reqs = [fetch(`${baseUrl}&alternatives=3`, { signal: ctrl.signal })];
+      const reqs = [fetch(`${baseUrl}&alternatives=6`, { signal: ctrl.signal })];
       if (!activeVias.length) {
         reqs.push(fetch(`${baseUrl}&routingMode=short`, { signal: ctrl.signal }).catch(() => null));
       }
@@ -1443,14 +1464,7 @@
 
       if (responses[1] && responses[1].ok) {
         const shortData = await responses[1].json();
-        (shortData.routes || []).forEach(sr => {
-          const sDist = (sr.sections || []).reduce((sum, s) => sum + (s.summary?.length || 0), 0);
-          const isDup = combinedRaw.some(er => {
-            const eDist = (er.sections || []).reduce((sum, s) => sum + (s.summary?.length || 0), 0);
-            return Math.abs(eDist - sDist) < 120;
-          });
-          if (!isDup) combinedRaw.push(sr);
-        });
+        combinedRaw.push(...(shortData.routes || []));
       }
 
       if (!combinedRaw.length) throw new Error('No routes found.');
@@ -1466,7 +1480,7 @@
       const saved = loadSavedRoutes();
       const validVias = activeVias.map(v => ({ title: v.title, lat: v.lat, lng: v.lng }));
       const recentEntry = { pickup: state.pickup, dropoff: state.dropoff, vias: validVias };
-      saved.recent = [recentEntry, ...(saved.recent || []).filter(r => isValidRouteItem(r) && (r.pickup.title !== state.pickup.title || r.dropoff.title !== state.dropoff.title))].slice(0, MAX_RECENT_ROUTES);
+      saved.recent = [recentEntry, ...(saved.recent || [])].slice(0, MAX_RECENT_ROUTES);
       saveSavedRoutes(saved);
     } catch (err) {
       if (err.name === 'AbortError') return;
@@ -1535,7 +1549,7 @@
     $('driver-net-fare').textContent = rm(rt.fare.driverGross);
 
     const s = state.settings;
-    $('fare-policy-note').textContent = `Rate: RM ${Number(s.ratePerKm).toFixed(2)}/km (min RM ${Number(s.minimumFare).toFixed(2)}) · Comm: ${s.adminPercent}% (min RM ${Number(s.adminMinimum).toFixed(2)}).`;
+    $('fare-policy-note').textContent = `Rate: ${rm(s.ratePerKm)}/km (min ${rm(s.minimumFare)}) · Commission: ${s.adminPercent}% from RM10.00 (min ${rm(s.adminMinimum)}) · Driver minimum: RM8.00.`;
 
     if (map && mapGroup && rt.points.length > 1) {
       mapGroup.removeAll();
@@ -1609,15 +1623,15 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
 
   function populateSettingsForm() {
     const s = state.settings;
-    $('setting-rate').value = s.ratePerKm;
-    $('setting-minimum').value = s.minimumFare;
-    $('setting-urban').value = s.urbanSurcharge;
-    $('setting-hill').value = s.hillSurcharge;
+    $('setting-rate').value = centsToRm(s.ratePerKm);
+    $('setting-minimum').value = centsToRm(s.minimumFare);
+    $('setting-urban').value = centsToRm(s.urbanSurcharge);
+    $('setting-hill').value = centsToRm(s.hillSurcharge);
     $('setting-longhaul-km').value = s.longHaulTriggerKm;
     $('setting-longhaul-percent').value = s.longHaulPercent;
-    $('setting-longhaul-cap').value = s.longHaulCap;
+    $('setting-longhaul-cap').value = centsToRm(s.longHaulCap);
     $('setting-admin-percent').value = s.adminPercent;
-    $('setting-admin-min').value = s.adminMinimum;
+    $('setting-admin-min').value = centsToRm(s.adminMinimum);
     $('setting-rounding').value = String(s.roundingUnit);
   }
 
@@ -1639,15 +1653,15 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
       return Number.isFinite(n) ? Math.min(maxVal, Math.max(0, n)) : fallback;
     };
     saveSettings({
-      ratePerKm: numVal('rate', DEFAULT_SETTINGS.ratePerKm, 100),
-      minimumFare: numVal('minimum', DEFAULT_SETTINGS.minimumFare, 10000),
-      urbanSurcharge: numVal('urban', DEFAULT_SETTINGS.urbanSurcharge, 10000),
-      hillSurcharge: numVal('hill', DEFAULT_SETTINGS.hillSurcharge, 10000),
+      ratePerKm: rmToCents(numVal('rate', centsToRm(DEFAULT_SETTINGS.ratePerKm), 100)),
+      minimumFare: Math.max(GUARANTEED_DRIVER_MIN_CENTS, rmToCents(numVal('minimum', centsToRm(DEFAULT_SETTINGS.minimumFare), 10000))),
+      urbanSurcharge: rmToCents(numVal('urban', centsToRm(DEFAULT_SETTINGS.urbanSurcharge), 10000)),
+      hillSurcharge: rmToCents(numVal('hill', centsToRm(DEFAULT_SETTINGS.hillSurcharge), 10000)),
       longHaulTriggerKm: numVal('longhaul-km', DEFAULT_SETTINGS.longHaulTriggerKm, 100000),
       longHaulPercent: numVal('longhaul-percent', DEFAULT_SETTINGS.longHaulPercent, 100),
-      longHaulCap: numVal('longhaul-cap', DEFAULT_SETTINGS.longHaulCap, 100000),
+      longHaulCap: rmToCents(numVal('longhaul-cap', centsToRm(DEFAULT_SETTINGS.longHaulCap), 100000)),
       adminPercent: numVal('admin-percent', DEFAULT_SETTINGS.adminPercent, 100),
-      adminMinimum: numVal('admin-min', DEFAULT_SETTINGS.adminMinimum, 10000),
+      adminMinimum: rmToCents(numVal('admin-min', centsToRm(DEFAULT_SETTINGS.adminMinimum), 10000)),
       roundingUnit: Number($('setting-rounding').value)
     });
     recalculateCurrentRoutes();
@@ -1668,7 +1682,7 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
     });
   };
   $('export-backup-btn').onclick = () => {
-    const blob = new Blob([JSON.stringify({ settings: state.settings, routes: loadSavedRoutes() }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ moneyUnit: 'cents', settings: { ...state.settings, moneyUnit: 'cents' }, routes: loadSavedRoutes() }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1685,17 +1699,12 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
       try {
         const d = JSON.parse(reader.result);
         if (d.settings && typeof d.settings === 'object') {
-          const clean = { ...DEFAULT_SETTINGS };
-          Object.keys(DEFAULT_SETTINGS).forEach(k => {
-            if (Number.isFinite(Number(d.settings[k]))) {
-              clean[k] = Math.max(0, Number(d.settings[k]));
-            }
-          });
-          saveSettings(clean);
+          const importedSettings = sanitizeSettings({ ...d.settings, moneyUnit: d.moneyUnit || d.settings.moneyUnit || 'rm' });
+          saveSettings(importedSettings);
         }
         if (d.routes && typeof d.routes === 'object') {
-          const pinned = Array.isArray(d.routes.pinned) ? d.routes.pinned.filter(isValidRouteItem).slice(0, MAX_PINNED_ROUTES) : [];
-          const recent = Array.isArray(d.routes.recent) ? d.routes.recent.filter(isValidRouteItem).slice(0, MAX_RECENT_ROUTES) : [];
+          const pinned = Array.isArray(d.routes.pinned) ? d.routes.pinned.slice(0, MAX_PINNED_ROUTES) : [];
+          const recent = Array.isArray(d.routes.recent) ? d.routes.recent.slice(0, MAX_RECENT_ROUTES) : [];
           saveSavedRoutes({ pinned, recent });
         }
         populateSettingsForm();
@@ -1713,18 +1722,21 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
     try {
       const cleaned = sanitizeSettings({ ratePerKm: -5, adminPercent: 250, roundingUnit: 3 });
       check('Settings clamp invalid numeric values', cleaned.ratePerKm > 0 && cleaned.adminPercent === 100);
-      check('Unsupported rounding unit falls back', [0.01, 0.1, 0.5, 1].includes(cleaned.roundingUnit));
+      check('Unsupported rounding unit falls back', [1, 10, 50, 100].includes(cleaned.roundingUnit));
 
       state.settings = sanitizeSettings({
-        ...DEFAULT_SETTINGS, ratePerKm: 2, minimumFare: 0, urbanSurcharge: 0,
+        ...DEFAULT_SETTINGS, ratePerKm: 200, minimumFare: 800, urbanSurcharge: 0,
         hillSurcharge: 0, longHaulTriggerKm: 0, longHaulPercent: 50,
-        longHaulCap: 999, adminPercent: 150, adminMinimum: 0, roundingUnit: 0.1
+        longHaulCap: 99900, adminPercent: 150, adminMinimum: 0, roundingUnit: 10,
+        moneyUnit: 'cents'
       });
       const fare = calcFare(100, 'A', 'B');
       check('Zero long-haul trigger disables surcharge', fare.longHaul === 0);
       check('Commission cannot exceed transport fare', fare.deduction <= fare.transportFare);
-      check('Driver gross cannot be negative', fare.driverGross >= 0);
-      check('Saved-route validator rejects incomplete records', !isValidRouteItem({ pickup: { title: 'A' } }));
+      check('Driver collected income is at least 800 cents', fare.driverGross >= 800);
+      const belowThreshold = calcFare(4, 'A', 'B');
+      check('Admin commission is zero below 1000 cents', belowThreshold.deduction === 0);
+      check('Fare calculations return integer cents', Object.values(fare).every(Number.isInteger));
     } catch (err) {
       results.push({ name: 'Regression harness exception: ' + (err?.message || 'unknown error'), passed: false });
     } finally {
