@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.0.5">
+<meta name="application-version" content="7.1.0">
 <meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance.">
-<title>Rideshare MY Personal Edition v7.0.5</title>
+<title>Rideshare MY Personal Edition v7.1.0</title>
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
   :root {
@@ -257,40 +257,155 @@
     justify-content:center;
   }
   .remove-via-btn:hover {background:#ffebee}
+
+  /* Enhanced Google Maps + GrabMaps Style Autocomplete Dropdown */
   .suggestions {
     position:absolute;
-    top:calc(100% + 2px);
+    top:calc(100% + 4px);
     left:0;
     right:0;
     background:#ffffff;
     border:1px solid #d0d0d5;
-    border-radius:8px;
-    max-height:220px;
+    border-radius:12px;
+    max-height:310px;
     overflow-y:auto;
     z-index:2000;
-    box-shadow:0 8px 24px rgba(0,0,0,0.18);
+    box-shadow:0 12px 32px rgba(0,0,0,0.22);
     display:none;
   }
   .suggestion-item {
     padding:10px 12px;
     cursor:pointer;
-    font-size:13px;
-    line-height:1.35;
     border-bottom:1px solid #f0f0f2;
     display:flex;
-    flex-direction:column;
-    gap:2px;
+    align-items:flex-start;
+    gap:10px;
+    transition:background 0.12s ease;
   }
   .suggestion-item:last-child {border-bottom:none}
   .suggestion-item:hover,
   .suggestion-item:focus,
   .suggestion-item.active-item {
-    background:#f3e5f5;
+    background:#f5effa;
     outline:none;
   }
-  .suggestion-title {font-weight:650;color:#1c1c1e}
-  .suggestion-sub {font-size:11px;color:#666}
-  .suggestion-empty {padding:10px 12px;font-size:12px;color:#666}
+  .sug-left-col {
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    width:46px;
+    flex-shrink:0;
+    padding-top:2px;
+  }
+  .sug-icon {
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    background:#f1f3f5;
+    color:#3c4043;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:13px;
+    margin-bottom:3px;
+  }
+  .sug-icon.recent {background:#e8f0fe;color:#1a73e8}
+  .sug-icon.pinned {background:#f3e5f5;color:#8e24aa}
+  .sug-icon.hub {background:#e6f4ea;color:#137333}
+  .sug-dist {
+    font-size:10px;
+    font-weight:700;
+    color:#5f6368;
+    white-space:nowrap;
+  }
+  .sug-main-col {
+    flex:1;
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+  }
+  .suggestion-title {
+    font-size:13.5px;
+    font-weight:600;
+    color:#1c1c1e;
+    line-height:1.3;
+    word-break:break-word;
+  }
+  .suggestion-title mark {
+    background:transparent;
+    color:var(--primary);
+    font-weight:800;
+    padding:0;
+  }
+  .suggestion-sub {
+    font-size:11.5px;
+    color:#5f6368;
+    line-height:1.35;
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
+    overflow:hidden;
+  }
+  .sug-cat-pill {
+    display:inline-block;
+    font-size:10px;
+    font-weight:650;
+    color:#4a148c;
+    background:#f3e5f5;
+    padding:1px 6px;
+    border-radius:4px;
+    margin-top:2px;
+    width:fit-content;
+  }
+  /* GrabMaps-style Entrance / Drop-off Sub-Pills */
+  .sug-entrances {
+    display:flex;
+    flex-wrap:wrap;
+    gap:5px;
+    margin-top:6px;
+  }
+  .sug-entrance-chip {
+    border:1px solid #d7bce2;
+    background:#faf5fc;
+    color:#4a148c;
+    border-radius:14px;
+    padding:4px 9px;
+    font-size:11px;
+    font-weight:650;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    transition:all 0.12s ease;
+  }
+  .sug-entrance-chip:hover {
+    background:#8e24aa;
+    color:#fff;
+    border-color:#8e24aa;
+  }
+  .sug-entrance-badge {
+    font-size:9.5px;
+    background:#2e7d32;
+    color:#fff;
+    padding:1px 4px;
+    border-radius:4px;
+    font-weight:700;
+  }
+  .sug-entrance-chip:hover .sug-entrance-badge {
+    background:#fff;
+    color:#2e7d32;
+  }
+  .sug-loading {
+    padding:10px 14px;
+    font-size:12px;
+    color:#666;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .suggestion-empty {padding:12px 14px;font-size:12px;color:#666}
+
   .quick-bar {
     display:none;
     align-items:center;
@@ -658,7 +773,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v7.0.5 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">PERSONAL EDITION v7.1.0 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -816,27 +931,165 @@
   const MAX_RECENT_ROUTES = 6;
   const MAX_VIA_STOPS = 5;
 
+  // Curated Malaysian Hubs with GrabMaps-style Entrance / Drop-off Points & Aliases
   const MY_QUICK_PLACES = [
-    {title:'Setia Alam, 40170 Shah Alam, Selangor',lat:3.101850,lng:101.464820,cat:'Township'},
-    {title:'Setia City Mall, Setia Alam, 40170 Shah Alam, Selangor',lat:3.109240,lng:101.460110,cat:'Shopping Mall'},
-    {title:'Penang International Airport (PEN), 11900 Bayan Lepas, Pulau Pinang',lat:5.297140,lng:100.276860,cat:'Airport'},
-    {title:'First World Hotel, Genting Highlands, 69000 Bentong, Pahang',lat:3.425020,lng:101.794510,cat:'Hotel'},
-    {title:'Kuala Lumpur City Centre (KLCC), 50088 Kuala Lumpur',lat:3.157850,lng:101.711850,cat:'Landmark'},
-    {title:'KL Sentral, Brickfields, 50470 Kuala Lumpur',lat:3.134120,lng:101.686120,cat:'Railway Station'},
-    {title:'KLIA Terminal 1, 64000 Sepang, Selangor',lat:2.754420,lng:101.704210,cat:'Airport'},
-    {title:'KLIA Terminal 2 (klia2), 64000 Sepang, Selangor',lat:2.743210,lng:101.686420,cat:'Airport'},
-    {title:'Subang Airport (Sultan Abdul Aziz Shah Airport), 47200 Selangor',lat:3.130620,lng:101.554410,cat:'Airport'},
-    {title:'Mid Valley Megamall, 59200 Kuala Lumpur',lat:3.117820,lng:101.677410,cat:'Shopping Mall'},
-    {title:'1 Utama Shopping Centre, Bandar Utama, 47800 Petaling Jaya',lat:3.148210,lng:101.615820,cat:'Shopping Mall'},
-    {title:'Sunway Pyramid, Bandar Sunway, 47500 Subang Jaya, Selangor',lat:3.073120,lng:101.607510,cat:'Shopping Mall'},
-    {title:'Bandar Puteri Puchong, 47100 Puchong, Selangor',lat:3.021840,lng:101.616620,cat:'Township'},
-    {title:'IOI City Mall, 62502 Putrajaya',lat:2.970420,lng:101.713810,cat:'Shopping Mall'},
-    {title:'Putrajaya Sentral, Presint 7, 62250 Putrajaya',lat:2.931420,lng:101.670810,cat:'Railway Station'},
-    {title:'Klang Parade / Bandar Baru Klang, 41150 Klang, Selangor',lat:3.064210,lng:101.466420,cat:'Township'},
-    {title:'Kapar, 42200 Klang, Selangor',lat:3.138420,lng:101.375210,cat:'Township'},
-    {title:'Shah Alam Seksyen 7, 40000 Shah Alam, Selangor',lat:3.071820,lng:101.488210,cat:'Township'},
-    {title:'Rawang Town, 48000 Rawang, Selangor',lat:3.321210,lng:101.576420,cat:'Township'},
-    {title:'Batu Caves, 68100 Batu Caves, Selangor',lat:3.237420,lng:101.683810,cat:'Landmark'}
+    {
+      title: 'KLCC / PETRONAS Twin Towers',
+      address: 'Persiaran KLCC, 50088 Kuala Lumpur',
+      aliases: ['klcc', 'suria klcc', 'petronas twin towers', 'menara petronas'],
+      lat: 3.157850, lng: 101.711850, cat: 'Landmark & Mall',
+      entrances: [
+        { label: 'Ramlee Entrance - Suria KLCC', preferred: true, title: 'Ramlee Entrance - Suria KLCC, Kuala Lumpur', lat: 3.157420, lng: 101.711310 },
+        { label: 'Ampang Entrance - Suria KLCC', title: 'Ampang Entrance - Suria KLCC, Kuala Lumpur', lat: 3.158650, lng: 101.712480 },
+        { label: 'KLCC LRT Station', title: 'KLCC LRT Station, Jalan Ampang, Kuala Lumpur', lat: 3.159120, lng: 101.713320 }
+      ]
+    },
+    {
+      title: 'KLIA Terminal 1',
+      address: '64000 Sepang, Selangor',
+      aliases: ['klia', 'klia1', 'klia 1', 'kuala lumpur international airport'],
+      lat: 2.754420, lng: 101.704210, cat: 'Airport',
+      entrances: [
+        { label: 'Level 5 Departure Drop-off', preferred: true, title: 'KLIA Terminal 1 Level 5 Departure, Sepang', lat: 2.754820, lng: 101.704510 },
+        { label: 'Level 1 E-Hailing Pick-up (Door 3/4)', title: 'KLIA Terminal 1 Level 1 E-Hailing Pick-up, Sepang', lat: 2.753910, lng: 101.703820 }
+      ]
+    },
+    {
+      title: 'KLIA Terminal 2 (klia2)',
+      address: '64000 Sepang, Selangor',
+      aliases: ['klia2', 'klia 2', 'gateway klia2'],
+      lat: 2.743210, lng: 101.686420, cat: 'Airport',
+      entrances: [
+        { label: 'Level 3 Departure Drop-off', preferred: true, title: 'KLIA Terminal 2 Level 3 Departure, Sepang', lat: 2.743510, lng: 101.686710 },
+        { label: 'Level 1 Transportation Hub (E-Hailing)', title: 'KLIA Terminal 2 Level 1 E-Hailing Hub, Sepang', lat: 2.742850, lng: 101.686120 }
+      ]
+    },
+    {
+      title: 'KL Sentral',
+      address: 'Brickfields, 50470 Kuala Lumpur',
+      aliases: ['kl sentral', 'nu sentral', 'stesen sentral'],
+      lat: 3.134120, lng: 101.686120, cat: 'Transit Hub',
+      entrances: [
+        { label: 'Main Entrance (Departure Hall)', preferred: true, title: 'KL Sentral Main Entrance, Brickfields, KL', lat: 3.134410, lng: 101.686350 },
+        { label: 'NU Sentral Main Drop-off', title: 'NU Sentral Shopping Centre, Brickfields, KL', lat: 3.133150, lng: 101.687210 }
+      ]
+    },
+    {
+      title: 'Mid Valley Megamall',
+      address: 'Lingkaran Syed Putra, 59200 Kuala Lumpur',
+      aliases: ['mid valley', 'midvalley', 'the gardens'],
+      lat: 3.117820, lng: 101.677410, cat: 'Shopping Mall',
+      entrances: [
+        { label: 'North Court Entrance', preferred: true, title: 'Mid Valley Megamall North Court, Kuala Lumpur', lat: 3.118820, lng: 101.677620 },
+        { label: 'South Court / Cititel Entrance', title: 'Mid Valley Megamall South Court, Kuala Lumpur', lat: 3.116710, lng: 101.677120 },
+        { label: 'The Gardens Mall North Entrance', title: 'The Gardens Mall, Mid Valley City, Kuala Lumpur', lat: 3.119120, lng: 101.676110 }
+      ]
+    },
+    {
+      title: '1 Utama Shopping Centre',
+      address: 'Bandar Utama, 47800 Petaling Jaya, Selangor',
+      aliases: ['1 utama', 'one utama', '1u'],
+      lat: 3.148210, lng: 101.615820, cat: 'Shopping Mall',
+      entrances: [
+        { label: 'New Wing Highstreet Entrance', preferred: true, title: '1 Utama New Wing Entrance, Petaling Jaya', lat: 3.149620, lng: 101.615410 },
+        { label: 'Old Wing Jaya Grocer Entrance', title: '1 Utama Old Wing Entrance, Petaling Jaya', lat: 3.146810, lng: 101.616320 }
+      ]
+    },
+    {
+      title: 'Sunway Pyramid',
+      address: 'Bandar Sunway, 47500 Subang Jaya, Selangor',
+      aliases: ['sunway pyramid', 'sunway lagoon', 'sunway'],
+      lat: 3.073120, lng: 101.607510, cat: 'Shopping Mall',
+      entrances: [
+        { label: 'Main Lion Entrance', preferred: true, title: 'Sunway Pyramid Main Entrance, Subang Jaya', lat: 3.073310, lng: 101.607820 },
+        { label: 'Blue Atrium / Oasis Boulevard', title: 'Sunway Pyramid Blue Atrium, Subang Jaya', lat: 3.072120, lng: 101.606810 }
+      ]
+    },
+    {
+      title: 'IOI City Mall',
+      address: 'Lebuh IRC, IOI Resort City, 62502 Putrajaya',
+      aliases: ['ioi city mall', 'ioi putrajaya'],
+      lat: 2.970420, lng: 101.713810, cat: 'Shopping Mall',
+      entrances: [
+        { label: 'West Wing Main Drop-off', preferred: true, title: 'IOI City Mall West Wing, Putrajaya', lat: 2.970810, lng: 101.712820 },
+        { label: 'East Wing Symphony Walk', title: 'IOI City Mall East Wing, Putrajaya', lat: 2.969820, lng: 101.715210 }
+      ]
+    },
+    {
+      title: 'Setia City Mall',
+      address: 'Setia Alam, 40170 Shah Alam, Selangor',
+      aliases: ['setia city mall', 'scm', 'setia alam'],
+      lat: 3.109240, lng: 101.460110, cat: 'Shopping Mall',
+      entrances: [
+        { label: 'Main Drop-off (Park Entrance)', preferred: true, title: 'Setia City Mall Main Entrance, Setia Alam', lat: 3.109410, lng: 101.460420 }
+      ]
+    },
+    {
+      title: 'Setia Alam Township',
+      address: '40170 Shah Alam, Selangor',
+      aliases: ['setia alam', 'setia prima', 'setia taipan'],
+      lat: 3.101850, lng: 101.464820, cat: 'Township'
+    },
+    {
+      title: 'Subang Airport (Sultan Abdul Aziz Shah Airport)',
+      address: '47200 Subang, Selangor',
+      aliases: ['subang airport', 'szb', 'skypark'],
+      lat: 3.130620, lng: 101.554410, cat: 'Airport'
+    },
+    {
+      title: 'First World Hotel, Genting Highlands',
+      address: '69000 Genting Highlands, Pahang',
+      aliases: ['genting', 'first world', 'skyavenue', 'genting highlands'],
+      lat: 3.425020, lng: 101.794510, cat: 'Highland Resort'
+    },
+    {
+      title: 'Penang International Airport (PEN)',
+      address: '11900 Bayan Lepas, Pulau Pinang',
+      aliases: ['penang airport', 'pen', 'bayan lepas airport'],
+      lat: 5.297140, lng: 100.276860, cat: 'Airport'
+    },
+    {
+      title: 'Putrajaya Sentral',
+      address: 'Presint 7, 62250 Putrajaya',
+      aliases: ['putrajaya sentral', 'erl putrajaya'],
+      lat: 2.931420, lng: 101.670810, cat: 'Transit Hub'
+    },
+    {
+      title: 'Bandar Puteri Puchong',
+      address: '47100 Puchong, Selangor',
+      aliases: ['bandar puteri', 'puchong'],
+      lat: 3.021840, lng: 101.616620, cat: 'Township'
+    },
+    {
+      title: 'Bandar Baru Klang / Klang Parade',
+      address: '41150 Klang, Selangor',
+      aliases: ['klang parade', 'bandar baru klang', 'klang'],
+      lat: 3.064210, lng: 101.466420, cat: 'Township'
+    },
+    {
+      title: 'Kapar Town',
+      address: '42200 Kapar, Klang, Selangor',
+      aliases: ['kapar', 'pekan kapar'],
+      lat: 3.138420, lng: 101.375210, cat: 'Township'
+    },
+    {
+      title: 'Shah Alam Seksyen 7',
+      address: '40000 Shah Alam, Selangor',
+      aliases: ['seksyen 7', 'i-city', 'icity', 'uitm shah alam'],
+      lat: 3.071820, lng: 101.488210, cat: 'Township'
+    },
+    {
+      title: 'Rawang Town',
+      address: '48000 Rawang, Selangor',
+      aliases: ['rawang'],
+      lat: 3.321210, lng: 101.576420, cat: 'Township'
+    },
+    {
+      title: 'Batu Caves',
+      address: '68100 Batu Caves, Selangor',
+      aliases: ['batu caves'],
+      lat: 3.237420, lng: 101.683810, cat: 'Landmark'
+    }
   ];
 
   const state = {
@@ -851,7 +1104,8 @@
     activeField: 'pickup',
     lastCalc: null,
     pendingConfirm: null,
-    fetchAbortCtrl: null
+    fetchAbortCtrl: null,
+    userGeo: null
   };
 
   const $ = id => document.getElementById(id);
@@ -897,6 +1151,48 @@
     return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
 
+  // Haversine straight-line distance in km (used for Google/Grab-style proximity badges & ranking)
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    if ([lat1, lng1, lat2, lng2].some(v => v == null || !Number.isFinite(Number(v)))) return null;
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function formatProximityBadge(km) {
+    if (km == null || !Number.isFinite(km)) return '';
+    if (km < 1) return Math.max(50, Math.round(km * 1000 / 10) * 10) + ' m';
+    if (km < 10) return km.toFixed(1) + ' km';
+    return Math.round(km) + ' km';
+  }
+
+  // Highlight matching typed words in purple bold (Google Maps style)
+  function highlightMatch(text, query) {
+    const safeText = escHtml(text);
+    const tokens = String(query || '').trim().split(/\s+/).filter(t => t.length >= 2);
+    if (!tokens.length) return safeText;
+    const escapedTokens = tokens.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const regex = new RegExp(`(${escapedTokens.join('|')})`, 'gi');
+    return safeText.replace(regex, '<mark>$1</mark>');
+  }
+
+  function getCategoryIcon(cat, sourceType) {
+    if (sourceType === 'pinned') return { icon: '📌', cls: 'pinned' };
+    if (sourceType === 'recent') return { icon: '🕒', cls: 'recent' };
+    const c = String(cat || '').toLowerCase();
+    if (c.includes('airport')) return { icon: '✈️', cls: 'hub' };
+    if (c.includes('rail') || c.includes('transit') || c.includes('station') || c.includes('lrt') || c.includes('mrt')) return { icon: '🚆', cls: 'hub' };
+    if (c.includes('mall') || c.includes('shop')) return { icon: '🛍️', cls: '' };
+    if (c.includes('hotel') || c.includes('resort')) return { icon: '🏨', cls: '' };
+    if (c.includes('hospital') || c.includes('clinic')) return { icon: '🏥', cls: '' };
+    if (c.includes('landmark') || c.includes('park')) return { icon: '🏛️', cls: '' };
+    return { icon: '📍', cls: '' };
+  }
+
   function setActiveField(field) {
     state.activeField = field === 'dropoff' ? 'dropoff' : 'pickup';
     if (el.mapHintBadge) {
@@ -933,7 +1229,6 @@
 
   function sanitizeSettings(raw) {
     const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-    // Existing installations stored RM decimals. New installations store integer cents.
     const isCentData = source.moneyUnit === 'cents';
     const money = (key, min, max) => {
       const fallback = DEFAULT_SETTINGS[key];
@@ -1141,37 +1436,167 @@
     }
   }
 
-  async function searchPlaces(query) {
-    const q = query.trim().toLowerCase();
-    const local = MY_QUICK_PLACES.filter(p => p.title.toLowerCase().includes(q)).slice(0, 5);
-    if (q.length < 3) return local;
-    const bias = state.pickup ? `${state.pickup.lat},${state.pickup.lng}` : '3.139,101.6869';
-    try {
-      const url = `https://autosuggest.search.hereapi.com/v1/autosuggest?q=${encodeURIComponent(query)}&at=${bias}&in=countryCode:MYS&limit=6&apiKey=${HERE_API_KEY}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      const remote = (data.items || [])
-        .filter(i => i.position)
-        .map(i => ({ title: i.title, lat: i.position.lat, lng: i.position.lng, cat: i.categories?.[0]?.name || 'Place' }));
-      const merged = [...local];
-      remote.forEach(r => {
-        if (!merged.some(m => m.title.toLowerCase() === r.title.toLowerCase())) merged.push(r);
+  // Extract individual saved/recent places so autocomplete can prioritize user history (Google Maps style)
+  function getHistoryPlaces(queryLower) {
+    const saved = loadSavedRoutes();
+    const seen = new Set();
+    const results = [];
+
+    const pushPlace = (place, sourceType) => {
+      if (!place || !place.title || place.lat == null || place.lng == null) return;
+      const key = place.title.toLowerCase();
+      if (seen.has(key)) return;
+      if (queryLower && !key.includes(queryLower)) return;
+      seen.add(key);
+      results.push({
+        title: place.title,
+        address: place.address || 'Saved / Recent Location',
+        lat: place.lat,
+        lng: place.lng,
+        cat: sourceType === 'pinned' ? 'Pinned Location' : 'Recent Search',
+        sourceType
       });
-      return merged.slice(0, 8);
-    } catch {
-      return local;
-    }
+    };
+
+    (saved.pinned || []).forEach(r => {
+      pushPlace(r.pickup, 'pinned');
+      pushPlace(r.dropoff, 'pinned');
+    });
+    (saved.recent || []).forEach(r => {
+      pushPlace(r.pickup, 'recent');
+      pushPlace(r.dropoff, 'recent');
+    });
+
+    return results.slice(0, queryLower ? 3 : 6);
   }
 
-  function bindAutocomplete(inputEl, sugEl, onSelect, onClear, onFocus) {
+  // Determine reference point for distance badge (Pickup -> User GPS -> Klang Valley)
+  function getReferenceCoord(fieldRole) {
+    if (fieldRole === 'dropoff' && state.pickup) return { lat: state.pickup.lat, lng: state.pickup.lng };
+    if (state.userGeo) return state.userGeo;
+    if (state.pickup) return { lat: state.pickup.lat, lng: state.pickup.lng };
+    return { lat: 3.139, lng: 101.6869 };
+  }
+
+  // Enhanced Search Engine: History + Curated Hubs (with Entrances) + HERE Autosuggest & Discover fallback
+  async function searchPlaces(query, fieldRole = 'pickup', signal = null) {
+    const q = query.trim();
+    const qLower = q.toLowerCase();
+    const refCoord = getReferenceCoord(fieldRole);
+
+    const historyItems = getHistoryPlaces(qLower);
+
+    // If input is empty on focus, show Recent/Pinned places + Top Quick Hubs (Zero-query UX)
+    if (!qLower) {
+      const topHubs = MY_QUICK_PLACES.slice(0, 5).map(p => ({ ...p, sourceType: 'curated' }));
+      const combinedZero = [...historyItems];
+      topHubs.forEach(h => {
+        if (!combinedZero.some(x => x.title.toLowerCase() === h.title.toLowerCase())) combinedZero.push(h);
+      });
+      return combinedZero.slice(0, 7).map(item => ({
+        ...item,
+        distanceKm: haversineKm(refCoord.lat, refCoord.lng, item.lat, item.lng)
+      }));
+    }
+
+    // Match curated Malaysian hubs by title, address, or aliases
+    const curatedMatches = MY_QUICK_PLACES.filter(p => {
+      const inTitle = p.title.toLowerCase().includes(qLower);
+      const inAddr = (p.address || '').toLowerCase().includes(qLower);
+      const inAlias = Array.isArray(p.aliases) && p.aliases.some(a => a.includes(qLower) || qLower.includes(a));
+      return inTitle || inAddr || inAlias;
+    }).map(p => ({ ...p, sourceType: 'curated' }));
+
+    let remoteItems = [];
+    if (qLower.length >= 2) {
+      const bias = `${refCoord.lat},${refCoord.lng}`;
+      try {
+        const autoUrl = `https://autosuggest.search.hereapi.com/v1/autosuggest?q=${encodeURIComponent(q)}&at=${bias}&in=countryCode:MYS&limit=8&apiKey=${HERE_API_KEY}`;
+        const res = await fetch(autoUrl, { signal });
+        const data = await res.json();
+        remoteItems = (data.items || [])
+          .filter(i => i.position)
+          .map(i => {
+            const fullLabel = i.address?.label || '';
+            const shortAddr = fullLabel.startsWith(i.title)
+              ? fullLabel.slice(i.title.length).replace(/^,\s*/, '')
+              : fullLabel;
+            return {
+              title: i.title,
+              address: shortAddr || 'Malaysia',
+              lat: i.position.lat,
+              lng: i.position.lng,
+              cat: i.categories?.[0]?.name || 'Place',
+              sourceType: 'remote',
+              apiDistanceKm: typeof i.distance === 'number' ? i.distance / 1000 : null
+            };
+          });
+
+        // Fallback to HERE Discover endpoint if Autosuggest returns sparse results for specific building/shop names
+        if (remoteItems.length < 2 && qLower.length >= 3) {
+          const discUrl = `https://discover.search.hereapi.com/v1/discover?q=${encodeURIComponent(q)}&at=${bias}&in=countryCode:MYS&limit=5&apiKey=${HERE_API_KEY}`;
+          const dRes = await fetch(discUrl, { signal });
+          const dData = await dRes.json();
+          (dData.items || []).filter(i => i.position).forEach(i => {
+            const fullLabel = i.address?.label || '';
+            const shortAddr = fullLabel.startsWith(i.title)
+              ? fullLabel.slice(i.title.length).replace(/^,\s*/, '')
+              : fullLabel;
+            remoteItems.push({
+              title: i.title,
+              address: shortAddr || 'Malaysia',
+              lat: i.position.lat,
+              lng: i.position.lng,
+              cat: i.categories?.[0]?.name || 'Place',
+              sourceType: 'remote',
+              apiDistanceKm: typeof i.distance === 'number' ? i.distance / 1000 : null
+            });
+          });
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+      }
+    }
+
+    // Merge & deduplicate (History -> Curated Hubs with Entrances -> HERE Remote Results)
+    const merged = [];
+    const seenCoords = [];
+    const addUnique = item => {
+      const titleKey = item.title.toLowerCase().trim();
+      const duplicateTitle = merged.some(m => m.title.toLowerCase().trim() === titleKey);
+      // Also avoid exact coordinate duplicates (< 40m apart with similar prefix)
+      const duplicateCoord = seenCoords.some(c =>
+        haversineKm(c.lat, c.lng, item.lat, item.lng) < 0.04 &&
+        c.prefix === titleKey.slice(0, 8)
+      );
+      if (!duplicateTitle && !duplicateCoord) {
+        const dist = item.apiDistanceKm ?? haversineKm(refCoord.lat, refCoord.lng, item.lat, item.lng);
+        merged.push({ ...item, distanceKm: dist });
+        seenCoords.push({ lat: item.lat, lng: item.lng, prefix: titleKey.slice(0, 8) });
+      }
+    };
+
+    historyItems.forEach(addUnique);
+    curatedMatches.forEach(addUnique);
+    remoteItems.forEach(addUnique);
+
+    return merged.slice(0, 9);
+  }
+
+  function bindAutocomplete(inputEl, sugEl, onSelect, onClear, onFocus, fieldRole = 'pickup') {
     let timer;
     let currentItems = [];
     let activeIdx = -1;
     let requestSeq = 0;
+    let searchAbortCtrl = null;
 
     function highlightItem(idx) {
       const nodes = sugEl.querySelectorAll('.suggestion-item');
-      nodes.forEach((n, i) => n.classList.toggle('active-item', i === idx));
+      nodes.forEach((n, i) => {
+        const active = i === idx;
+        n.classList.toggle('active-item', active);
+        if (active) n.scrollIntoView({ block: 'nearest' });
+      });
     }
 
     function chooseItem(item) {
@@ -1182,7 +1607,100 @@
       syncInputStates();
     }
 
-    if (onFocus) inputEl.addEventListener('focus', onFocus);
+    function renderSuggestionList(items, query) {
+      currentItems = items;
+      activeIdx = -1;
+      sugEl.innerHTML = '';
+
+      if (!items.length) {
+        sugEl.innerHTML = '<div class="suggestion-empty">No matching places found. Try a street, mall, or landmark name.</div>';
+        sugEl.style.display = 'block';
+        return;
+      }
+
+      items.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'suggestion-item';
+        row.setAttribute('role', 'option');
+
+        const { icon, cls } = getCategoryIcon(item.cat, item.sourceType);
+        const distText = formatProximityBadge(item.distanceKm);
+        const highlightedTitle = highlightMatch(item.title, query);
+        const subAddress = escHtml(item.address || item.cat || 'Malaysia');
+        const showCatPill = item.cat && item.cat !== 'Place' && item.sourceType !== 'remote';
+
+        row.innerHTML = `
+          <div class="sug-left-col">
+            <div class="sug-icon ${cls}">${icon}</div>
+            ${distText ? `<span class="sug-dist">${escHtml(distText)}</span>` : ''}
+          </div>
+          <div class="sug-main-col">
+            <div class="suggestion-title">${highlightedTitle}</div>
+            <div class="suggestion-sub">${subAddress}</div>
+            ${showCatPill ? `<span class="sug-cat-pill">${escHtml(item.cat)}</span>` : ''}
+          </div>
+        `;
+
+        // GrabMaps-style Entrance / Drop-off Sub-Pills
+        if (Array.isArray(item.entrances) && item.entrances.length) {
+          const mainCol = row.querySelector('.sug-main-col');
+          const entWrap = document.createElement('div');
+          entWrap.className = 'sug-entrances';
+
+          item.entrances.forEach(ent => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'sug-entrance-chip';
+            chip.innerHTML = `<span>🚪 ${escHtml(ent.label)}</span>${ent.preferred ? '<span class="sug-entrance-badge">Preferred</span>' : ''}`;
+            chip.onclick = e => {
+              e.stopPropagation();
+              chooseItem({
+                title: ent.title || `${ent.label} (${item.title})`,
+                lat: ent.lat,
+                lng: ent.lng,
+                cat: item.cat
+              });
+            };
+            entWrap.appendChild(chip);
+          });
+          mainCol.appendChild(entWrap);
+        }
+
+        row.onclick = () => chooseItem(item);
+        sugEl.appendChild(row);
+      });
+
+      sugEl.style.display = 'block';
+    }
+
+    async function triggerSearch(showLoader = false) {
+      clearTimeout(timer);
+      if (searchAbortCtrl) searchAbortCtrl.abort();
+      const ctrl = new AbortController();
+      searchAbortCtrl = ctrl;
+
+      const seq = ++requestSeq;
+      const query = inputEl.value;
+
+      if (showLoader && query.trim().length >= 2) {
+        sugEl.innerHTML = '<div class="sug-loading">🔍 Searching places…</div>';
+        sugEl.style.display = 'block';
+      }
+
+      try {
+        const items = await searchPlaces(query, fieldRole, ctrl.signal);
+        if (seq !== requestSeq || inputEl.value !== query) return;
+        renderSuggestionList(items, query);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+
+    inputEl.addEventListener('focus', () => {
+      if (onFocus) onFocus();
+      triggerSearch(false);
+    });
+
     inputEl.addEventListener('keydown', async e => {
       const nodes = sugEl.querySelectorAll('.suggestion-item');
       if (e.key === 'ArrowDown' && nodes.length) {
@@ -1202,7 +1720,7 @@
         } else if (inputEl.value.trim().length >= 2) {
           const query = inputEl.value;
           const seq = ++requestSeq;
-          const quick = await searchPlaces(query);
+          const quick = await searchPlaces(query, fieldRole);
           if (seq === requestSeq && inputEl.value === query && quick[0]) chooseItem(quick[0]);
         }
       } else if (e.key === 'Escape') {
@@ -1210,37 +1728,19 @@
         activeIdx = -1;
       }
     });
+
     inputEl.addEventListener('input', () => {
       if (onClear) onClear();
       syncInputStates();
       clearTimeout(timer);
-      const seq = ++requestSeq;
-      if (!inputEl.value.trim()) {
-        sugEl.style.display = 'none';
-        currentItems = [];
+      const query = inputEl.value;
+      if (!query.trim()) {
+        triggerSearch(false);
         return;
       }
-      const query = inputEl.value;
-      timer = setTimeout(async () => {
-        const items = await searchPlaces(query);
-        if (seq !== requestSeq || inputEl.value !== query) return;
-        currentItems = items;
-        activeIdx = -1;
-        sugEl.innerHTML = '';
-        if (!items.length) {
-          sugEl.innerHTML = '<div class="suggestion-empty">No matching places found.</div>';
-        } else {
-          items.forEach(item => {
-            const div = document.createElement('div');
-            div.className = 'suggestion-item';
-            div.innerHTML = `<span class="suggestion-title">${escHtml(item.title)}</span><span class="suggestion-sub">${escHtml(item.cat || 'Malaysia')}</span>`;
-            div.onclick = () => chooseItem(item);
-            sugEl.appendChild(div);
-          });
-        }
-        sugEl.style.display = 'block';
-      }, 220);
+      timer = setTimeout(() => triggerSearch(true), 180);
     });
+
     document.addEventListener('click', e => {
       if (!sugEl.contains(e.target) && e.target !== inputEl) sugEl.style.display = 'none';
     });
@@ -1256,7 +1756,8 @@
       if (state.pickup && state.dropoff) fetchRoutes();
     },
     () => { state.pickup = null; toggleClearBtns(); },
-    () => { setActiveField('pickup'); }
+    () => { setActiveField('pickup'); },
+    'pickup'
   );
   bindAutocomplete(
     el.dropoff,
@@ -1267,7 +1768,8 @@
       if (state.pickup && state.dropoff) fetchRoutes();
     },
     () => { state.dropoff = null; toggleClearBtns(); },
-    () => { setActiveField('dropoff'); }
+    () => { setActiveField('dropoff'); },
+    'dropoff'
   );
 
   el.clearPickup.onclick = () => {
@@ -1278,6 +1780,7 @@
     syncInputStates();
     el.resultCard.style.display = 'none';
     el.routeBox.style.display = 'none';
+    el.pickup.focus();
   };
   el.clearDropoff.onclick = () => {
     el.dropoff.value = '';
@@ -1287,6 +1790,7 @@
     syncInputStates();
     el.resultCard.style.display = 'none';
     el.routeBox.style.display = 'none';
+    el.dropoff.focus();
   };
 
   $('swap-locations-btn').onclick = () => {
@@ -1306,7 +1810,10 @@
     if (!navigator.geolocation) return showError('Geolocation is not supported on this device.');
     el.status.textContent = 'Getting current GPS address…';
     navigator.geolocation.getCurrentPosition(
-      pos => reverseGeocode(pos.coords.latitude, pos.coords.longitude, 'pickup'),
+      pos => {
+        state.userGeo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        reverseGeocode(pos.coords.latitude, pos.coords.longitude, 'pickup');
+      },
       () => {
         el.status.textContent = '';
         showError('Could not retrieve current GPS location.');
@@ -1378,7 +1885,9 @@
         viaObj.lng = null;
         clearBtn.style.display = inputEl.value ? 'inline-flex' : 'none';
         inputEl.classList.toggle('unconfirmed', Boolean(inputEl.value.trim()));
-      }
+      },
+      null,
+      'via'
     );
 
     clearBtn.onclick = () => {
@@ -1409,7 +1918,6 @@
   function calcFare(distanceKm, pickupTitle, dropoffTitle, viaTitles = []) {
     const s = sanitizeSettings({ ...state.settings, moneyUnit: 'cents' });
     const rawDistanceKm = Number(distanceKm);
-    // Canonical route distance: all fare calculations use the same 0.1 km value shown to users.
     const safeDistanceKm = Number.isFinite(rawDistanceKm) ? Math.max(0, Math.round((rawDistanceKm + Number.EPSILON) * 10) / 10) : 0;
     const distanceFare = Math.max(s.minimumFare, Math.round(safeDistanceKm * s.ratePerKm));
     const combinedNames = [pickupTitle, ...viaTitles, dropoffTitle].join(' ');
@@ -1423,8 +1931,6 @@
     const roundedGrand = roundByCents(transportFare, s.roundingUnit);
     const customerTotal = Number.isFinite(roundedGrand) ? Math.max(GUARANTEED_DRIVER_MIN_CENTS, roundedGrand) : GUARANTEED_DRIVER_MIN_CENTS;
 
-    // No commission below RM10. Above the threshold, commission cannot reduce
-    // the driver's exact or collected income below RM8.00.
     const requestedDeduction = transportFare >= ADMIN_COMMISSION_THRESHOLD_CENTS
       ? Math.max(s.adminMinimum, Math.round(transportFare * (s.adminPercent / 100))) : 0;
     const maxDeductionByExactFare = Math.max(0, transportFare - GUARANTEED_DRIVER_MIN_CENTS);
@@ -1440,7 +1946,6 @@
       const secs = r.sections || [];
       const distanceM = secs.reduce((sum, s) => sum + (s.summary?.length || 0), 0);
       const durationS = secs.reduce((sum, s) => sum + (s.summary?.duration || 0), 0);
-      // Quantize HERE's route length to one decimal kilometre before sorting, display, and fare calculation.
       const distanceKm = Math.round((distanceM / 1000 + Number.EPSILON) * 10) / 10;
       const points = [];
       secs.forEach(s => {
@@ -1493,9 +1998,6 @@
       const processed = processHereRoutes(combinedRaw, activeVias);
       processed.sort((a, b) => a.distanceKm - b.distanceKm);
 
-      // Keep the shortest and fastest routes even when they are near-duplicates.
-      // Other routes are removed only when BOTH distance and ETA differences
-      // are within the configured thresholds.
       state.routesReceivedCount = processed.length;
       state.routes = filterNearDuplicateRoutes(processed, 1.0, 5);
       state.routeListExpanded = false;
@@ -1506,7 +2008,9 @@
       const saved = loadSavedRoutes();
       const validVias = activeVias.map(v => ({ title: v.title, lat: v.lat, lng: v.lng }));
       const recentEntry = { pickup: state.pickup, dropoff: state.dropoff, vias: validVias };
-      saved.recent = [recentEntry, ...(saved.recent || [])].slice(0, MAX_RECENT_ROUTES);
+      saved.recent = [recentEntry, ...(saved.recent || []).filter(r =>
+        !(r.pickup?.title === state.pickup.title && r.dropoff?.title === state.dropoff.title)
+      )].slice(0, MAX_RECENT_ROUTES);
       saveSavedRoutes(saved);
     } catch (err) {
       if (err.name === 'AbortError') return;
