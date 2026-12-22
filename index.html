@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.7.5">
+<meta name="application-version" content="7.7.6">
 <meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
-<title>Rideshare MY Personal Edition v7.7.5</title>
+<title>Rideshare MY Personal Edition v7.7.6</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
 <style>
   :root {
@@ -891,7 +891,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v7.7.5 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">PERSONAL EDITION v7.7.6 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
@@ -2540,7 +2540,36 @@
     );
   }
 
-  function matchTollLocation(picked, locations, fallbackIdx) {
+  function tollFareMethodKey(f) {
+    const methods = Array.isArray(f?.price?.paymentMethods) ? [...f.price.paymentMethods].sort() : [];
+    return methods.join('+');
+  }
+
+  // Which plaza (index into locations) does fares[fIdx] belong to?
+  // Returns -1 when the shape is ambiguous: never guess a pairing.
+  // Handles: 1 fare per plaza; payment tiers blocked per plaza
+  // [A-TnG, A-Cash, B-TnG, B-Cash]; tiers interleaved by method
+  // [A-TnG, B-TnG, A-Cash, B-Cash].
+  function tollPlazaIndexForFare(fares, locations, fIdx) {
+    const plazaCount = locations.length;
+    if (!plazaCount) return -1;
+    if (plazaCount === 1) return 0;
+    if (fares.length === plazaCount) return fIdx;
+    if (fares.length < plazaCount || fares.length % plazaCount !== 0) return -1;
+    const tiers = fares.length / plazaCount;
+    const keys = fares.map(tollFareMethodKey);
+    // Tier grouping is only credible if payment methods actually vary.
+    if (new Set(keys).size < 2) return -1;
+    const blocked = keys.every((k, i) => k === keys[i % tiers]) &&
+      new Set(keys.slice(0, tiers)).size === tiers;
+    if (blocked) return Math.floor(fIdx / tiers);
+    const interleaved = keys.every((k, i) => k === keys[Math.floor(i / plazaCount) * plazaCount]) &&
+      new Set(keys.filter((_, i) => i % plazaCount === 0)).size === tiers;
+    if (interleaved) return fIdx % plazaCount;
+    return -1;
+  }
+
+  function matchTollLocation(picked, locations, plazaIdx) {
     if (!Array.isArray(locations) || !locations.length) return null;
     // 1. Direct name match when HERE includes plaza name in both fare and location
     const fareName = String(picked?.name || '').trim().toLowerCase();
@@ -2548,8 +2577,8 @@
       const byName = locations.find(l => String(l?.name || '').trim().toLowerCase() === fareName);
       if (byName) return byName;
     }
-    // 2. Positional match only when index is within bounds (avoid clamping disparate arrays to last element)
-    if (fallbackIdx < locations.length) return locations[fallbackIdx];
+    // 2. Plaza index derived from fare/location shape (see tollPlazaIndexForFare)
+    if (plazaIdx >= 0 && plazaIdx < locations.length) return locations[plazaIdx];
     // 3. Single-location toll object applies to its sole collection point
     if (locations.length === 1) return locations[0];
     return null;
@@ -2576,7 +2605,7 @@
         fares.forEach((f, fIdx) => {
           if (f?.id && seenFareIds.has(f.id)) return;
 
-          const matchedLoc = matchTollLocation(f, locations, fIdx);
+          const matchedLoc = matchTollLocation(f, locations, tollPlazaIndexForFare(fares, locations, fIdx));
           const locCoordKey = matchedLoc?.location
             ? `${Number(matchedLoc.location.lat).toFixed(4)},${Number(matchedLoc.location.lng).toFixed(4)}`
             : '';
@@ -3392,6 +3421,38 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
         multiPlazaSingleTollObj.plazas[0].name === 'Plaza Tol Setia Alam' &&
         multiPlazaSingleTollObj.plazas[1].name === 'Plaza Tol Gombak'
       );
+      // 2 plazas x 2 payment tiers in one toll object must not double-count,
+      // in either fare ordering HERE might emit.
+      const twoByTwo = fareList => extractHereRouteTolls({
+        sections: [{ tolls: [{
+          tollSystem: 'Malaysian Highway Toll Rate System',
+          tollCollectionLocations: [
+            { location: { lat: 3.0954, lng: 101.4758 } },
+            { location: { lat: 3.2484, lng: 101.7258 } }
+          ],
+          fares: fareList
+        }] }]
+      }, 'transponder');
+      const tierFare = (id, value, method) => ({
+        id, name: 'Malaysian Highway Toll Rate System',
+        price: { value, currency: 'MYR', paymentMethods: [method] }
+      });
+      const blockedTiers = twoByTwo([
+        tierFare('a1', 2.10, 'transponder'), tierFare('a2', 2.30, 'cash'),
+        tierFare('b1', 3.50, 'transponder'), tierFare('b2', 3.70, 'cash')
+      ]);
+      check('Two plazas x two tiers (blocked) counts one tier per plaza',
+        blockedTiers.totalCents === 560 && blockedTiers.plazas.length === 2 &&
+        blockedTiers.plazas[0].name === 'Plaza Tol Setia Alam' &&
+        blockedTiers.plazas[1].name === 'Plaza Tol Gombak');
+      const interleavedTiers = twoByTwo([
+        tierFare('a1', 2.10, 'transponder'), tierFare('b1', 3.50, 'transponder'),
+        tierFare('a2', 2.30, 'cash'), tierFare('b2', 3.70, 'cash')
+      ]);
+      check('Two plazas x two tiers (interleaved) counts one tier per plaza',
+        interleavedTiers.totalCents === 560 && interleavedTiers.plazas.length === 2 &&
+        interleavedTiers.plazas[0].name === 'Plaza Tol Setia Alam' &&
+        interleavedTiers.plazas[1].name === 'Plaza Tol Gombak');
 
       const genericNoLoc = extractHereRouteTolls({
         sections: [{ tolls: [{
