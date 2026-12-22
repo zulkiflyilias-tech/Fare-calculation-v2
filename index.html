@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.1.2">
-<meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance.">
-<title>Rideshare MY Personal Edition v7.1.2</title>
+<meta name="application-version" content="7.7.0">
+<meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance and HERE v8 toll engine.">
+<title>Rideshare MY Personal Edition v7.7.0</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
 <style>
   :root {
@@ -536,9 +536,24 @@
   }
   .route-opt-right {text-align:right;flex-shrink:0}
   .route-opt-fare {font-size:14px;font-weight:800;color:var(--primary);display:block}
+  .route-opt-toll {
+    font-size:10px;
+    font-weight:700;
+    color:#00695c;
+    display:block;
+    margin-top:2px;
+  }
   .route-badge-shortest {
     background:#e8f5e9;
     color:#1b5e20;
+    font-size:10px;
+    font-weight:750;
+    padding:1px 6px;
+    border-radius:4px;
+  }
+  .route-badge-tollfree {
+    background:#e0f2f1;
+    color:#00695c;
     font-size:10px;
     font-weight:750;
     padding:1px 6px;
@@ -714,6 +729,58 @@
     margin-bottom:9px;
     font-size:13px;
   }
+  .toll-breakdown-box {
+    background:#262629;
+    border:1px solid #3a3a3c;
+    border-radius:8px;
+    padding:7px 9px;
+    margin:4px 0 8px;
+    font-size:11px;
+  }
+  .toll-plaza-row {
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:8px;
+    color:#d1d1d6;
+    padding:3.5px 0;
+    border-bottom:1px solid #323236;
+  }
+  .toll-plaza-row:last-child {border-bottom:none}
+  .toll-plaza-meta {
+    font-size:9.5px;
+    color:#8e8e93;
+    display:block;
+  }
+  .toll-override-bar {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:6px;
+    margin-top:6px;
+    padding-top:6px;
+    border-top:1px dashed #3a3a3c;
+    color:#aeb0b5;
+    font-size:11px;
+  }
+  .toll-override-controls {
+    display:flex;
+    align-items:center;
+    gap:5px;
+  }
+  .toll-override-bar select,
+  .toll-override-bar input {
+    background:#1c1c1e;
+    border:1px solid #48484a;
+    color:#fff;
+    border-radius:5px;
+    padding:3px 6px;
+    font-size:11px;
+  }
+  .toll-override-bar input {
+    width:74px;
+    text-align:right;
+  }
   .detail-note {font-size:10px;color:#aeb0b5;line-height:1.5;margin:4px 0 7px}
   .share-actions {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
   .share-btn {
@@ -788,7 +855,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v7.1.2 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">PERSONAL EDITION v7.7.0 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -819,7 +886,7 @@
       </div>
     </div>
 
-    <div id="loading-msg">Fetching routes…</div>
+    <div id="loading-msg">Fetching routes &amp; tolls…</div>
     <div id="error-msg" role="alert"></div>
     <div id="inline-confirm-bar" class="inline-confirm-bar" role="region" aria-label="Confirmation required">
       <span id="inline-confirm-text"></span>
@@ -858,15 +925,30 @@
       </div>
 
       <details open>
-        <summary>Detailed Fare &amp; Commission Breakdown</summary>
+        <summary>Detailed Fare, Tolls &amp; Commission Breakdown</summary>
         <div class="detail-row"><span>Distance fare</span><span id="calc-distance-fare">RM 0.00</span></div>
         <div class="detail-row" id="urban-surcharge-row" style="display:none"><span>Urban / POI surcharge</span><span id="calc-urban-surcharge">RM 0.00</span></div>
         <div class="detail-row" id="hill-surcharge-row" style="display:none"><span>Highland surcharge</span><span id="calc-hill-surcharge">RM 0.00</span></div>
         <div class="detail-row" id="long-haul-incentive-row" style="display:none"><span>Long-haul / return contribution</span><span id="calc-long-haul-incentive">RM 0.00</span></div>
         <div class="detail-row total-bold"><span>Exact transport fare</span><span id="calc-transport-fare" style="color:var(--primary-light)">RM 0.00</span></div>
-        <div class="detail-row"><span>Rounded customer quotation</span><span id="calc-customer-total">RM 0.00</span></div>
-        <div class="detail-row"><span>Admin commission</span><span id="calc-deduction">RM 0.00</span></div>
-        <div class="detail-row driver-net-highlight"><span>Driver net collection (after commission)</span><span id="driver-net-fare">RM 0.00</span></div>
+        <div class="detail-row"><span>Rounded fare (excl. tolls)</span><span id="calc-rounded-fare">RM 0.00</span></div>
+        <div class="detail-row" id="toll-summary-row"><span>Highway tolls (<span id="toll-plaza-count">0</span>)</span><span id="calc-toll-total">RM 0.00</span></div>
+        <div class="toll-breakdown-box" id="toll-breakdown-box">
+          <div id="toll-plaza-list"></div>
+          <div class="toll-override-bar">
+            <span>Toll mode / override:</span>
+            <div class="toll-override-controls">
+              <select id="toll-payment-select" title="Preferred HERE toll payment tariff">
+                <option value="transponder">TnG / RFID</option>
+                <option value="cash">Cash / Card</option>
+              </select>
+              <input type="number" id="toll-manual-input" min="0" step="0.10" placeholder="Auto RM" title="Override total toll in RM (leave blank for HERE auto)">
+            </div>
+          </div>
+        </div>
+        <div class="detail-row total-bold"><span>Customer quotation (incl. tolls)</span><span id="calc-customer-total" style="color:#fff">RM 0.00</span></div>
+        <div class="detail-row"><span>Admin commission (on fare)</span><span id="calc-deduction">RM 0.00</span></div>
+        <div class="detail-row driver-net-highlight"><span>Driver net collection (incl. tolls)</span><span id="driver-net-fare">RM 0.00</span></div>
         <p class="detail-note" id="fare-policy-note"></p>
       </details>
 
@@ -1136,7 +1218,9 @@
     lastCalc: null,
     pendingConfirm: null,
     fetchAbortCtrl: null,
-    userGeo: null
+    userGeo: null,
+    tollPaymentPref: 'transponder',
+    manualTollCents: null
   };
 
   const $ = id => document.getElementById(id);
@@ -1164,7 +1248,9 @@
     resultCard: $('result-card'),
     quickBar: $('quick-bar'),
     mapHintBadge: $('map-hint-badge'),
-    mapHostBadge: $('map-host-badge')
+    mapHostBadge: $('map-host-badge'),
+    tollPaymentSelect: $('toll-payment-select'),
+    tollManualInput: $('toll-manual-input')
   };
 
   function rm(cents) { return 'RM ' + (Math.round(Number(cents || 0)) / 100).toFixed(2); }
@@ -2065,8 +2151,90 @@
 
   el.addViaBtn.onclick = () => addViaStop(null);
 
-  // Supports both keyword matching and coordinate-zone matching (so map pins get identical surcharges)
-  function calcFare(distanceKm, pickup, dropoff, vias = []) {
+  // =========================================================================
+  // HERE Routing API v8 Native Toll Engine (Multi-Section Deduplication + Payment Tiers)
+  // =========================================================================
+  function extractHereRouteTolls(rawRoute, paymentPref = 'transponder') {
+    const seenFareIds = new Set();
+    const plazas = [];
+    let totalCents = 0;
+
+    const notices = Array.isArray(rawRoute?.notices) ? rawRoute.notices : [];
+    const violatedAvoidToll = notices.some(n => n.code === 'violatedAvoidTollRoad');
+    const currencyUnsupported = notices.some(n => n.code === 'currencyUnsupported');
+
+    (rawRoute?.sections || []).forEach(sec => {
+      (sec.tolls || []).forEach(tollObj => {
+        const systemName = tollObj.tollSystem || 'Highway Toll';
+        const fares = Array.isArray(tollObj.fares) ? tollObj.fares : [];
+        const locations = Array.isArray(tollObj.tollCollectionLocations) ? tollObj.tollCollectionLocations : [];
+
+        // Group fares by plaza name / system so payment method alternatives don't get summed twice
+        const groupedFares = new Map();
+        fares.forEach(f => {
+          if (f.id && seenFareIds.has(f.id)) return;
+          const groupKey = (f.name || systemName) + '::' + (f.reason || '');
+          if (!groupedFares.has(groupKey)) groupedFares.set(groupKey, []);
+          groupedFares.get(groupKey).push(f);
+        });
+
+        let locCursor = 0;
+        groupedFares.forEach(group => {
+          const picked =
+            group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes(paymentPref)) ||
+            (paymentPref === 'cash'
+              ? group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes('card'))
+              : group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes('transponder'))) ||
+            group[0];
+
+          if (!picked) return;
+          // Mark all sibling fare IDs in this group as seen so multi-leg via stops never double-count
+          group.forEach(g => { if (g.id) seenFareIds.add(g.id); });
+
+          const rawVal = Number(picked.price?.value);
+          const currency = picked.price?.currency || 'MYR';
+          const cents = Number.isFinite(rawVal) && currency === 'MYR' ? Math.round(rawVal * 100) : 0;
+          totalCents += cents;
+
+          const loc = locations[locCursor] || locations[locations.length - 1] || null;
+          locCursor++;
+
+          const methods = Array.isArray(picked.price?.paymentMethods) ? picked.price.paymentMethods : [];
+          const methodLabel = methods.includes('transponder')
+            ? 'TnG / RFID'
+            : (methods.includes('card') ? 'Card' : (methods.includes('cash') ? 'Cash' : 'Standard'));
+
+          plazas.push({
+            system: systemName,
+            name: picked.name || loc?.name || systemName,
+            cents,
+            currency,
+            methodLabel,
+            lat: Number.isFinite(Number(loc?.location?.lat)) ? Number(loc.location.lat) : null,
+            lng: Number.isFinite(Number(loc?.location?.lng)) ? Number(loc.location.lng) : null
+          });
+        });
+      });
+    });
+
+    return {
+      totalCents,
+      plazas,
+      hasTolls: plazas.length > 0 || totalCents > 0,
+      violatedAvoidToll,
+      currencyUnsupported
+    };
+  }
+
+  function getActiveTollCentsForRoute(rt) {
+    if (state.manualTollCents != null && Number.isFinite(state.manualTollCents)) {
+      return Math.max(0, Math.round(state.manualTollCents));
+    }
+    return rt?.tollInfo?.totalCents || 0;
+  }
+
+  // Supports both keyword matching, coordinate-zone matching, and 100% pass-through highway tolls
+  function calcFare(distanceKm, pickup, dropoff, vias = [], tollCents = 0) {
     const s = sanitizeSettings({ ...state.settings, moneyUnit: 'cents' });
     const rawDistanceKm = Number(distanceKm);
     const safeDistanceKm = Number.isFinite(rawDistanceKm) ? Math.max(0, Math.round((rawDistanceKm + Number.EPSILON) * 10) / 10) : 0;
@@ -2086,18 +2254,36 @@
       ? Math.min(s.longHaulCap, Math.round(distanceFare * (s.longHaulPercent / 100))) : 0;
     const transportFare = Math.round(distanceFare + hillSurcharge + urbanSurcharge + longHaul);
     const roundedGrand = roundByCents(transportFare, s.roundingUnit);
-    const customerTotal = Number.isFinite(roundedGrand) ? Math.max(GUARANTEED_DRIVER_MIN_CENTS, roundedGrand) : GUARANTEED_DRIVER_MIN_CENTS;
+    const baseCustomerFare = Number.isFinite(roundedGrand) ? Math.max(GUARANTEED_DRIVER_MIN_CENTS, roundedGrand) : GUARANTEED_DRIVER_MIN_CENTS;
 
     const requestedDeduction = transportFare >= ADMIN_COMMISSION_THRESHOLD_CENTS
       ? Math.max(s.adminMinimum, Math.round(transportFare * (s.adminPercent / 100))) : 0;
     const maxDeductionByExactFare = Math.max(0, transportFare - GUARANTEED_DRIVER_MIN_CENTS);
-    const maxDeductionByCollection = Math.max(0, customerTotal - GUARANTEED_DRIVER_MIN_CENTS);
+    const maxDeductionByCollection = Math.max(0, baseCustomerFare - GUARANTEED_DRIVER_MIN_CENTS);
     const deduction = Math.min(requestedDeduction, maxDeductionByExactFare, maxDeductionByCollection);
-    const driverGross = Math.max(GUARANTEED_DRIVER_MIN_CENTS, customerTotal - deduction);
-    return { distanceFare, hillSurcharge, urbanSurcharge, longHaul, transportFare, customerTotal, deduction, driverGross };
+    const baseDriverGross = Math.max(GUARANTEED_DRIVER_MIN_CENTS, baseCustomerFare - deduction);
+
+    // Tolls are 100% pass-through reimbursement to driver (excluded from commission)
+    const safeTollCents = Math.max(0, Math.round(Number(tollCents) || 0));
+    const customerTotal = baseCustomerFare + safeTollCents;
+    const driverGross = baseDriverGross + safeTollCents;
+
+    return {
+      distanceFare,
+      hillSurcharge,
+      urbanSurcharge,
+      longHaul,
+      transportFare,
+      baseCustomerFare,
+      tollCents: safeTollCents,
+      customerTotal,
+      deduction,
+      driverGross
+    };
   }
 
-  function processHereRoutes(rawRoutes, activeVias) {
+  function processHereRoutes(rawRoutes, activeVias, options = {}) {
+    const isTollFreeCandidate = Boolean(options.isTollFreeCandidate);
     return rawRoutes.map(r => {
       const secs = r.sections || [];
       const distanceM = secs.reduce((sum, s) => sum + (s.summary?.length || 0), 0);
@@ -2110,8 +2296,18 @@
           line.eachLatLngAlt((lat, lng) => points.push({ lat, lng }));
         }
       });
-      const fare = calcFare(distanceKm, state.pickup, state.dropoff, activeVias);
-      return { distanceKm, durationMin: Math.round(durationS / 60), points, fare };
+      const tollInfo = extractHereRouteTolls(r, state.tollPaymentPref);
+      const effectiveTollCents = state.manualTollCents != null ? state.manualTollCents : tollInfo.totalCents;
+      const fare = calcFare(distanceKm, state.pickup, state.dropoff, activeVias, effectiveTollCents);
+      return {
+        rawRoute: r,
+        distanceKm,
+        durationMin: Math.round(durationS / 60),
+        points,
+        tollInfo,
+        isTollFreeRoute: isTollFreeCandidate && !tollInfo.violatedAvoidToll && tollInfo.totalCents === 0,
+        fare
+      };
     });
   }
 
@@ -2120,6 +2316,10 @@
     if (state.fetchAbortCtrl) state.fetchAbortCtrl.abort();
     const ctrl = new AbortController();
     state.fetchAbortCtrl = ctrl;
+
+    // Reset manual toll override on new trip search
+    state.manualTollCents = null;
+    if (el.tollManualInput) el.tollManualInput.value = '';
 
     showError('');
     clearMapLayers();
@@ -2133,26 +2333,37 @@
       const dest = `${state.dropoff.lat},${state.dropoff.lng}`;
       const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
       const viaParams = activeVias.map(v => `&via=${v.lat},${v.lng}!stopDuration=0`).join('');
-      const baseUrl = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}${viaParams}&return=summary,polyline&apiKey=${HERE_API_KEY}`;
+      const departureTime = encodeURIComponent(new Date().toISOString());
 
-      const reqs = [fetch(`${baseUrl}&alternatives=6`, { signal: ctrl.signal })];
-      if (!activeVias.length) {
-        reqs.push(fetch(`${baseUrl}&routingMode=short`, { signal: ctrl.signal }).catch(() => null));
+      // Max out HERE Routing v8 toll engine: request tolls, MYR currency, and live departureTime
+      const baseUrl = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}${viaParams}&return=summary,polyline,tolls&currency=MYR&departureTime=${departureTime}&apiKey=${HERE_API_KEY}`;
+
+      const reqPromises = [
+        fetch(`${baseUrl}&alternatives=6`, { signal: ctrl.signal }),
+        !activeVias.length
+          ? fetch(`${baseUrl}&routingMode=short`, { signal: ctrl.signal }).catch(() => null)
+          : Promise.resolve(null),
+        fetch(`${baseUrl}&avoid[features]=tollRoad`, { signal: ctrl.signal }).catch(() => null)
+      ];
+
+      const [mainRes, shortRes, tollFreeRes] = await Promise.all(reqPromises);
+      if (!mainRes.ok) throw new Error('HERE Routing HTTP ' + mainRes.status);
+      const mainData = await mainRes.json();
+
+      let processed = processHereRoutes(mainData.routes || [], activeVias, { isTollFreeCandidate: false });
+
+      if (shortRes && shortRes.ok) {
+        const shortData = await shortRes.json();
+        processed.push(...processHereRoutes(shortData.routes || [], activeVias, { isTollFreeCandidate: false }));
       }
 
-      const responses = await Promise.all(reqs);
-      if (!responses[0].ok) throw new Error('HERE Routing HTTP ' + responses[0].status);
-      const mainData = await responses[0].json();
-      let combinedRaw = [...(mainData.routes || [])];
-
-      if (responses[1] && responses[1].ok) {
-        const shortData = await responses[1].json();
-        combinedRaw.push(...(shortData.routes || []));
+      if (tollFreeRes && tollFreeRes.ok) {
+        const tfData = await tollFreeRes.json();
+        processed.push(...processHereRoutes(tfData.routes || [], activeVias, { isTollFreeCandidate: true }));
       }
 
-      if (!combinedRaw.length) throw new Error('No routes found.');
+      if (!processed.length) throw new Error('No routes found.');
 
-      const processed = processHereRoutes(combinedRaw, activeVias);
       processed.sort((a, b) => a.distanceKm - b.distanceKm);
 
       state.routesReceivedCount = processed.length;
@@ -2187,14 +2398,17 @@
     const sorted = [...routes].sort((a, b) => a.distanceKm - b.distanceKm);
     const shortest = sorted[0];
     const fastest = sorted.reduce((best, route) => route.durationMin < best.durationMin ? route : best, sorted[0]);
+    const tollFree = sorted.find(r => r.isTollFreeRoute);
     const kept = [shortest];
     if (fastest !== shortest) kept.push(fastest);
+    if (tollFree && !kept.includes(tollFree)) kept.push(tollFree);
 
     for (const route of sorted) {
       if (kept.includes(route)) continue;
       const nearDuplicate = kept.some(existing =>
         Math.abs(existing.distanceKm - route.distanceKm) <= maxDistanceKm &&
-        Math.abs(existing.durationMin - route.durationMin) <= maxDurationMin
+        Math.abs(existing.durationMin - route.durationMin) <= maxDurationMin &&
+        existing.fare.tollCents === route.fare.tollCents
       );
       if (!nearDuplicate) kept.push(route);
     }
@@ -2206,8 +2420,11 @@
     if (state.routeListExpanded || total <= 5) return state.routes.map((_, i) => i);
     const visible = state.routes.slice(0, 5).map((_, i) => i);
     const fastestIndex = state.routes.reduce((best, route, i, arr) => route.durationMin < arr[best].durationMin ? i : best, 0);
-    [fastestIndex, state.selectedRouteIndex].forEach(requiredIndex => {
-      if (!visible.includes(requiredIndex)) visible[visible.length - 1] = requiredIndex;
+    const tollFreeIndex = state.routes.findIndex(r => r.isTollFreeRoute);
+    [fastestIndex, tollFreeIndex, state.selectedRouteIndex].forEach(requiredIndex => {
+      if (requiredIndex >= 0 && !visible.includes(requiredIndex)) {
+        visible[visible.length - 1] = requiredIndex;
+      }
     });
     return [...new Set(visible)].sort((a, b) => a - b);
   }
@@ -2234,11 +2451,18 @@
 
     visibleIndexes.forEach(idx => {
       const rt = state.routes[idx];
+      const activeTollCents = getActiveTollCentsForRoute(rt);
       const badges = [
         idx === 0 ? '<span class="route-badge-shortest">Shortest</span>' : '',
         idx === fastestIndex ? '<span class="route-badge-shortest">Fastest</span>' : '',
-        idx === bestBalanceIndex && idx !== fastestIndex && idx !== 0 ? '<span class="route-badge-shortest">Best Balance</span>' : ''
+        idx === bestBalanceIndex && idx !== fastestIndex && idx !== 0 ? '<span class="route-badge-shortest">Best Balance</span>' : '',
+        (rt.isTollFreeRoute || activeTollCents === 0) ? '<span class="route-badge-tollfree">No Toll</span>' : ''
       ].filter(Boolean).join(' ');
+
+      const tollSub = activeTollCents > 0
+        ? `<span class="route-opt-toll">🛣️ Toll: ${rm(activeTollCents)} (${rt.tollInfo.plazas.length} plaza${rt.tollInfo.plazas.length === 1 ? '' : 's'})</span>`
+        : `<span class="route-opt-toll">🛣️ Toll-free</span>`;
+
       const card = document.createElement('div');
       card.className = 'route-option-card' + (idx === state.selectedRouteIndex ? ' selected' : '');
       card.innerHTML = `
@@ -2248,6 +2472,7 @@
         </div>
         <div class="route-opt-right">
           <span class="route-opt-fare">${rm(rt.fare.customerTotal)}</span>
+          ${tollSub}
         </div>
       `;
       card.onclick = () => selectRoute(idx);
@@ -2270,6 +2495,44 @@
     return new H.map.Icon(svg, { anchor: { x: 13, y: 13 } });
   }
 
+  function renderTollBreakdown(rt) {
+    const plazaListEl = $('toll-plaza-list');
+    const countEl = $('toll-plaza-count');
+    const totalEl = $('calc-toll-total');
+    if (!plazaListEl) return;
+
+    const plazas = rt.tollInfo?.plazas || [];
+    const activeTollCents = getActiveTollCentsForRoute(rt);
+    const isManual = state.manualTollCents != null;
+
+    countEl.textContent = isManual ? 'manual' : String(plazas.length);
+    totalEl.textContent = rm(activeTollCents);
+    plazaListEl.innerHTML = '';
+
+    if (isManual) {
+      plazaListEl.innerHTML = `<div class="toll-plaza-row"><div><b>Manual Toll Override</b><span class="toll-plaza-meta">Auto HERE estimate: ${rm(rt.tollInfo?.totalCents || 0)}</span></div><span>${rm(activeTollCents)}</span></div>`;
+      return;
+    }
+
+    if (!plazas.length) {
+      plazaListEl.innerHTML = `<div class="toll-plaza-row"><span>No highway tolls detected along this route.</span><span>RM 0.00</span></div>`;
+      return;
+    }
+
+    plazas.forEach(p => {
+      const row = document.createElement('div');
+      row.className = 'toll-plaza-row';
+      row.innerHTML = `
+        <div>
+          <b>${escHtml(p.name)}</b>
+          <span class="toll-plaza-meta">${escHtml(p.system)} · ${escHtml(p.methodLabel)}</span>
+        </div>
+        <span>${rm(p.cents)}</span>
+      `;
+      plazaListEl.appendChild(row);
+    });
+  }
+
   function selectRoute(idx) {
     state.selectedRouteIndex = idx;
     const rt = state.routes[idx];
@@ -2290,18 +2553,33 @@
     $('long-haul-incentive-row').style.display = rt.fare.longHaul > 0 ? 'flex' : 'none';
     $('calc-long-haul-incentive').textContent = rm(rt.fare.longHaul);
     $('calc-transport-fare').textContent = rm(rt.fare.transportFare);
+    $('calc-rounded-fare').textContent = rm(rt.fare.baseCustomerFare);
+    renderTollBreakdown(rt);
     $('calc-customer-total').textContent = rm(rt.fare.customerTotal);
     $('calc-deduction').textContent = rm(rt.fare.deduction);
     $('driver-net-fare').textContent = rm(rt.fare.driverGross);
 
     const s = state.settings;
-    $('fare-policy-note').textContent = `Rate: ${rm(s.ratePerKm)}/km (min ${rm(s.minimumFare)}) · Commission: ${s.adminPercent}% from RM10.00 (min ${rm(s.adminMinimum)}) · Driver minimum: RM8.00.`;
+    $('fare-policy-note').textContent = `Rate: ${rm(s.ratePerKm)}/km (min ${rm(s.minimumFare)}) · Commission: ${s.adminPercent}% on fare from RM10.00 (min ${rm(s.adminMinimum)}) · Tolls passed 100% to driver.`;
 
     if (map && mapGroup && rt.points.length > 1) {
       clearMapLayers();
       const line = new H.geo.LineString();
       rt.points.forEach(p => line.pushLatLngAlt(p.lat, p.lng, 0));
       mapGroup.addObject(new H.map.Polyline(line, { style: { lineWidth: 5, strokeColor: '#8e24aa' } }));
+
+      // Plot Toll Plaza markers (T pins) along the selected route
+      (rt.tollInfo?.plazas || []).forEach(p => {
+        if (p.lat != null && p.lng != null) {
+          const tMarker = new H.map.Marker({ lat: p.lat, lng: p.lng }, { icon: makeSvgIcon('T', '#00695c') });
+          tMarker.addEventListener('tap', () => showMarkerBubble(
+            { lat: p.lat, lng: p.lng },
+            `<div style="padding:4px 6px;font-size:12px;"><b>Toll Plaza:</b> ${escHtml(p.name)}<br><span style="color:#555">${escHtml(p.system)} · ${rm(p.cents)} (${escHtml(p.methodLabel)})</span></div>`
+          ));
+          mapGroup.addObject(tMarker);
+        }
+      });
+
       if (state.pickup) {
         const pMarker = new H.map.Marker({ lat: state.pickup.lat, lng: state.pickup.lng }, { icon: makeSvgIcon('A', '#2e7d32') });
         pMarker.addEventListener('tap', () => showMarkerBubble({ lat: state.pickup.lat, lng: state.pickup.lng }, `<div style="padding:4px 6px;font-size:12px;"><b>Pickup:</b> ${escHtml(state.pickup.title)}</div>`));
@@ -2330,11 +2608,14 @@
     const viaLines = activeVias.length
       ? '\nStops: ' + activeVias.map((v, i) => `(${i + 1}) ${v.title.split(',')[0]}`).join(' → ')
       : '';
+    const tollLine = rt.fare.tollCents > 0
+      ? `\nTolls: ${rm(rt.fare.tollCents)} (incl.)`
+      : '\nTolls: RM 0.00';
     return `Rideshare MY Quote
 From: ${state.pickup.title}${viaLines}
 To: ${state.dropoff.title}
-Distance: ${formatDistanceKm(rt.distanceKm)} km (~${rt.durationMin} mins)
-Estimated Fare: ${rm(rt.fare.customerTotal)}`;
+Distance: ${formatDistanceKm(rt.distanceKm)} km (~${rt.durationMin} mins)${tollLine}
+Estimated Total: ${rm(rt.fare.customerTotal)}`;
   }
 
   const copyCustBtn = $('copy-customer-btn');
@@ -2348,7 +2629,7 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
   shareDriverBtn.onclick = async () => {
     const rt = state.lastCalc;
     if (!rt) return;
-    await copyTextSafe(buildCustomerQuote() + `\nDriver Net Collection: ${rm(rt.fare.driverGross)}`);
+    await copyTextSafe(buildCustomerQuote() + `\nDriver Net Collection (incl. tolls): ${rm(rt.fare.driverGross)}`);
     flashCopied(shareDriverBtn, '📋 Copy Driver Log');
   };
   $('whatsapp-customer-btn').onclick = () => {
@@ -2398,10 +2679,34 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
     if (!state.routes.length || !state.pickup || !state.dropoff) return;
     const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
     state.routes.forEach(rt => {
-      rt.fare = calcFare(rt.distanceKm, state.pickup, state.dropoff, activeVias);
+      if (rt.rawRoute) {
+        rt.tollInfo = extractHereRouteTolls(rt.rawRoute, state.tollPaymentPref);
+      }
+      const tollCents = getActiveTollCentsForRoute(rt);
+      rt.fare = calcFare(rt.distanceKm, state.pickup, state.dropoff, activeVias, tollCents);
     });
     renderRouteOptions();
     selectRoute(state.selectedRouteIndex);
+  }
+
+  if (el.tollPaymentSelect) {
+    el.tollPaymentSelect.onchange = () => {
+      state.tollPaymentPref = el.tollPaymentSelect.value;
+      recalculateCurrentRoutes();
+    };
+  }
+
+  if (el.tollManualInput) {
+    el.tollManualInput.oninput = () => {
+      const raw = el.tollManualInput.value.trim();
+      if (raw === '') {
+        state.manualTollCents = null;
+      } else {
+        const val = Number(raw);
+        state.manualTollCents = Number.isFinite(val) && val >= 0 ? rmToCents(val) : null;
+      }
+      recalculateCurrentRoutes();
+    };
   }
 
   $('save-settings-btn').onclick = () => {
@@ -2494,10 +2799,11 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
         longHaulCap: 99900, adminPercent: 150, adminMinimum: 0, roundingUnit: 10,
         moneyUnit: 'cents'
       });
-      const fare = calcFare(100, 'A', 'B');
+      const fare = calcFare(100, 'A', 'B', [], 450);
       check('Zero long-haul trigger disables surcharge', fare.longHaul === 0);
       check('Commission cannot exceed transport fare', fare.deduction <= fare.transportFare);
       check('Driver collected income is at least 800 cents', fare.driverGross >= 800);
+      check('Tolls pass through 100% to customer and driver', fare.customerTotal === fare.baseCustomerFare + 450 && fare.driverGross === (fare.baseCustomerFare - fare.deduction) + 450);
       const belowThreshold = calcFare(4, 'A', 'B');
       check('Admin commission is zero below 1000 cents', belowThreshold.deduction === 0);
       check('Fare calculations return integer cents', Object.values(fare).every(Number.isInteger));
@@ -2508,6 +2814,31 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
       const safeHighlight = highlightMatch('Landmark & Mall', 'amp');
       check('Highlight does not match HTML entities', safeHighlight === 'Landmark &amp; Mall');
       check('Route record sanitizer rejects invalid coordinates', sanitizeRouteRecord({ pickup: { title: 'A', lat: 'bad', lng: 101 }, dropoff: { title: 'B', lat: 3, lng: 101 } }) === null);
+
+      const mockTollRoute = {
+        sections: [
+          {
+            tolls: [{
+              tollSystem: 'LDP',
+              tollCollectionLocations: [{ name: 'Penchala Toll Plaza', location: { lat: 3.162, lng: 101.618 } }],
+              fares: [
+                { id: 'f1', name: 'Penchala Toll Plaza', price: { value: 2.10, currency: 'MYR', paymentMethods: ['transponder'] } },
+                { id: 'f2', name: 'Penchala Toll Plaza', price: { value: 2.30, currency: 'MYR', paymentMethods: ['cash'] } }
+              ]
+            }]
+          },
+          {
+            tolls: [{
+              tollSystem: 'LDP',
+              fares: [
+                { id: 'f1', name: 'Penchala Toll Plaza', price: { value: 2.10, currency: 'MYR', paymentMethods: ['transponder'] } }
+              ]
+            }]
+          }
+        ]
+      };
+      const tollExtracted = extractHereRouteTolls(mockTollRoute, 'transponder');
+      check('HERE toll extractor deduplicates multi-leg IDs and selects transponder tariff', tollExtracted.totalCents === 210 && tollExtracted.plazas.length === 1);
     } catch (err) {
       results.push({ name: 'Regression harness exception: ' + (err?.message || 'unknown error'), passed: false });
     } finally {
