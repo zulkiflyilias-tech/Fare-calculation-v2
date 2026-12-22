@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.7.4">
+<meta name="application-version" content="7.7.5">
 <meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
-<title>Rideshare MY Personal Edition v7.7.4</title>
+<title>Rideshare MY Personal Edition v7.7.5</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
 <style>
   :root {
@@ -105,6 +105,36 @@
     margin-bottom:8px;
     font-weight:600;
   }
+  .api-key-banner {
+    display:none;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    background:#f3e5f5;
+    border:1px solid #ce93d8;
+    color:#4a148c;
+    border-radius:8px;
+    padding:7px 10px;
+    margin-bottom:8px;
+    font-size:11.5px;
+    line-height:1.35;
+    flex-shrink:0;
+  }
+  .api-key-banner-actions {
+    display:flex;
+    gap:6px;
+    flex-shrink:0;
+  }
+  .api-key-banner button {
+    border:0;
+    border-radius:6px;
+    padding:4px 9px;
+    font-size:11px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .api-key-set-btn {background:var(--primary);color:#fff}
+  .api-key-dismiss-btn {background:#e1bee7;color:#4a148c}
   .routing-wrapper {
     display:flex;
     flex-direction:column;
@@ -752,6 +782,12 @@
     color:#8e8e93;
     display:block;
   }
+  .toll-notice-row {
+    color:#ffcc80;
+    font-size:10.5px;
+    padding:4px 0 2px;
+    line-height:1.35;
+  }
   .toll-override-bar {
     display:flex;
     align-items:center;
@@ -855,7 +891,15 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v7.7.4 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">PERSONAL EDITION v7.7.5 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+    </div>
+
+    <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
+      <span>Live map &amp; toll engine needs a HERE API key (or continue in offline estimate mode).</span>
+      <div class="api-key-banner-actions">
+        <button type="button" id="banner-set-key-btn" class="api-key-set-btn">Set Key</button>
+        <button type="button" id="banner-dismiss-key-btn" class="api-key-dismiss-btn">Later</button>
+      </div>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -1006,9 +1050,9 @@
 (() => {
   'use strict';
 
-  // No API key is embedded in this file. Prompt once on first run, then
-  // keep it in localStorage on this device only (never in JSON backups).
+  // No API key is embedded in this file. Kept in localStorage on this device only (never in JSON backups).
   const HERE_API_KEY_STORAGE = 'rideshareMyHereApiKey';
+  const HERE_KEY_DISMISSED_KEY = 'rideshareMyHereKeyPromptDismissed';
   function sanitizeApiKey(raw) {
     const key = String(raw || '').trim();
     return /^[A-Za-z0-9_-]{20,128}$/.test(key) ? key : '';
@@ -1020,22 +1064,16 @@
   function saveHereApiKey(raw) {
     const key = sanitizeApiKey(raw);
     try {
-      if (key) localStorage.setItem(HERE_API_KEY_STORAGE, key);
-      else localStorage.removeItem(HERE_API_KEY_STORAGE);
+      if (key) {
+        localStorage.setItem(HERE_API_KEY_STORAGE, key);
+        sessionStorage.removeItem(HERE_KEY_DISMISSED_KEY);
+      } else {
+        localStorage.removeItem(HERE_API_KEY_STORAGE);
+      }
     } catch {}
     return key;
   }
   let HERE_API_KEY = loadHereApiKey();
-  function ensureHereApiKey() {
-    if (HERE_API_KEY) return HERE_API_KEY;
-    const entered = window.prompt(
-      'Enter your HERE API key. It will be stored only on this device.\n' +
-      'Cancel to use offline estimate mode (saved and curated places only).'
-    );
-    if (entered == null) return '';
-    HERE_API_KEY = saveHereApiKey(entered);
-    return HERE_API_KEY;
-  }
   const EXPECTED_HOST = 'zulkiflyilias-tech.github.io';
 
   // All monetary values are stored and calculated as integer sen (cents).
@@ -1057,6 +1095,7 @@
 
   const SETTINGS_KEY = 'rideshareMY.settings';
   const ROUTES_STORAGE_KEY = 'rideshareMY.routes';
+  const TOLL_PREF_KEY = 'rideshareMY.tollPaymentPref';
   const MAX_PINNED_ROUTES = 8;
   const MAX_RECENT_ROUTES = 6;
   const MAX_VIA_STOPS = 5;
@@ -1427,6 +1466,16 @@
     }
   ];
 
+  function loadTollPaymentPref() {
+    try {
+      const v = localStorage.getItem(TOLL_PREF_KEY);
+      return v === 'cash' ? 'cash' : 'transponder';
+    } catch { return 'transponder'; }
+  }
+  function saveTollPaymentPref(pref) {
+    try { localStorage.setItem(TOLL_PREF_KEY, pref === 'cash' ? 'cash' : 'transponder'); } catch {}
+  }
+
   const state = {
     settings: loadSettings(),
     pickup: null,
@@ -1441,7 +1490,7 @@
     pendingConfirm: null,
     fetchAbortCtrl: null,
     userGeo: null,
-    tollPaymentPref: 'transponder',
+    tollPaymentPref: loadTollPaymentPref(),
     manualTollCents: null
   };
 
@@ -1472,7 +1521,8 @@
     mapHintBadge: $('map-hint-badge'),
     mapHostBadge: $('map-host-badge'),
     tollPaymentSelect: $('toll-payment-select'),
-    tollManualInput: $('toll-manual-input')
+    tollManualInput: $('toll-manual-input'),
+    apiKeyBanner: $('api-key-banner')
   };
 
   function rm(cents) { return 'RM ' + (Math.round(Number(cents || 0)) / 100).toFixed(2); }
@@ -1718,6 +1768,13 @@
   function syncInputStates() {
     el.pickup.classList.toggle('unconfirmed', Boolean(el.pickup.value.trim()) && !state.pickup);
     el.dropoff.classList.toggle('unconfirmed', Boolean(el.dropoff.value.trim()) && !state.dropoff);
+    Array.from(el.viaList.children).forEach((row, idx) => {
+      const inp = row.querySelector('.via-input');
+      const vObj = state.vias[idx];
+      if (inp && vObj) {
+        inp.classList.toggle('unconfirmed', Boolean(inp.value.trim()) && (vObj.lat == null || vObj.lng == null));
+      }
+    });
   }
 
   function renderQuickBar() {
@@ -1794,30 +1851,68 @@
     }).catch(() => {});
   }
 
-  let map, mapGroup, mapUi, activeInfoBubble;
-  ensureHereApiKey();
-  try {
-    if (!HERE_API_KEY) throw new Error('No HERE API key: offline estimate mode');
-    const platform = new H.service.Platform({ apikey: HERE_API_KEY });
-    const layers = platform.createDefaultLayers();
-    map = new H.Map($('map'), layers.vector.normal.map, {
-      center: { lat: 3.1390, lng: 101.6869 },
-      zoom: 11,
-      pixelRatio: window.devicePixelRatio || 1
-    });
-    new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
-    mapUi = H.ui.UI.createDefault(map, layers);
-    mapGroup = new H.map.Group();
-    map.addObject(mapGroup);
-    map.addEventListener('tap', evt => {
-      if (evt.target && evt.target !== map) return;
-      const coord = map.screenToGeo(evt.currentPointer.viewportX, evt.currentPointer.viewportY);
-      reverseGeocode(coord.lat, coord.lng, state.activeField === 'dropoff' ? 'dropoff' : 'pickup');
-    });
-    window.addEventListener('resize', () => map.getViewPort().resize());
-  } catch (e) {
-    console.warn('Map init warning:', e);
+  let map, mapGroup, mapUi, activeInfoBubble, mapResizeBound = false;
+
+  function initHereMapIfNeeded() {
+    if (map || !HERE_API_KEY || typeof H === 'undefined') return Boolean(map);
+    try {
+      const platform = new H.service.Platform({ apikey: HERE_API_KEY });
+      const layers = platform.createDefaultLayers();
+      map = new H.Map($('map'), layers.vector.normal.map, {
+        center: { lat: 3.1390, lng: 101.6869 },
+        zoom: 11,
+        pixelRatio: window.devicePixelRatio || 1
+      });
+      new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
+      mapUi = H.ui.UI.createDefault(map, layers);
+      mapGroup = new H.map.Group();
+      map.addObject(mapGroup);
+      map.addEventListener('tap', evt => {
+        if (evt.target && evt.target !== map) return;
+        const coord = map.screenToGeo(evt.currentPointer.viewportX, evt.currentPointer.viewportY);
+        reverseGeocode(coord.lat, coord.lng, state.activeField === 'dropoff' ? 'dropoff' : 'pickup');
+      });
+      if (!mapResizeBound) {
+        mapResizeBound = true;
+        window.addEventListener('resize', () => { if (map) map.getViewPort().resize(); });
+      }
+      return true;
+    } catch (e) {
+      console.warn('Map init warning:', e);
+      return false;
+    }
   }
+
+  function updateApiKeyBanner() {
+    if (!el.apiKeyBanner) return;
+    let dismissed = false;
+    try { dismissed = sessionStorage.getItem(HERE_KEY_DISMISSED_KEY) === '1'; } catch {}
+    el.apiKeyBanner.style.display = (!HERE_API_KEY && !dismissed) ? 'flex' : 'none';
+  }
+
+  function openSettingsForKey() {
+    const settingsPanel = $('settings-panel');
+    if (settingsPanel) {
+      settingsPanel.open = true;
+      settingsPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    const keyInput = $('setting-here-api-key');
+    if (keyInput) keyInput.focus();
+  }
+
+  if ($('banner-set-key-btn')) {
+    $('banner-set-key-btn').onclick = () => openSettingsForKey();
+  }
+  if ($('banner-dismiss-key-btn')) {
+    $('banner-dismiss-key-btn').onclick = () => {
+      try { sessionStorage.setItem(HERE_KEY_DISMISSED_KEY, '1'); } catch {}
+      updateApiKeyBanner();
+    };
+  }
+
+  // Non-blocking startup: initialize map immediately if a key is already saved; otherwise show a non-blocking banner.
+  initHereMapIfNeeded();
+  updateApiKeyBanner();
 
   function clearMapLayers() {
     if (activeInfoBubble && mapUi) {
@@ -1851,6 +1946,10 @@
 
   let revGeoSeq = 0;
   async function reverseGeocode(lat, lng, target) {
+    if (!HERE_API_KEY) {
+      showError('Set a HERE API key in Settings to reverse-geocode map pins.');
+      return;
+    }
     const mySeq = ++revGeoSeq;
     try {
       const url = `https://revgeocode.search.hereapi.com/v1/revgeocode?at=${lat},${lng}&lang=en-US&apiKey=${HERE_API_KEY}`;
@@ -2428,12 +2527,39 @@
   }
 
   // =========================================================================
-  // HERE Routing API v8 Native Toll Engine (Multi-Section Deduplication + Payment Tiers)
+  // HERE Routing API v8 Native Toll Engine (Hardened Deduplication + Location Pairing)
   // =========================================================================
+  function pickPreferredTollFare(group, paymentPref) {
+    if (!Array.isArray(group) || !group.length) return null;
+    return (
+      group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes(paymentPref)) ||
+      (paymentPref === 'cash'
+        ? group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes('card'))
+        : group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes('transponder'))) ||
+      group[0]
+    );
+  }
+
+  function matchTollLocation(picked, locations, fallbackIdx) {
+    if (!Array.isArray(locations) || !locations.length) return null;
+    // 1. Direct name match when HERE includes plaza name in both fare and location
+    const fareName = String(picked?.name || '').trim().toLowerCase();
+    if (fareName && !isGenericTollLabel(fareName)) {
+      const byName = locations.find(l => String(l?.name || '').trim().toLowerCase() === fareName);
+      if (byName) return byName;
+    }
+    // 2. Positional match only when index is within bounds (avoid clamping disparate arrays to last element)
+    if (fallbackIdx < locations.length) return locations[fallbackIdx];
+    // 3. Single-location toll object applies to its sole collection point
+    if (locations.length === 1) return locations[0];
+    return null;
+  }
+
   function extractHereRouteTolls(rawRoute, paymentPref = 'transponder') {
     const seenFareIds = new Set();
     const plazas = [];
     let totalCents = 0;
+    let nonMyrSkipped = false;
 
     const notices = Array.isArray(rawRoute?.notices) ? rawRoute.notices : [];
     const violatedAvoidToll = notices.some(n => n.code === 'violatedAvoidTollRoad');
@@ -2445,37 +2571,48 @@
         const fares = Array.isArray(tollObj.fares) ? tollObj.fares : [];
         const locations = Array.isArray(tollObj.tollCollectionLocations) ? tollObj.tollCollectionLocations : [];
 
-        // Group fares by plaza name / location / system so payment method alternatives don't get summed twice
-        const groupedFares = new Map();
+        // Group payment-tier alternatives for the same toll event without collapsing distinct plazas.
+        const groupedEvents = new Map();
         fares.forEach((f, fIdx) => {
-          if (f.id && seenFareIds.has(f.id)) return;
-          const locHint = locations[fIdx]?.name || (locations[fIdx]?.location ? `${locations[fIdx].location.lat},${locations[fIdx].location.lng}` : '');
-          const groupKey = (f.name || locHint || systemName) + '::' + (f.reason || '');
-          if (!groupedFares.has(groupKey)) groupedFares.set(groupKey, []);
-          groupedFares.get(groupKey).push(f);
+          if (f?.id && seenFareIds.has(f.id)) return;
+
+          const matchedLoc = matchTollLocation(f, locations, fIdx);
+          const locCoordKey = matchedLoc?.location
+            ? `${Number(matchedLoc.location.lat).toFixed(4)},${Number(matchedLoc.location.lng).toFixed(4)}`
+            : '';
+          const locNameKey = String(matchedLoc?.name || '').trim().toLowerCase();
+          const fareNameKey = String(f?.name || '').trim().toLowerCase();
+
+          // Key includes coordinate/location identity when available so two generic-named plazas never collide;
+          // when neither coordinate nor distinct name exists, group by payment-method alternatives on the same tollObj.
+          const identityPart = locCoordKey || (!isGenericTollLabel(fareNameKey) ? fareNameKey : (!isGenericTollLabel(locNameKey) ? locNameKey : 'generic'));
+          const groupKey = `${identityPart}::${f?.reason || ''}::${f?.price?.value ?? ''}`;
+          // Also merge payment variants (e.g. TnG 2.10 vs Cash 2.30) for the exact same plaza identity + reason
+          const variantKey = `${identityPart}::${f?.reason || ''}`;
+          const keyToUse = (identityPart !== 'generic' || locations.length <= 1) ? variantKey : `${groupKey}::${fIdx}`;
+
+          if (!groupedEvents.has(keyToUse)) {
+            groupedEvents.set(keyToUse, { fares: [], loc: matchedLoc });
+          }
+          groupedEvents.get(keyToUse).fares.push(f);
         });
 
-        let locCursor = 0;
-        groupedFares.forEach(group => {
-          const picked =
-            group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes(paymentPref)) ||
-            (paymentPref === 'cash'
-              ? group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes('card'))
-              : group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes('transponder'))) ||
-            group[0];
-
+        groupedEvents.forEach(entry => {
+          const picked = pickPreferredTollFare(entry.fares, paymentPref);
           if (!picked) return;
-          // Mark all sibling fare IDs in this group as seen so multi-leg via stops never double-count
-          group.forEach(g => { if (g.id) seenFareIds.add(g.id); });
+
+          // Mark every sibling payment-tier ID in this toll event as seen across multi-leg sections
+          entry.fares.forEach(g => { if (g?.id) seenFareIds.add(g.id); });
 
           const rawVal = Number(picked.price?.value);
           const currency = picked.price?.currency || 'MYR';
+          if (Number.isFinite(rawVal) && currency !== 'MYR') {
+            nonMyrSkipped = true;
+          }
           const cents = Number.isFinite(rawVal) && currency === 'MYR' ? Math.round(rawVal * 100) : 0;
           totalCents += cents;
 
-          const loc = locations[locCursor] || locations[locations.length - 1] || null;
-          locCursor++;
-
+          const loc = entry.loc;
           const lat = Number.isFinite(Number(loc?.location?.lat)) ? Number(loc.location.lat) : null;
           const lng = Number.isFinite(Number(loc?.location?.lng)) ? Number(loc.location.lng) : null;
 
@@ -2505,7 +2642,7 @@
       plazas,
       hasTolls: plazas.length > 0 || totalCents > 0,
       violatedAvoidToll,
-      currencyUnsupported
+      currencyUnsupported: currencyUnsupported || nonMyrSkipped
     };
   }
 
@@ -2516,7 +2653,7 @@
     return rt?.tollInfo?.totalCents || 0;
   }
 
-  // Supports both keyword matching, coordinate-zone matching, and 100% pass-through highway tolls
+  // Supports word-boundary keyword matching, coordinate-zone matching, and 100% pass-through highway tolls
   function calcFare(distanceKm, pickup, dropoff, vias = [], tollCents = 0) {
     const s = sanitizeSettings({ ...state.settings, moneyUnit: 'cents' });
     const rawDistanceKm = Number(distanceKm);
@@ -2527,10 +2664,10 @@
     const allPoints = [normalizeStop(pickup), ...vias.map(normalizeStop), normalizeStop(dropoff)];
     const combinedNames = allPoints.map(p => p.title || '').join(' ');
 
-    const isHill = /genting|cameron|fraser|awana|gohtong/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, HILL_SURCHARGE_ZONES));
+    const isHill = /\b(genting|cameron|fraser|awana|gohtong)\b/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, HILL_SURCHARGE_ZONES));
     const hillSurcharge = isHill ? s.hillSurcharge : 0;
 
-    const isUrban = /klcc|kl sentral|nu sentral|mid valley|the gardens|klia/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, URBAN_SURCHARGE_ZONES));
+    const isUrban = /\b(klcc|kl sentral|nu sentral|mid valley|midvalley|the gardens|klia|klia2)\b/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, URBAN_SURCHARGE_ZONES));
     const urbanSurcharge = isUrban ? s.urbanSurcharge : 0;
 
     const longHaul = s.longHaulTriggerKm > 0 && safeDistanceKm >= s.longHaulTriggerKm
@@ -2735,7 +2872,8 @@
       const nearDuplicate = kept.some(existing =>
         Math.abs(existing.distanceKm - route.distanceKm) <= maxDistanceKm &&
         Math.abs(existing.durationMin - route.durationMin) <= maxDurationMin &&
-        existing.fare.tollCents === route.fare.tollCents
+        existing.fare.tollCents === route.fare.tollCents &&
+        Boolean(existing.isTollFreeRoute) === Boolean(route.isTollFreeRoute)
       );
       if (!nearDuplicate) kept.push(route);
     }
@@ -2821,7 +2959,9 @@
   };
 
   function makeSvgIcon(label, bg) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><circle cx="13" cy="13" r="11" fill="${bg}" stroke="#fff" stroke-width="2"/><text x="13" y="17" font-size="11" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle" fill="#fff">${label}</text></svg>`;
+    const safeLabel = escHtml(label);
+    const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(String(bg || '')) ? bg : '#8e24aa';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><circle cx="13" cy="13" r="11" fill="${safeBg}" stroke="#fff" stroke-width="2"/><text x="13" y="17" font-size="11" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle" fill="#fff">${safeLabel}</text></svg>`;
     return new H.map.Icon(svg, { anchor: { x: 13, y: 13 } });
   }
 
@@ -2846,21 +2986,33 @@
 
     if (!plazas.length) {
       plazaListEl.innerHTML = `<div class="toll-plaza-row"><span>${rt.isOfflineEstimate ? 'Tolls unknown in offline estimate. Use manual override if known.' : 'No highway tolls detected along this route.'}</span><span>RM 0.00</span></div>`;
-      return;
+    } else {
+      plazas.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'toll-plaza-row';
+        row.innerHTML = `
+          <div>
+            <b>${escHtml(p.name)}</b>
+            <span class="toll-plaza-meta">${escHtml(p.system)} · ${escHtml(p.methodLabel)}</span>
+          </div>
+          <span>${rm(p.cents)}</span>
+        `;
+        plazaListEl.appendChild(row);
+      });
     }
 
-    plazas.forEach(p => {
-      const row = document.createElement('div');
-      row.className = 'toll-plaza-row';
-      row.innerHTML = `
-        <div>
-          <b>${escHtml(p.name)}</b>
-          <span class="toll-plaza-meta">${escHtml(p.system)} · ${escHtml(p.methodLabel)}</span>
-        </div>
-        <span>${rm(p.cents)}</span>
-      `;
-      plazaListEl.appendChild(row);
-    });
+    if (rt.tollInfo?.violatedAvoidToll) {
+      const warn = document.createElement('div');
+      warn.className = 'toll-notice-row';
+      warn.textContent = '⚠️ No completely toll-free road exists for part of this trip; unavoidable tolls are included.';
+      plazaListEl.appendChild(warn);
+    }
+    if (rt.tollInfo?.currencyUnsupported) {
+      const warn = document.createElement('div');
+      warn.className = 'toll-notice-row';
+      warn.textContent = '⚠️ Non-MYR toll tariff detected on a segment and excluded; verify or use manual override.';
+      plazaListEl.appendChild(warn);
+    }
   }
 
   function selectRoute(idx) {
@@ -2892,6 +3044,7 @@
     const s = state.settings;
     $('fare-policy-note').textContent = `Rate: ${rm(s.ratePerKm)}/km (min ${rm(s.minimumFare)}) · Commission: ${s.adminPercent}% on fare from RM10.00 (min ${rm(s.adminMinimum)}) · Tolls passed 100% to driver.`;
 
+    initHereMapIfNeeded();
     if (map && mapGroup && rt.points.length > 1) {
       clearMapLayers();
       const line = new H.geo.LineString();
@@ -3007,6 +3160,7 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
     $('setting-rounding').value = String(s.roundingUnit);
     $('setting-offline-road-factor').value = s.offlineRoadFactor.toFixed(2);
     $('setting-here-api-key').value = HERE_API_KEY;
+    if (el.tollPaymentSelect) el.tollPaymentSelect.value = state.tollPaymentPref;
   }
 
   function recalculateCurrentRoutes() {
@@ -3030,6 +3184,7 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
   if (el.tollPaymentSelect) {
     el.tollPaymentSelect.onchange = () => {
       state.tollPaymentPref = el.tollPaymentSelect.value;
+      saveTollPaymentPref(state.tollPaymentPref);
       recalculateCurrentRoutes();
     };
   }
@@ -3066,11 +3221,25 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
       roundingUnit: Number($('setting-rounding').value),
       offlineRoadFactor: numVal('offline-road-factor', DEFAULT_SETTINGS.offlineRoadFactor, 2)
     });
-    const enteredKey = $('setting-here-api-key').value.trim();
-    if (enteredKey !== HERE_API_KEY) {
-      HERE_API_KEY = saveHereApiKey(enteredKey);
-      window.location.reload();
+    const rawKeyInput = $('setting-here-api-key').value.trim();
+    const cleanedKey = sanitizeApiKey(rawKeyInput);
+    if (rawKeyInput && !cleanedKey) {
+      showError('Invalid HERE API key format (expected 20–128 alphanumeric, underscore, or hyphen characters).');
       return;
+    }
+    const keyChanged = cleanedKey !== HERE_API_KEY;
+    if (keyChanged) {
+      const hadMapBefore = Boolean(map);
+      HERE_API_KEY = saveHereApiKey(cleanedKey);
+      updateApiKeyBanner();
+      if (!hadMapBefore && HERE_API_KEY) {
+        initHereMapIfNeeded();
+        if (state.pickup && state.dropoff) fetchRoutes();
+      } else if (hadMapBefore) {
+        showConfirm('Reload page now so the map SDK binds your updated HERE API key?', () => {
+          window.location.reload();
+        });
+      }
     }
     recalculateCurrentRoutes();
     const saveBtn = $('save-settings-btn');
@@ -3200,6 +3369,28 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
         tollExtracted.plazas.length === 2 &&
         tollExtracted.plazas[0].name === 'Plaza Tol Setia Alam' &&
         tollExtracted.plazas[1].name === 'Genting Sempah Tunnel / Genting Highlands Entry'
+      );
+
+      // Multi-plaza generic names inside a single toll object with distinct locations must NOT collapse together
+      const multiPlazaSingleTollObj = extractHereRouteTolls({
+        sections: [{ tolls: [{
+          tollSystem: 'Malaysian Highway Toll Rate System',
+          tollCollectionLocations: [
+            { location: { lat: 3.0954, lng: 101.4758 } },
+            { location: { lat: 3.2484, lng: 101.7258 } }
+          ],
+          fares: [
+            { id: 'm1', name: 'Malaysian Highway Toll Rate System', price: { value: 2.10, currency: 'MYR', paymentMethods: ['transponder'] } },
+            { id: 'm2', name: 'Malaysian Highway Toll Rate System', price: { value: 3.50, currency: 'MYR', paymentMethods: ['transponder'] } }
+          ]
+        }] }]
+      }, 'transponder');
+      check(
+        'Multi-plaza generic fares with distinct coordinates remain separate plazas',
+        multiPlazaSingleTollObj.totalCents === 560 &&
+        multiPlazaSingleTollObj.plazas.length === 2 &&
+        multiPlazaSingleTollObj.plazas[0].name === 'Plaza Tol Setia Alam' &&
+        multiPlazaSingleTollObj.plazas[1].name === 'Plaza Tol Gombak'
       );
 
       const genericNoLoc = extractHereRouteTolls({
