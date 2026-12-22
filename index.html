@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.1.1">
+<meta name="application-version" content="7.1.2">
 <meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance.">
-<title>Rideshare MY Personal Edition v7.1.1</title>
+<title>Rideshare MY Personal Edition v7.1.2</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
 <style>
   :root {
@@ -788,14 +788,14 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v7.1.1 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">PERSONAL EDITION v7.1.2 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
 
     <div class="routing-wrapper">
       <div class="input-container">
-        <input class="location-input" type="text" id="pickup" placeholder="Enter Pickup Location (e.g. Setia Alam, KLCC)..." autocomplete="off" enterkeyhint="search" aria-label="Pickup location">
+        <input class="location-input" type="text" id="pickup" placeholder="Enter Pickup Location (e.g. Setia Alam, KLCC)..." autocomplete="off" enterkeyhint="search" aria-label="Pickup location" aria-expanded="false" aria-controls="pickup-suggestions">
         <div class="action-group">
           <button class="icon-btn" id="current-loc-btn" title="Use current location" aria-label="Use current location">🎯</button>
           <button class="icon-btn clear-btn" id="clear-pickup" title="Clear pickup" aria-label="Clear pickup">&times;</button>
@@ -811,7 +811,7 @@
       </div>
 
       <div class="input-container">
-        <input class="location-input" type="text" id="dropoff" placeholder="Enter Drop-off Location (e.g. Genting, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Drop-off location">
+        <input class="location-input" type="text" id="dropoff" placeholder="Enter Drop-off Location (e.g. Genting, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Drop-off location" aria-expanded="false" aria-controls="dropoff-suggestions">
         <div class="action-group">
           <button class="icon-btn clear-btn" id="clear-dropoff" title="Clear drop-off" aria-label="Clear drop-off">&times;</button>
         </div>
@@ -947,6 +947,20 @@
   const MAX_PINNED_ROUTES = 8;
   const MAX_RECENT_ROUTES = 6;
   const MAX_VIA_STOPS = 5;
+
+  // Coordinate zones for automatic surcharge detection (ensures map-tapped pins match dropdown picks)
+  const URBAN_SURCHARGE_ZONES = [
+    { name: 'KLCC', lat: 3.15785, lng: 101.71185, radiusKm: 1.2 },
+    { name: 'KL Sentral / NU Sentral', lat: 3.13412, lng: 101.68612, radiusKm: 1.0 },
+    { name: 'Mid Valley / The Gardens', lat: 3.11782, lng: 101.67741, radiusKm: 1.0 },
+    { name: 'KLIA Terminal 1 & 2', lat: 2.74880, lng: 101.69530, radiusKm: 3.5 }
+  ];
+
+  const HILL_SURCHARGE_ZONES = [
+    { name: 'Genting Highlands', lat: 3.42502, lng: 101.79451, radiusKm: 6.0 },
+    { name: 'Cameron Highlands', lat: 4.47180, lng: 101.37670, radiusKm: 12.0 },
+    { name: 'Fraser Hill', lat: 3.71190, lng: 101.73660, radiusKm: 5.0 }
+  ];
 
   // Curated Malaysian Hubs with GrabMaps-style Entrance / Drop-off Points & Aliases
   const MY_QUICK_PLACES = [
@@ -1169,7 +1183,46 @@
     return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
 
-  // Haversine straight-line distance in km (used for Google/Grab-style proximity badges & ranking)
+  function isValidCoordPoint(pt) {
+    return Boolean(
+      pt &&
+      typeof pt === 'object' &&
+      typeof pt.title === 'string' &&
+      pt.title.trim().length > 0 &&
+      Number.isFinite(Number(pt.lat)) &&
+      Number.isFinite(Number(pt.lng)) &&
+      Math.abs(Number(pt.lat)) <= 90 &&
+      Math.abs(Number(pt.lng)) <= 180
+    );
+  }
+
+  function sanitizeRouteRecord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (!isValidCoordPoint(raw.pickup) || !isValidCoordPoint(raw.dropoff)) return null;
+    const cleanVias = Array.isArray(raw.vias)
+      ? raw.vias.filter(isValidCoordPoint).slice(0, MAX_VIA_STOPS).map(v => ({
+          title: v.title.trim(),
+          lat: Number(v.lat),
+          lng: Number(v.lng)
+        }))
+      : [];
+    return {
+      label: typeof raw.label === 'string' ? raw.label.trim().slice(0, 48) : '',
+      pickup: {
+        title: raw.pickup.title.trim(),
+        lat: Number(raw.pickup.lat),
+        lng: Number(raw.pickup.lng)
+      },
+      dropoff: {
+        title: raw.dropoff.title.trim(),
+        lat: Number(raw.dropoff.lat),
+        lng: Number(raw.dropoff.lng)
+      },
+      vias: cleanVias
+    };
+  }
+
+  // Haversine straight-line distance in km
   function haversineKm(lat1, lng1, lat2, lng2) {
     if ([lat1, lng1, lat2, lng2].some(v => v == null || !Number.isFinite(Number(v)))) return null;
     const R = 6371;
@@ -1179,6 +1232,14 @@
               Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
               Math.sin(dLng / 2) * Math.sin(dLng / 2);
     return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function isPointInZones(pt, zones) {
+    if (!pt || !Number.isFinite(Number(pt.lat)) || !Number.isFinite(Number(pt.lng))) return false;
+    return zones.some(z => {
+      const dist = haversineKm(Number(pt.lat), Number(pt.lng), z.lat, z.lng);
+      return dist != null && dist <= z.radiusKm;
+    });
   }
 
   function formatProximityBadge(km) {
@@ -1297,8 +1358,12 @@
     try {
       const parsed = JSON.parse(localStorage.getItem(ROUTES_STORAGE_KEY) || '{"pinned":[],"recent":[]}');
       return {
-        pinned: Array.isArray(parsed.pinned) ? parsed.pinned.slice(0, MAX_PINNED_ROUTES) : [],
-        recent: Array.isArray(parsed.recent) ? parsed.recent.slice(0, MAX_RECENT_ROUTES) : []
+        pinned: Array.isArray(parsed.pinned)
+          ? parsed.pinned.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_PINNED_ROUTES)
+          : [],
+        recent: Array.isArray(parsed.recent)
+          ? parsed.recent.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_RECENT_ROUTES)
+          : []
       };
     } catch {
       return { pinned: [], recent: [] };
@@ -1307,8 +1372,12 @@
 
   function saveSavedRoutes(data) {
     const clean = {
-      pinned: Array.isArray(data?.pinned) ? data.pinned.slice(0, MAX_PINNED_ROUTES) : [],
-      recent: Array.isArray(data?.recent) ? data.recent.slice(0, MAX_RECENT_ROUTES) : []
+      pinned: Array.isArray(data?.pinned)
+        ? data.pinned.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_PINNED_ROUTES)
+        : [],
+      recent: Array.isArray(data?.recent)
+        ? data.recent.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_RECENT_ROUTES)
+        : []
     };
     try {
       localStorage.setItem(ROUTES_STORAGE_KEY, JSON.stringify(clean));
@@ -1394,14 +1463,13 @@
     });
   }
 
-  // Host referrer indicator & silent initial GPS proximity calibration
   function updateHostBadge() {
     if (!el.mapHostBadge) return;
     const host = window.location.hostname || 'local';
     const matched = host === EXPECTED_HOST || host.endsWith('.' + EXPECTED_HOST);
     el.mapHostBadge.textContent = matched
       ? `🔒 HERE v3.2 · ${EXPECTED_HOST}/*`
-      : `HERE v3.2 · ${host} (restrict: ${EXPECTED_HOST}/*)`;
+      : `HERE v3.2 · ${host} (personal)`;
   }
 
   function warmUpUserGeoSilently() {
@@ -1438,6 +1506,16 @@
     window.addEventListener('resize', () => map.getViewPort().resize());
   } catch (e) {
     console.warn('Map init warning:', e);
+  }
+
+  function clearMapLayers() {
+    if (activeInfoBubble && mapUi) {
+      try { mapUi.removeBubble(activeInfoBubble); } catch {}
+      activeInfoBubble = null;
+    }
+    if (mapGroup) {
+      mapGroup.removeAll();
+    }
   }
 
   function showMarkerBubble(coord, htmlContent) {
@@ -1489,7 +1567,6 @@
     }
   }
 
-  // Extract individual saved/recent places so autocomplete can prioritize user history (Google Maps style)
   function getHistoryPlaces(queryLower) {
     const saved = loadSavedRoutes();
     const seen = new Set();
@@ -1523,7 +1600,6 @@
     return results.slice(0, queryLower ? 3 : 6);
   }
 
-  // Determine reference point for distance badge (Pickup -> User GPS -> Klang Valley)
   function getReferenceCoord(fieldRole) {
     if (fieldRole === 'dropoff' && state.pickup) return { lat: state.pickup.lat, lng: state.pickup.lng };
     if (fieldRole === 'via') {
@@ -1539,7 +1615,6 @@
     return { lat: 3.139, lng: 101.6869 };
   }
 
-  // Enhanced Search Engine: History + Curated Hubs (with Entrances) + HERE Autosuggest & Discover fallback
   async function searchPlaces(query, fieldRole = 'pickup', signal = null) {
     const q = query.trim();
     const qLower = q.toLowerCase();
@@ -1547,7 +1622,6 @@
 
     const historyItems = getHistoryPlaces(qLower);
 
-    // Zero-query UX: show Recent/Pinned places + Top Quick Hubs on focus
     if (!qLower) {
       const topHubs = MY_QUICK_PLACES.slice(0, 5).map(p => ({ ...p, sourceType: 'curated' }));
       const combinedZero = [...historyItems];
@@ -1560,7 +1634,6 @@
       }));
     }
 
-    // Match curated Malaysian hubs by title, address, or aliases
     const curatedMatches = MY_QUICK_PLACES.filter(p => {
       const inTitle = p.title.toLowerCase().includes(qLower);
       const inAddr = (p.address || '').toLowerCase().includes(qLower);
@@ -1593,7 +1666,6 @@
             };
           });
 
-        // Fallback to HERE Discover endpoint if Autosuggest returns sparse results for specific building/shop names
         if (remoteItems.length < 2 && qLower.length >= 3) {
           const discUrl = `https://discover.search.hereapi.com/v1/discover?q=${encodeURIComponent(q)}&at=${bias}&in=countryCode:MYS&limit=5&apiKey=${HERE_API_KEY}`;
           const dRes = await fetch(discUrl, { signal });
@@ -1619,7 +1691,6 @@
       }
     }
 
-    // Merge & deduplicate (History -> Curated Hubs with Entrances -> HERE Remote Results)
     const merged = [];
     const seenCoords = [];
     const addUnique = item => {
@@ -1650,18 +1721,30 @@
     let requestSeq = 0;
     let searchAbortCtrl = null;
 
+    function setDropdownVisibility(visible) {
+      sugEl.style.display = visible ? 'block' : 'none';
+      inputEl.setAttribute('aria-expanded', String(visible));
+      if (!visible) {
+        inputEl.removeAttribute('aria-activedescendant');
+      }
+    }
+
     function highlightItem(idx) {
       const nodes = sugEl.querySelectorAll('.suggestion-item');
       nodes.forEach((n, i) => {
         const active = i === idx;
         n.classList.toggle('active-item', active);
-        if (active) n.scrollIntoView({ block: 'nearest' });
+        n.setAttribute('aria-selected', String(active));
+        if (active) {
+          inputEl.setAttribute('aria-activedescendant', n.id);
+          n.scrollIntoView({ block: 'nearest' });
+        }
       });
     }
 
     function chooseItem(item) {
       inputEl.value = item.title;
-      sugEl.style.display = 'none';
+      setDropdownVisibility(false);
       activeIdx = -1;
       onSelect(item);
       syncInputStates();
@@ -1674,14 +1757,17 @@
 
       if (!items.length) {
         sugEl.innerHTML = '<div class="suggestion-empty">No matching places found. Try a street, mall, or landmark name.</div>';
-        sugEl.style.display = 'block';
+        setDropdownVisibility(true);
         return;
       }
 
-      items.forEach(item => {
+      const listPrefix = sugEl.id || `${fieldRole}-sug`;
+      items.forEach((item, idx) => {
         const row = document.createElement('div');
         row.className = 'suggestion-item';
+        row.id = `${listPrefix}-opt-${idx}`;
         row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', 'false');
 
         const { icon, cls } = getCategoryIcon(item.cat, item.sourceType);
         const distText = formatProximityBadge(item.distanceKm);
@@ -1701,7 +1787,6 @@
           </div>
         `;
 
-        // GrabMaps-style Entrance / Drop-off Sub-Pills
         if (Array.isArray(item.entrances) && item.entrances.length) {
           const mainCol = row.querySelector('.sug-main-col');
           const entWrap = document.createElement('div');
@@ -1730,7 +1815,7 @@
         sugEl.appendChild(row);
       });
 
-      sugEl.style.display = 'block';
+      setDropdownVisibility(true);
     }
 
     async function triggerSearch(showLoader = false) {
@@ -1744,7 +1829,7 @@
 
       if (showLoader && query.trim().length >= 2) {
         sugEl.innerHTML = '<div class="sug-loading">🔍 Searching places…</div>';
-        sugEl.style.display = 'block';
+        setDropdownVisibility(true);
       }
 
       try {
@@ -1784,7 +1869,7 @@
           if (seq === requestSeq && inputEl.value === query && quick[0]) chooseItem(quick[0]);
         }
       } else if (e.key === 'Escape') {
-        sugEl.style.display = 'none';
+        setDropdownVisibility(false);
         activeIdx = -1;
       }
     });
@@ -1802,7 +1887,9 @@
     });
 
     document.addEventListener('click', e => {
-      if (!sugEl.contains(e.target) && e.target !== inputEl) sugEl.style.display = 'none';
+      if (!sugEl.contains(e.target) && e.target !== inputEl) {
+        setDropdownVisibility(false);
+      }
     });
   }
 
@@ -1838,6 +1925,7 @@
     setActiveField('pickup');
     toggleClearBtns();
     syncInputStates();
+    clearMapLayers();
     el.resultCard.style.display = 'none';
     el.routeBox.style.display = 'none';
     el.pickup.focus();
@@ -1848,6 +1936,7 @@
     setActiveField('dropoff');
     toggleClearBtns();
     syncInputStates();
+    clearMapLayers();
     el.resultCard.style.display = 'none';
     el.routeBox.style.display = 'none';
     el.dropoff.focus();
@@ -1907,14 +1996,15 @@
     };
     state.vias.push(viaObj);
 
+    const sugListId = `via-suggestions-${id}`;
     const row = document.createElement('div');
     row.className = 'via-row';
     row.innerHTML = `
       <span class="via-badge">Stop ${state.vias.length}</span>
       <div class="via-input-wrap">
-        <input class="via-input" type="text" placeholder="Intermediate stop..." autocomplete="off" enterkeyhint="search">
+        <input class="via-input" type="text" placeholder="Intermediate stop..." autocomplete="off" enterkeyhint="search" aria-label="Intermediate stop" aria-expanded="false" aria-controls="${sugListId}">
         <button type="button" class="via-clear-btn" title="Clear stop">&times;</button>
-        <div class="suggestions" role="listbox"></div>
+        <div id="${sugListId}" class="suggestions" role="listbox"></div>
       </div>
       <button type="button" class="remove-via-btn" title="Remove stop">&times;</button>
     `;
@@ -1975,17 +2065,23 @@
 
   el.addViaBtn.onclick = () => addViaStop(null);
 
-  function calcFare(distanceKm, pickupTitle, dropoffTitle, viaTitles = []) {
+  // Supports both keyword matching and coordinate-zone matching (so map pins get identical surcharges)
+  function calcFare(distanceKm, pickup, dropoff, vias = []) {
     const s = sanitizeSettings({ ...state.settings, moneyUnit: 'cents' });
     const rawDistanceKm = Number(distanceKm);
     const safeDistanceKm = Number.isFinite(rawDistanceKm) ? Math.max(0, Math.round((rawDistanceKm + Number.EPSILON) * 10) / 10) : 0;
     const distanceFare = Math.max(s.minimumFare, Math.round(safeDistanceKm * s.ratePerKm));
-    const combinedNames = [pickupTitle, ...viaTitles, dropoffTitle].join(' ');
-    const isHill = /genting|cameron|fraser/i.test(combinedNames);
+
+    const normalizeStop = item => typeof item === 'string' ? { title: item, lat: null, lng: null } : (item || { title: '', lat: null, lng: null });
+    const allPoints = [normalizeStop(pickup), ...vias.map(normalizeStop), normalizeStop(dropoff)];
+    const combinedNames = allPoints.map(p => p.title || '').join(' ');
+
+    const isHill = /genting|cameron|fraser/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, HILL_SURCHARGE_ZONES));
     const hillSurcharge = isHill ? s.hillSurcharge : 0;
-    // Includes sub-pill entrances such as NU Sentral & The Gardens Mall
-    const isUrban = /klcc|kl sentral|nu sentral|mid valley|the gardens|klia/i.test(combinedNames);
+
+    const isUrban = /klcc|kl sentral|nu sentral|mid valley|the gardens|klia/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, URBAN_SURCHARGE_ZONES));
     const urbanSurcharge = isUrban ? s.urbanSurcharge : 0;
+
     const longHaul = s.longHaulTriggerKm > 0 && safeDistanceKm >= s.longHaulTriggerKm
       ? Math.min(s.longHaulCap, Math.round(distanceFare * (s.longHaulPercent / 100))) : 0;
     const transportFare = Math.round(distanceFare + hillSurcharge + urbanSurcharge + longHaul);
@@ -2002,7 +2098,6 @@
   }
 
   function processHereRoutes(rawRoutes, activeVias) {
-    const viaTitles = activeVias.map(v => v.title);
     return rawRoutes.map(r => {
       const secs = r.sections || [];
       const distanceM = secs.reduce((sum, s) => sum + (s.summary?.length || 0), 0);
@@ -2015,7 +2110,7 @@
           line.eachLatLngAlt((lat, lng) => points.push({ lat, lng }));
         }
       });
-      const fare = calcFare(distanceKm, state.pickup.title, state.dropoff.title, viaTitles);
+      const fare = calcFare(distanceKm, state.pickup, state.dropoff, activeVias);
       return { distanceKm, durationMin: Math.round(durationS / 60), points, fare };
     });
   }
@@ -2027,6 +2122,7 @@
     state.fetchAbortCtrl = ctrl;
 
     showError('');
+    clearMapLayers();
     el.loading.style.display = 'block';
     el.routeBox.style.display = 'none';
     el.resultCard.style.display = 'none';
@@ -2202,11 +2298,7 @@
     $('fare-policy-note').textContent = `Rate: ${rm(s.ratePerKm)}/km (min ${rm(s.minimumFare)}) · Commission: ${s.adminPercent}% from RM10.00 (min ${rm(s.adminMinimum)}) · Driver minimum: RM8.00.`;
 
     if (map && mapGroup && rt.points.length > 1) {
-      mapGroup.removeAll();
-      if (activeInfoBubble && mapUi) {
-        try { mapUi.removeBubble(activeInfoBubble); } catch {}
-        activeInfoBubble = null;
-      }
+      clearMapLayers();
       const line = new H.geo.LineString();
       rt.points.forEach(p => line.pushLatLngAlt(p.lat, p.lng, 0));
       mapGroup.addObject(new H.map.Polyline(line, { style: { lineWidth: 5, strokeColor: '#8e24aa' } }));
@@ -2305,9 +2397,8 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
   function recalculateCurrentRoutes() {
     if (!state.routes.length || !state.pickup || !state.dropoff) return;
     const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
-    const viaTitles = activeVias.map(v => v.title);
     state.routes.forEach(rt => {
-      rt.fare = calcFare(rt.distanceKm, state.pickup.title, state.dropoff.title, viaTitles);
+      rt.fare = calcFare(rt.distanceKm, state.pickup, state.dropoff, activeVias);
     });
     renderRouteOptions();
     selectRoute(state.selectedRouteIndex);
@@ -2365,15 +2456,21 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
     reader.onload = () => {
       try {
         const d = JSON.parse(reader.result);
+        if (!d || typeof d !== 'object') throw new Error('Invalid JSON structure');
         if (d.settings && typeof d.settings === 'object') {
           const importedSettings = sanitizeSettings({ ...d.settings, moneyUnit: d.moneyUnit || d.settings.moneyUnit || 'rm' });
           saveSettings(importedSettings);
         }
         if (d.routes && typeof d.routes === 'object') {
-          const pinned = Array.isArray(d.routes.pinned) ? d.routes.pinned.slice(0, MAX_PINNED_ROUTES) : [];
-          const recent = Array.isArray(d.routes.recent) ? d.routes.recent.slice(0, MAX_RECENT_ROUTES) : [];
+          const pinned = Array.isArray(d.routes.pinned)
+            ? d.routes.pinned.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_PINNED_ROUTES)
+            : [];
+          const recent = Array.isArray(d.routes.recent)
+            ? d.routes.recent.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_RECENT_ROUTES)
+            : [];
           saveSavedRoutes({ pinned, recent });
         }
+        showError('');
         populateSettingsForm();
         recalculateCurrentRoutes();
       } catch { showError('Invalid backup JSON file.'); }
@@ -2406,8 +2503,11 @@ Estimated Fare: ${rm(rt.fare.customerTotal)}`;
       check('Fare calculations return integer cents', Object.values(fare).every(Number.isInteger));
       const nuSentralFare = calcFare(10, 'Kapar Town', 'NU Sentral Shopping Centre, Brickfields, KL');
       check('NU Sentral sub-pill applies urban surcharge', nuSentralFare.urbanSurcharge === 300);
+      const mapPinUrbanFare = calcFare(10, { title: 'Kapar Town', lat: 3.138, lng: 101.375 }, { title: 'Persiaran Petronas', lat: 3.1578, lng: 101.7118 });
+      check('Coordinate zone applies urban surcharge to map pins', mapPinUrbanFare.urbanSurcharge === 300);
       const safeHighlight = highlightMatch('Landmark & Mall', 'amp');
       check('Highlight does not match HTML entities', safeHighlight === 'Landmark &amp; Mall');
+      check('Route record sanitizer rejects invalid coordinates', sanitizeRouteRecord({ pickup: { title: 'A', lat: 'bad', lng: 101 }, dropoff: { title: 'B', lat: 3, lng: 101 } }) === null);
     } catch (err) {
       results.push({ name: 'Regression harness exception: ' + (err?.message || 'unknown error'), passed: false });
     } finally {
