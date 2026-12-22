@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.7.0">
-<meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance and HERE v8 toll engine.">
-<title>Rideshare MY Personal Edition v7.7.0</title>
+<meta name="application-version" content="7.7.1">
+<meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance, HERE v8 toll engine, and nationwide toll plaza resolver.">
+<title>Rideshare MY Personal Edition v7.7.1</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
 <style>
   :root {
@@ -855,7 +855,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v7.7.0 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">PERSONAL EDITION v7.7.1 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
@@ -1039,9 +1039,195 @@
   ];
 
   const HILL_SURCHARGE_ZONES = [
-    { name: 'Genting Highlands', lat: 3.42502, lng: 101.79451, radiusKm: 6.0 },
+    { name: 'Genting Highlands', lat: 3.42502, lng: 101.79451, radiusKm: 6.5 },
     { name: 'Cameron Highlands', lat: 4.47180, lng: 101.37670, radiusKm: 12.0 },
     { name: 'Fraser Hill', lat: 3.71190, lng: 101.73660, radiusKm: 5.0 }
+  ];
+
+  // Nationwide Malaysian Toll Plaza Coordinate Registry (resolves generic HERE "Malaysian Highway Toll Rate System" labels)
+  const MY_TOLL_PLAZAS = [
+    // NKVE / PLUS Central & Northbound (E1)
+    { name: 'Plaza Tol Bukit Raja', highway: 'NKVE (E1)', lat: 3.0762, lng: 101.4748 },
+    { name: 'Plaza Tol Setia Alam', highway: 'NKVE (E1)', lat: 3.0954, lng: 101.4758 },
+    { name: 'Plaza Tol Shah Alam', highway: 'NKVE (E1)', lat: 3.0844, lng: 101.5542 },
+    { name: 'Plaza Tol Subang', highway: 'NKVE (E1)', lat: 3.1118, lng: 101.5844 },
+    { name: 'Plaza Tol Damansara', highway: 'NKVE (E1)', lat: 3.1362, lng: 101.5924 },
+    { name: 'Plaza Tol Kota Damansara', highway: 'NKVE (E1)', lat: 3.1544, lng: 101.5882 },
+    { name: 'Plaza Tol Sungai Buloh', highway: 'PLUS (E1)', lat: 3.2148, lng: 101.5762 },
+    { name: 'Plaza Tol Jalan Duta', highway: 'NKVE (E1)', lat: 3.1738, lng: 101.6624 },
+    { name: 'Plaza Tol Rawang', highway: 'PLUS (E1)', lat: 3.3144, lng: 101.5542 },
+    { name: 'Plaza Tol Rawang Selatan', highway: 'PLUS (E1)', lat: 3.2982, lng: 101.5568 },
+    { name: 'Plaza Tol Sungai Buaya', highway: 'PLUS (E1)', lat: 3.3762, lng: 101.5548 },
+    { name: 'Plaza Tol Bukit Beruntung', highway: 'PLUS (E1)', lat: 3.4184, lng: 101.5564 },
+    { name: 'Plaza Tol Bukit Tagar', highway: 'PLUS (E1)', lat: 3.5324, lng: 101.5318 },
+    { name: 'Plaza Tol Lembah Beringin', highway: 'PLUS (E1)', lat: 3.5784, lng: 101.5348 },
+    { name: 'Plaza Tol Tanjung Malim', highway: 'PLUS (E1)', lat: 3.6812, lng: 101.5184 },
+    { name: 'Plaza Tol Behrang', highway: 'PLUS (E1)', lat: 3.7484, lng: 101.4488 },
+    { name: 'Plaza Tol Slim River', highway: 'PLUS (E1)', lat: 3.8344, lng: 101.3968 },
+    { name: 'Plaza Tol Sungkai', highway: 'PLUS (E1)', lat: 3.9964, lng: 101.3128 },
+    { name: 'Plaza Tol Bidor', highway: 'PLUS (E1)', lat: 4.1124, lng: 101.2848 },
+    { name: 'Plaza Tol Tapah', highway: 'PLUS (E1)', lat: 4.1984, lng: 101.2488 },
+    { name: 'Plaza Tol Gopeng', highway: 'PLUS (E1)', lat: 4.4684, lng: 101.1488 },
+    { name: 'Plaza Tol Simpang Pulai', highway: 'PLUS (E1)', lat: 4.5324, lng: 101.1328 },
+    { name: 'Plaza Tol Ipoh Selatan', highway: 'PLUS (E1)', lat: 4.6144, lng: 101.1188 },
+    { name: 'Plaza Tol Ipoh Utara (Jelapang)', highway: 'PLUS (E1)', lat: 4.6684, lng: 101.0748 },
+    { name: 'Plaza Tol Kuala Kangsar', highway: 'PLUS (E1)', lat: 4.7844, lng: 100.9168 },
+    { name: 'Plaza Tol Changkat Jering', highway: 'PLUS (E1)', lat: 4.7924, lng: 100.7288 },
+    { name: 'Plaza Tol Kamunting (Taiping Utara)', highway: 'PLUS (E1)', lat: 4.9124, lng: 100.7048 },
+    { name: 'Plaza Tol Bukit Merah', highway: 'PLUS (E1)', lat: 5.0284, lng: 100.6488 },
+    { name: 'Plaza Tol Alor Pongsu', highway: 'PLUS (E1)', lat: 5.0724, lng: 100.5888 },
+    { name: 'Plaza Tol Bandar Baharu', highway: 'PLUS (E1)', lat: 5.1344, lng: 100.5048 },
+    { name: 'Plaza Tol Jawi', highway: 'PLUS (E1)', lat: 5.2124, lng: 100.4948 },
+    { name: 'Plaza Tol Bukit Tambun', highway: 'PLUS (E1)', lat: 5.2684, lng: 100.4568 },
+    { name: 'Plaza Tol Juru', highway: 'PLUS (E1)', lat: 5.3144, lng: 100.4368 },
+    { name: 'Plaza Tol Sungai Dua', highway: 'PLUS (E1)', lat: 5.4424, lng: 100.4348 },
+    { name: 'Plaza Tol Bertam', highway: 'PLUS (E1)', lat: 5.5184, lng: 100.4488 },
+    { name: 'Plaza Tol Sungai Petani Selatan', highway: 'PLUS (E1)', lat: 5.6124, lng: 100.4788 },
+    { name: 'Plaza Tol Sungai Petani Utara', highway: 'PLUS (E1)', lat: 5.6764, lng: 100.5088 },
+    { name: 'Plaza Tol Gurun', highway: 'PLUS (E1)', lat: 5.8184, lng: 100.4848 },
+    { name: 'Plaza Tol Pendang', highway: 'PLUS (E1)', lat: 5.9844, lng: 100.4568 },
+    { name: 'Plaza Tol Alor Setar Selatan', highway: 'PLUS (E1)', lat: 6.0824, lng: 100.3768 },
+    { name: 'Plaza Tol Alor Setar Utara', highway: 'PLUS (E1)', lat: 6.1484, lng: 100.3888 },
+    { name: 'Plaza Tol Hutan Kampung', highway: 'PLUS (E1)', lat: 6.1824, lng: 100.4088 },
+    { name: 'Plaza Tol Jitra', highway: 'PLUS (E1)', lat: 6.2844, lng: 100.4228 },
+    { name: 'Plaza Tol Bukit Kayu Hitam', highway: 'PLUS (E1)', lat: 6.5084, lng: 100.4168 },
+    // Penang Bridges & BKE (E15 / E28 / E36)
+    { name: 'Plaza Tol Jambatan Pulau Pinang', highway: 'Penang Bridge (E36)', lat: 5.3624, lng: 100.3948 },
+    { name: 'Plaza Tol Jambatan Sultan Abdul Halim', highway: 'Penang 2nd Bridge (E28)', lat: 5.2344, lng: 100.4328 },
+    { name: 'Plaza Tol Kubang Semang', highway: 'BKE (E15)', lat: 5.4084, lng: 100.4648 },
+    { name: 'Plaza Tol Lunas', highway: 'BKE (E15)', lat: 5.4324, lng: 100.5488 },
+    // Federal Highway
+    { name: 'Plaza Tol Sungai Rasau', highway: 'Federal Highway', lat: 3.0582, lng: 101.4768 },
+    { name: 'Plaza Tol Batu Tiga', highway: 'Federal Highway', lat: 3.0738, lng: 101.5594 },
+    // PLUS Southern / KLIA / Melaka / Johor (E2)
+    { name: 'Plaza Tol Sungai Besi', highway: 'PLUS (E2)', lat: 3.0442, lng: 101.7062 },
+    { name: 'Plaza Tol UPM', highway: 'PLUS (E2)', lat: 2.9964, lng: 101.7278 },
+    { name: 'Plaza Tol Kajang', highway: 'PLUS (E2)', lat: 2.9762, lng: 101.7518 },
+    { name: 'Plaza Tol Bangi', highway: 'PLUS (E2)', lat: 2.9284, lng: 101.7664 },
+    { name: 'Plaza Tol Putra Mahkota', highway: 'PLUS (E2)', lat: 2.8832, lng: 101.7874 },
+    { name: 'Plaza Tol Southville City', highway: 'PLUS (E2)', lat: 2.9044, lng: 101.7768 },
+    { name: 'Plaza Tol Nilai', highway: 'PLUS (E2)', lat: 2.8184, lng: 101.8022 },
+    { name: 'Plaza Tol Bandar Ainsdale', highway: 'PLUS (E2)', lat: 2.7424, lng: 101.8948 },
+    { name: 'Plaza Tol Seremban', highway: 'PLUS (E2)', lat: 2.7124, lng: 101.9162 },
+    { name: 'Plaza Tol Port Dickson', highway: 'PLUS (E2)', lat: 2.6744, lng: 101.9388 },
+    { name: 'Plaza Tol Senawang', highway: 'PLUS (E2)', lat: 2.6624, lng: 101.9848 },
+    { name: 'Plaza Tol Pedas / Linggi', highway: 'PLUS (E2)', lat: 2.5844, lng: 102.0448 },
+    { name: 'Plaza Tol Simpang Ampat (Alor Gajah)', highway: 'PLUS (E2)', lat: 2.4424, lng: 102.1848 },
+    { name: 'Plaza Tol Ayer Keroh', highway: 'PLUS (E2)', lat: 2.3124, lng: 102.3148 },
+    { name: 'Plaza Tol Jasin', highway: 'PLUS (E2)', lat: 2.2644, lng: 102.4488 },
+    { name: 'Plaza Tol Tangkak', highway: 'PLUS (E2)', lat: 2.2484, lng: 102.5368 },
+    { name: 'Plaza Tol Bukit Gambir', highway: 'PLUS (E2)', lat: 2.1844, lng: 102.6748 },
+    { name: 'Plaza Tol Pagoh', highway: 'PLUS (E2)', lat: 2.1344, lng: 102.7748 },
+    { name: 'Plaza Tol Yong Peng Utara', highway: 'PLUS (E2)', lat: 2.0424, lng: 103.0548 },
+    { name: 'Plaza Tol Yong Peng Selatan', highway: 'PLUS (E2)', lat: 1.9824, lng: 103.0748 },
+    { name: 'Plaza Tol Ayer Hitam (Johor)', highway: 'PLUS (E2)', lat: 1.9084, lng: 103.1768 },
+    { name: 'Plaza Tol Machap', highway: 'PLUS (E2)', lat: 1.8744, lng: 103.2488 },
+    { name: 'Plaza Tol Simpang Renggam', highway: 'PLUS (E2)', lat: 1.8124, lng: 103.3048 },
+    { name: 'Plaza Tol Sedenak', highway: 'PLUS (E2)', lat: 1.7124, lng: 103.5248 },
+    { name: 'Plaza Tol Kulai', highway: 'PLUS (E2)', lat: 1.6444, lng: 103.5748 },
+    { name: 'Plaza Tol Senai Utara', highway: 'PLUS (E2)', lat: 1.6124, lng: 103.6148 },
+    { name: 'Plaza Tol Skudai', highway: 'PLUS (E2)', lat: 1.5644, lng: 103.6548 },
+    { name: 'Plaza Tol Kempas', highway: 'PLUS (E2)', lat: 1.5344, lng: 103.7148 },
+    { name: 'Plaza Tol Bangunan Sultan Iskandar (CIQ)', highway: 'EDL / Causeway (E14)', lat: 1.4644, lng: 103.7648 },
+    { name: 'Plaza Tol Perling', highway: 'LINKEDUA (E3)', lat: 1.4744, lng: 103.6848 },
+    { name: 'Plaza Tol Lima Kedai', highway: 'LINKEDUA (E3)', lat: 1.4844, lng: 103.6148 },
+    { name: 'Plaza Tol Tanjung Kupang (Second Link)', highway: 'LINKEDUA (E3)', lat: 1.3744, lng: 103.6048 },
+    { name: 'Plaza Tol Senai (SDE)', highway: 'Senai-Desaru (E22)', lat: 1.5944, lng: 103.6748 },
+    { name: 'Plaza Tol Ulu Tiram', highway: 'Senai-Desaru (E22)', lat: 1.5844, lng: 103.8248 },
+    { name: 'Plaza Tol Cahaya Baru', highway: 'Senai-Desaru (E22)', lat: 1.5344, lng: 103.9348 },
+    { name: 'Plaza Tol Penawar', highway: 'Senai-Desaru (E22)', lat: 1.5444, lng: 104.2048 },
+    { name: 'Plaza Tol KLIA', highway: 'ELITE / KLIA (E6)', lat: 2.7712, lng: 101.7018 },
+    // ELITE (E6)
+    { name: 'Plaza Tol USJ', highway: 'ELITE (E6)', lat: 3.0282, lng: 101.5764 },
+    { name: 'Plaza Tol Seafield', highway: 'ELITE (E6)', lat: 3.0474, lng: 101.5724 },
+    { name: 'Plaza Tol Putra Heights', highway: 'ELITE (E6)', lat: 2.9924, lng: 101.5748 },
+    { name: 'Plaza Tol Saujana Putra', highway: 'ELITE (E6)', lat: 2.9524, lng: 101.5844 },
+    { name: 'Plaza Tol Putrajaya', highway: 'ELITE (E6)', lat: 2.9124, lng: 101.6224 },
+    { name: 'Plaza Tol Bandar Serenia', highway: 'ELITE (E6)', lat: 2.8364, lng: 101.6782 },
+    // LEKAS (E21) & Seremban-PD (E29)
+    { name: 'Plaza Tol Kajang Selatan', highway: 'LEKAS (E21)', lat: 2.9684, lng: 101.8248 },
+    { name: 'Plaza Tol Semenyih', highway: 'LEKAS (E21)', lat: 2.9344, lng: 101.8548 },
+    { name: 'Plaza Tol Pajam', highway: 'LEKAS (E21)', lat: 2.8424, lng: 101.8648 },
+    { name: 'Plaza Tol Mantin', highway: 'LEKAS (E21)', lat: 2.8124, lng: 101.9048 },
+    { name: 'Plaza Tol Setul', highway: 'LEKAS (E21)', lat: 2.7744, lng: 101.9448 },
+    { name: 'Plaza Tol Ampangan', highway: 'LEKAS (E21)', lat: 2.7324, lng: 101.9748 },
+    { name: 'Plaza Tol Mambau', highway: 'SPDH (E29)', lat: 2.6744, lng: 101.8948 },
+    { name: 'Plaza Tol Lukut', highway: 'SPDH (E29)', lat: 2.5744, lng: 101.8348 },
+    // LDP (E11)
+    { name: 'Plaza Tol Penchala', highway: 'LDP (E11)', lat: 3.1622, lng: 101.6178 },
+    { name: 'Plaza Tol Petaling Jaya', highway: 'LDP (E11)', lat: 3.0844, lng: 101.6134 },
+    { name: 'Plaza Tol Puchong Utara', highway: 'LDP (E11)', lat: 3.0254, lng: 101.6148 },
+    { name: 'Plaza Tol Puchong Selatan', highway: 'LDP (E11)', lat: 2.9814, lng: 101.6228 },
+    // KESAS (E5)
+    { name: 'Plaza Tol Kemuning', highway: 'KESAS (E5)', lat: 3.0014, lng: 101.5318 },
+    { name: 'Plaza Tol Sunway', highway: 'KESAS (E5)', lat: 3.0594, lng: 101.6084 },
+    { name: 'Plaza Tol Awan Besar', highway: 'KESAS (E5)', lat: 3.0634, lng: 101.6718 },
+    { name: 'Plaza Tol Awan Kecil', highway: 'KESAS (E5)', lat: 3.0628, lng: 101.6664 },
+    // SPRINT (E23)
+    { name: 'Plaza Tol Pantai', highway: 'SPRINT (E23)', lat: 3.1224, lng: 101.6648 },
+    { name: 'Plaza Tol Damansara (SPRINT)', highway: 'SPRINT (E23)', lat: 3.1332, lng: 101.6264 },
+    { name: 'Plaza Tol Bukit Kiara', highway: 'SPRINT (E23)', lat: 3.1494, lng: 101.6448 },
+    // NPE (E10)
+    { name: 'Plaza Tol Pantai Dalam', highway: 'NPE (E10)', lat: 3.0994, lng: 101.6694 },
+    { name: 'Plaza Tol PJS 2', highway: 'NPE (E10)', lat: 3.0814, lng: 101.6424 },
+    { name: 'Plaza Tol PJS 5', highway: 'NPE (E10)', lat: 3.0764, lng: 101.6224 },
+    // MEX (E20)
+    { name: 'Plaza Tol Salak South', highway: 'MEX (E20)', lat: 3.0954, lng: 101.7038 },
+    { name: 'Plaza Tol Seri Kembangan', highway: 'MEX (E20)', lat: 3.0084, lng: 101.6768 },
+    { name: 'Plaza Tol Putrajaya (MEX)', highway: 'MEX (E20)', lat: 2.9434, lng: 101.6654 },
+    // DUKE (E33) & AKLEH (E12) & Guthrie (E35) & LATAR (E25) & WCE (E32)
+    { name: 'Plaza Tol Ayer Panas', highway: 'DUKE (E33)', lat: 3.1924, lng: 101.7168 },
+    { name: 'Plaza Tol Sentul Pasar', highway: 'DUKE (E33)', lat: 3.1944, lng: 101.6938 },
+    { name: 'Plaza Tol Batu', highway: 'DUKE (E33)', lat: 3.2044, lng: 101.6748 },
+    { name: 'Plaza Tol Segambut', highway: 'DUKE (E33)', lat: 3.1864, lng: 101.6668 },
+    { name: 'Plaza Tol Dato Keramat', highway: 'AKLEH (E12)', lat: 3.1634, lng: 101.7324 },
+    { name: 'Plaza Tol Bukit Jelutong', highway: 'Guthrie (E35)', lat: 3.1084, lng: 101.5348 },
+    { name: 'Plaza Tol Elmina', highway: 'Guthrie (E35)', lat: 3.1684, lng: 101.5184 },
+    { name: 'Plaza Tol Lagong', highway: 'Guthrie (E35)', lat: 3.2424, lng: 101.5364 },
+    { name: 'Plaza Tol Kuang', highway: 'LATAR (E25)', lat: 3.2684, lng: 101.5248 },
+    { name: 'Plaza Tol Kundang', highway: 'LATAR (E25)', lat: 3.2764, lng: 101.5084 },
+    { name: 'Plaza Tol Ijok', highway: 'LATAR (E25)', lat: 3.3144, lng: 101.4184 },
+    { name: 'Plaza Tol Kapar', highway: 'WCE (E32)', lat: 3.1364, lng: 101.3918 },
+    { name: 'Plaza Tol Bukit Raja Selatan', highway: 'WCE (E32)', lat: 3.0734, lng: 101.4648 },
+    { name: 'Plaza Tol Assam Jawa', highway: 'WCE (E32)', lat: 3.3044, lng: 101.3148 },
+    { name: 'Plaza Tol Hutan Melintang', highway: 'WCE (E32)', lat: 3.8844, lng: 100.9448 },
+    { name: 'Plaza Tol Teluk Intan', highway: 'WCE (E32)', lat: 4.0144, lng: 101.0348 },
+    { name: 'Plaza Tol Lekir', highway: 'WCE (E32)', lat: 4.1344, lng: 100.7448 },
+    { name: 'Plaza Tol Sitiawan', highway: 'WCE (E32)', lat: 4.2144, lng: 100.7148 },
+    { name: 'Plaza Tol Trong', highway: 'WCE (E32)', lat: 4.7044, lng: 100.7148 },
+    { name: 'Plaza Tol Taiping Selatan', highway: 'WCE (E32)', lat: 4.7944, lng: 100.7248 },
+    // KL-Karak (E8), Genting Sempah Entry & East Coast LPT1 / LPT2 (E8)
+    { name: 'Plaza Tol Gombak', highway: 'KL-Karak (E8)', lat: 3.2484, lng: 101.7258 },
+    { name: 'Genting Sempah Tunnel / Genting Highlands Entry', highway: 'KL-Karak / Genting Entry (E8)', lat: 3.3522, lng: 101.7785 },
+    { name: 'Plaza Tol Bentong', highway: 'KL-Karak (E8)', lat: 3.4984, lng: 101.8848 },
+    { name: 'Plaza Tol Karak', highway: 'LPT1 (E8)', lat: 3.4284, lng: 102.0448 },
+    { name: 'Plaza Tol Lanchang', highway: 'LPT1 (E8)', lat: 3.5144, lng: 102.1848 },
+    { name: 'Plaza Tol Temerloh', highway: 'LPT1 (E8)', lat: 3.4844, lng: 102.4148 },
+    { name: 'Plaza Tol Chenor', highway: 'LPT1 (E8)', lat: 3.5444, lng: 102.6148 },
+    { name: 'Plaza Tol Maran', highway: 'LPT1 (E8)', lat: 3.5944, lng: 102.7848 },
+    { name: 'Plaza Tol Sri Jaya', highway: 'LPT1 (E8)', lat: 3.6644, lng: 102.9048 },
+    { name: 'Plaza Tol Gambang', highway: 'LPT1 (E8)', lat: 3.7244, lng: 103.1048 },
+    { name: 'Plaza Tol Kuantan', highway: 'LPT1 (E8)', lat: 3.8344, lng: 103.2448 },
+    { name: 'Plaza Tol Jabor', highway: 'LPT2 (E8)', lat: 3.9344, lng: 103.3048 },
+    { name: 'Plaza Tol Cheneh', highway: 'LPT2 (E8)', lat: 4.1344, lng: 103.2848 },
+    { name: 'Plaza Tol Chukai (Kemaman)', highway: 'LPT2 (E8)', lat: 4.2444, lng: 103.3348 },
+    { name: 'Plaza Tol Kijal', highway: 'LPT2 (E8)', lat: 4.3544, lng: 103.3948 },
+    { name: 'Plaza Tol Kerteh', highway: 'LPT2 (E8)', lat: 4.5044, lng: 103.3848 },
+    { name: 'Plaza Tol Paka', highway: 'LPT2 (E8)', lat: 4.6244, lng: 103.3748 },
+    { name: 'Plaza Tol Dungun', highway: 'LPT2 (E8)', lat: 4.7444, lng: 103.3448 },
+    { name: 'Plaza Tol Bukit Besi', highway: 'LPT2 (E8)', lat: 4.7644, lng: 103.2148 },
+    { name: 'Plaza Tol Ajil', highway: 'LPT2 (E8)', lat: 5.0644, lng: 103.0948 },
+    { name: 'Plaza Tol Telemung', highway: 'LPT2 (E8)', lat: 5.2144, lng: 103.0448 },
+    { name: 'Plaza Tol Kuala Terengganu (Gemuroh)', highway: 'LPT2 (E8)', lat: 5.3444, lng: 103.0348 },
+    // SKVE (E26) & SILK (E18) & Grand Saga (E7)
+    { name: 'Plaza Tol Ayer Hitam', highway: 'SKVE (E26)', lat: 2.9764, lng: 101.6448 },
+    { name: 'Plaza Tol Telok Panglima Garang', highway: 'SKVE (E26)', lat: 2.9244, lng: 101.4848 },
+    { name: 'Plaza Tol Pulau Indah', highway: 'SKVE (E26)', lat: 2.9324, lng: 101.3568 },
+    { name: 'Plaza Tol Sungai Ramal', highway: 'SILK (E18)', lat: 2.9824, lng: 101.7668 },
+    { name: 'Plaza Tol Bukit Kajang', highway: 'SILK (E18)', lat: 2.9884, lng: 101.8028 },
+    { name: 'Plaza Tol Sungai Long', highway: 'SILK (E18)', lat: 3.0384, lng: 101.7928 },
+    { name: 'Plaza Tol Batu 9 Cheras', highway: 'Grand Saga (E7)', lat: 3.0724, lng: 101.7648 },
+    { name: 'Plaza Tol Batu 11 Cheras', highway: 'Grand Saga (E7)', lat: 3.0464, lng: 101.7718 }
   ];
 
   // Curated Malaysian Hubs with GrabMaps-style Entrance / Drop-off Points & Aliases
@@ -1150,10 +1336,15 @@
       lat: 3.130620, lng: 101.554410, cat: 'Airport'
     },
     {
-      title: 'First World Hotel, Genting Highlands',
+      title: 'Genting Highlands',
       address: '69000 Genting Highlands, Pahang',
-      aliases: ['genting', 'first world', 'skyavenue', 'genting highlands'],
-      lat: 3.425020, lng: 101.794510, cat: 'Highland Resort'
+      aliases: ['genting', 'first world', 'skyavenue', 'genting highlands', 'awana', 'ghpo', 'gohtong jaya', 'genting sempah'],
+      lat: 3.425020, lng: 101.794510, cat: 'Highland Resort',
+      entrances: [
+        { label: 'First World Hotel / SkyAvenue', preferred: true, title: 'First World Hotel, Genting Highlands, Pahang', lat: 3.425020, lng: 101.794510 },
+        { label: 'Awana SkyCentral / GHPO', title: 'Genting Highlands Premium Outlets (GHPO), Genting Highlands', lat: 3.404120, lng: 101.783410 },
+        { label: 'Genting Sempah Entry (Karak E8)', title: 'Genting Sempah Entry / Rest Area, Bentong, Pahang', lat: 3.352210, lng: 101.778510 }
+      ]
     },
     {
       title: 'Penang International Airport (PEN)',
@@ -2152,6 +2343,57 @@
   el.addViaBtn.onclick = () => addViaStop(null);
 
   // =========================================================================
+  // Specific Malaysian Toll Plaza Resolver (Replaces Generic System Strings)
+  // =========================================================================
+  function isGenericTollLabel(label) {
+    const clean = String(label || '').trim().toLowerCase();
+    return !clean ||
+      clean.includes('malaysian highway toll rate system') ||
+      clean.includes('highway toll') ||
+      clean === 'toll' ||
+      clean === 'toll plaza';
+  }
+
+  function resolveSpecificTollPlaza(rawPlazaName, rawSystemName, lat, lng, fallbackIndex = 1) {
+    let matchedPlaza = null;
+    if (lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+      let bestDistKm = 1.25; // 1.25 km radius to cover split carriageways, CIQ approaches & interchanges
+      for (const candidate of MY_TOLL_PLAZAS) {
+        const d = haversineKm(Number(lat), Number(lng), candidate.lat, candidate.lng);
+        if (d != null && d <= bestDistKm) {
+          bestDistKm = d;
+          matchedPlaza = candidate;
+        }
+      }
+    }
+
+    const cleanRawName = String(rawPlazaName || '').trim();
+    const cleanRawSystem = String(rawSystemName || '').trim();
+
+    let resolvedName;
+    if (matchedPlaza) {
+      resolvedName = matchedPlaza.name;
+    } else if (!isGenericTollLabel(cleanRawName)) {
+      resolvedName = cleanRawName;
+    } else if (lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+      resolvedName = `Toll Plaza #${fallbackIndex} (${Number(lat).toFixed(3)}, ${Number(lng).toFixed(3)})`;
+    } else {
+      resolvedName = `Toll Plaza #${fallbackIndex}`;
+    }
+
+    let resolvedHighway;
+    if (matchedPlaza) {
+      resolvedHighway = matchedPlaza.highway;
+    } else if (!isGenericTollLabel(cleanRawSystem)) {
+      resolvedHighway = cleanRawSystem;
+    } else {
+      resolvedHighway = 'Expressway Toll';
+    }
+
+    return { name: resolvedName, highway: resolvedHighway };
+  }
+
+  // =========================================================================
   // HERE Routing API v8 Native Toll Engine (Multi-Section Deduplication + Payment Tiers)
   // =========================================================================
   function extractHereRouteTolls(rawRoute, paymentPref = 'transponder') {
@@ -2165,15 +2407,16 @@
 
     (rawRoute?.sections || []).forEach(sec => {
       (sec.tolls || []).forEach(tollObj => {
-        const systemName = tollObj.tollSystem || 'Highway Toll';
+        const systemName = tollObj.tollSystem || 'Expressway Toll';
         const fares = Array.isArray(tollObj.fares) ? tollObj.fares : [];
         const locations = Array.isArray(tollObj.tollCollectionLocations) ? tollObj.tollCollectionLocations : [];
 
-        // Group fares by plaza name / system so payment method alternatives don't get summed twice
+        // Group fares by plaza name / location / system so payment method alternatives don't get summed twice
         const groupedFares = new Map();
-        fares.forEach(f => {
+        fares.forEach((f, fIdx) => {
           if (f.id && seenFareIds.has(f.id)) return;
-          const groupKey = (f.name || systemName) + '::' + (f.reason || '');
+          const locHint = locations[fIdx]?.name || (locations[fIdx]?.location ? `${locations[fIdx].location.lat},${locations[fIdx].location.lng}` : '');
+          const groupKey = (f.name || locHint || systemName) + '::' + (f.reason || '') + '::' + (isGenericTollLabel(f.name) && !locHint ? fIdx : '');
           if (!groupedFares.has(groupKey)) groupedFares.set(groupKey, []);
           groupedFares.get(groupKey).push(f);
         });
@@ -2199,19 +2442,25 @@
           const loc = locations[locCursor] || locations[locations.length - 1] || null;
           locCursor++;
 
+          const lat = Number.isFinite(Number(loc?.location?.lat)) ? Number(loc.location.lat) : null;
+          const lng = Number.isFinite(Number(loc?.location?.lng)) ? Number(loc.location.lng) : null;
+
+          const rawNameCandidate = !isGenericTollLabel(picked.name) ? picked.name : (loc?.name || picked.name || '');
+          const resolved = resolveSpecificTollPlaza(rawNameCandidate, systemName, lat, lng, plazas.length + 1);
+
           const methods = Array.isArray(picked.price?.paymentMethods) ? picked.price.paymentMethods : [];
           const methodLabel = methods.includes('transponder')
             ? 'TnG / RFID'
             : (methods.includes('card') ? 'Card' : (methods.includes('cash') ? 'Cash' : 'Standard'));
 
           plazas.push({
-            system: systemName,
-            name: picked.name || loc?.name || systemName,
+            system: resolved.highway,
+            name: resolved.name,
             cents,
             currency,
             methodLabel,
-            lat: Number.isFinite(Number(loc?.location?.lat)) ? Number(loc.location.lat) : null,
-            lng: Number.isFinite(Number(loc?.location?.lng)) ? Number(loc.location.lng) : null
+            lat,
+            lng
           });
         });
       });
@@ -2244,7 +2493,7 @@
     const allPoints = [normalizeStop(pickup), ...vias.map(normalizeStop), normalizeStop(dropoff)];
     const combinedNames = allPoints.map(p => p.title || '').join(' ');
 
-    const isHill = /genting|cameron|fraser/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, HILL_SURCHARGE_ZONES));
+    const isHill = /genting|cameron|fraser|awana|gohtong/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, HILL_SURCHARGE_ZONES));
     const hillSurcharge = isHill ? s.hillSurcharge : 0;
 
     const isUrban = /klcc|kl sentral|nu sentral|mid valley|the gardens|klia/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, URBAN_SURCHARGE_ZONES));
@@ -2574,7 +2823,7 @@
           const tMarker = new H.map.Marker({ lat: p.lat, lng: p.lng }, { icon: makeSvgIcon('T', '#00695c') });
           tMarker.addEventListener('tap', () => showMarkerBubble(
             { lat: p.lat, lng: p.lng },
-            `<div style="padding:4px 6px;font-size:12px;"><b>Toll Plaza:</b> ${escHtml(p.name)}<br><span style="color:#555">${escHtml(p.system)} · ${rm(p.cents)} (${escHtml(p.methodLabel)})</span></div>`
+            `<div style="padding:4px 6px;font-size:12px;"><b>${escHtml(p.name)}</b><br><span style="color:#555">${escHtml(p.system)} · ${rm(p.cents)} (${escHtml(p.methodLabel)})</span></div>`
           ));
           mapGroup.addObject(tMarker);
         }
@@ -2795,7 +3044,7 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
 
       state.settings = sanitizeSettings({
         ...DEFAULT_SETTINGS, ratePerKm: 200, minimumFare: 800, urbanSurcharge: 300,
-        hillSurcharge: 0, longHaulTriggerKm: 0, longHaulPercent: 50,
+        hillSurcharge: 2500, longHaulTriggerKm: 0, longHaulPercent: 50,
         longHaulCap: 99900, adminPercent: 150, adminMinimum: 0, roundingUnit: 10,
         moneyUnit: 'cents'
       });
@@ -2809,6 +3058,8 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
       check('Fare calculations return integer cents', Object.values(fare).every(Number.isInteger));
       const nuSentralFare = calcFare(10, 'Kapar Town', 'NU Sentral Shopping Centre, Brickfields, KL');
       check('NU Sentral sub-pill applies urban surcharge', nuSentralFare.urbanSurcharge === 300);
+      const gentingEntryFare = calcFare(65, 'Kapar Town', 'Genting Sempah Entry / Rest Area, Bentong, Pahang');
+      check('Genting entry point applies highland surcharge', gentingEntryFare.hillSurcharge === 2500);
       const mapPinUrbanFare = calcFare(10, { title: 'Kapar Town', lat: 3.138, lng: 101.375 }, { title: 'Persiaran Petronas', lat: 3.1578, lng: 101.7118 });
       check('Coordinate zone applies urban surcharge to map pins', mapPinUrbanFare.urbanSurcharge === 300);
       const safeHighlight = highlightMatch('Landmark & Mall', 'amp');
@@ -2818,27 +3069,42 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
       const mockTollRoute = {
         sections: [
           {
-            tolls: [{
-              tollSystem: 'LDP',
-              tollCollectionLocations: [{ name: 'Penchala Toll Plaza', location: { lat: 3.162, lng: 101.618 } }],
-              fares: [
-                { id: 'f1', name: 'Penchala Toll Plaza', price: { value: 2.10, currency: 'MYR', paymentMethods: ['transponder'] } },
-                { id: 'f2', name: 'Penchala Toll Plaza', price: { value: 2.30, currency: 'MYR', paymentMethods: ['cash'] } }
-              ]
-            }]
+            tolls: [
+              {
+                tollSystem: 'Malaysian Highway Toll Rate System',
+                tollCollectionLocations: [{ location: { lat: 3.0954, lng: 101.4758 } }],
+                fares: [
+                  { id: 'f1', name: 'Malaysian Highway Toll Rate System', price: { value: 2.10, currency: 'MYR', paymentMethods: ['transponder'] } },
+                  { id: 'f2', name: 'Malaysian Highway Toll Rate System', price: { value: 2.30, currency: 'MYR', paymentMethods: ['cash'] } }
+                ]
+              },
+              {
+                tollSystem: 'Malaysian Highway Toll Rate System',
+                tollCollectionLocations: [{ location: { lat: 3.3522, lng: 101.7785 } }],
+                fares: [
+                  { id: 'f3', name: 'Malaysian Highway Toll Rate System', price: { value: 3.10, currency: 'MYR', paymentMethods: ['transponder'] } }
+                ]
+              }
+            ]
           },
           {
             tolls: [{
-              tollSystem: 'LDP',
+              tollSystem: 'Malaysian Highway Toll Rate System',
               fares: [
-                { id: 'f1', name: 'Penchala Toll Plaza', price: { value: 2.10, currency: 'MYR', paymentMethods: ['transponder'] } }
+                { id: 'f1', name: 'Malaysian Highway Toll Rate System', price: { value: 2.10, currency: 'MYR', paymentMethods: ['transponder'] } }
               ]
             }]
           }
         ]
       };
       const tollExtracted = extractHereRouteTolls(mockTollRoute, 'transponder');
-      check('HERE toll extractor deduplicates multi-leg IDs and selects transponder tariff', tollExtracted.totalCents === 210 && tollExtracted.plazas.length === 1);
+      check(
+        'HERE toll extractor deduplicates multi-leg IDs and resolves Setia Alam & Genting Entry plazas',
+        tollExtracted.totalCents === 520 &&
+        tollExtracted.plazas.length === 2 &&
+        tollExtracted.plazas[0].name === 'Plaza Tol Setia Alam' &&
+        tollExtracted.plazas[1].name === 'Genting Sempah Tunnel / Genting Highlands Entry'
+      );
     } catch (err) {
       results.push({ name: 'Regression harness exception: ' + (err?.message || 'unknown error'), passed: false });
     } finally {
