@@ -4,9 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.7.7">
-<meta name="description" content="Private Malaysian transport fare estimator with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
-<title>Rideshare MY Personal Edition v7.7.7</title>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<!-- CSP: inline app script/style only; external code limited to HERE SDK. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://js.api.here.com; style-src 'self' 'unsafe-inline' https://js.api.here.com; img-src 'self' data: blob: https://*.hereapi.com https://*.here.com; connect-src https://*.hereapi.com https://*.here.com; font-src 'self' data:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="application-version" content="8.0.2">
+<meta name="description" content="Malaysian transport fare estimator and customer booking form with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
+<title>Rideshare MY Booking</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
 <style>
   :root {
@@ -876,13 +879,49 @@
     .fare-header {font-size:24px}
     .share-actions {grid-template-columns:1fr}
   }
+
+  /* v8.0.2 consolidated booking */
+  .mode-tabs,.booking-tabs{display:flex;gap:6px;background:#f1eaf5;padding:5px;border-radius:12px;margin:0 0 10px}
+  .mode-tabs button,.booking-tabs button button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13px;color:#6a5a72;cursor:pointer}
+  .mode-tabs button.active,.booking-tabs button.active button.active{background:#fff;color:var(--primary);box-shadow:0 1px 5px #0002}
+  .booking-panel{display:none}
+  body.mode-customer .booking-panel{display:block}
+  body.mode-customer #settings-panel,body.mode-customer #quick-bar,body.mode-customer #api-key-banner,
+  body.mode-customer #route-selector-container,body.mode-customer #pin-trip-btn,
+  body.mode-customer #result-card details,body.mode-customer .share-actions,
+  body.mode-customer #add-via-btn{display:none!important}
+  body.mode-locked .mode-tabs{display:none}
+  body.mode-customer .version{display:none}
+  .bk-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  .pax-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  .bk-field label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#777;margin-bottom:4px}
+  .bk-field input,.bk-field select{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:#f9f9f9;font-size:14px}
+  .bk-full{grid-column:1/-1}
+  .route-label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#777;margin:0 0 4px}
+  .bk-note{background:#faf5fc;border:1px solid #e8d5f2;border-radius:10px;padding:9px 11px;font-size:12px;color:#555;margin:8px 0}
+  .bk-warn{display:none;background:#fdecea;border:1px solid #ef9a9a;color:#b71c1c;border-radius:10px;padding:9px 11px;font-size:12.5px;margin:8px 0}
+  .lug-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .lug-box{border:1px solid var(--border);border-radius:10px;padding:9px;text-align:center;font-size:11.5px}
+  .lug-box b{display:block;font-size:12.5px}.lug-ctl{display:flex;justify-content:space-between;align-items:center;margin-top:7px}
+  .lug-ctl button{width:30px;height:30px;border:0;border-radius:8px;background:#f1eaf5;color:var(--primary);font-size:17px;font-weight:800;cursor:pointer}
+  .lug-ctl span{font-weight:900;font-size:16px}
+  #booking-submit{width:100%;border:0;border-radius:12px;padding:14px;background:var(--green);color:#fff;font-weight:900;font-size:15px;cursor:pointer;margin:10px 0 4px}
+  #booking-submit:disabled{opacity:.55}
+  .bk-modal{display:none;position:fixed;inset:0;background:#0009;z-index:99;align-items:center;justify-content:center;padding:16px}
+  .bk-modal.open{display:flex}.bk-modal-card{background:#fff;border-radius:16px;max-width:480px;width:100%;max-height:90vh;overflow:auto;padding:18px}
+  .bk-modal-card h3{margin:0 0 10px}.bk-row{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px solid #eee;font-size:13.5px}
+  .bk-row span:first-child{color:#777}.bk-row span:last-child{font-weight:700;text-align:right}
+  .bk-modal-actions{display:flex;gap:8px;margin-top:14px}.bk-modal-actions button{flex:1;padding:12px;border:0;border-radius:10px;font-weight:800;cursor:pointer}
+  #bk-send{background:var(--green);color:#fff}#bk-close{background:#eee}
+  #bk-toast{display:none;background:#263238;color:#fff;border-radius:9px;padding:9px 12px;font-size:12.5px;margin:8px 0}
+  @media(max-width:480px){.bk-grid{grid-template-columns:1fr}.lug-grid{grid-template-columns:1fr 1fr 1fr}}
 </style>
 <script src="https://js.api.here.com/v3/3.2/mapsjs-core.js" type="text/javascript" charset="utf-8"></script>
 <script src="https://js.api.here.com/v3/3.2/mapsjs-service.js" type="text/javascript" charset="utf-8"></script>
 <script src="https://js.api.here.com/v3/3.2/mapsjs-mapevents.js" type="text/javascript" charset="utf-8"></script>
 <script src="https://js.api.here.com/v3/3.2/mapsjs-ui.js" type="text/javascript" charset="utf-8"></script>
 </head>
-<body>
+<body class="mode-customer">
 <div id="container">
   <div id="map" aria-label="Route map">
     <div class="map-hint-badge" id="map-hint-badge">Tap map to set Pickup pin</div>
@@ -891,7 +930,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">PERSONAL EDITION v7.7.7 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">CONSOLIDATED v8.0.2 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
@@ -901,12 +940,19 @@
         <button type="button" id="banner-dismiss-key-btn" class="api-key-dismiss-btn">Later</button>
       </div>
     </div>
-
+    <section class="booking-panel" id="booking-top">
+      <div class="bk-grid">
+        <div class="bk-field"><label for="paxName">Full name *</label><input id="paxName" maxlength="80" autocomplete="name" placeholder="Your name"></div>
+        <div class="bk-field"><label for="phoneNum">Phone *</label><input id="phoneNum" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="+60 12-345 6789"></div>
+        <div class="bk-field bk-full"><label for="dateTime">Date &amp; time *</label><input id="dateTime" type="datetime-local"></div>
+      </div>
+    </section>
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
 
     <div class="routing-wrapper">
+      <label class="route-label" for="pickup">Pickup from *</label>
       <div class="input-container">
-        <input class="location-input" type="text" id="pickup" placeholder="Enter Pickup Location (e.g. Setia Alam, KLCC)..." autocomplete="off" enterkeyhint="search" aria-label="Pickup location" aria-expanded="false" aria-controls="pickup-suggestions">
+        <input class="location-input" type="text" maxlength="200" id="pickup" placeholder="Pickup from (e.g. Setia Alam, KLCC, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Pickup location" aria-expanded="false" aria-controls="pickup-suggestions">
         <div class="action-group">
           <button class="icon-btn" id="current-loc-btn" title="Use current location" aria-label="Use current location">🎯</button>
           <button class="icon-btn clear-btn" id="clear-pickup" title="Clear pickup" aria-label="Clear pickup">&times;</button>
@@ -921,8 +967,9 @@
         <button class="add-stop-btn" id="add-via-btn" type="button" title="Add intermediate stop">+ Add Stop</button>
       </div>
 
+      <label class="route-label" for="dropoff">To destination *</label>
       <div class="input-container">
-        <input class="location-input" type="text" id="dropoff" placeholder="Enter Drop-off Location (e.g. Genting, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Drop-off location" aria-expanded="false" aria-controls="dropoff-suggestions">
+        <input class="location-input" type="text" maxlength="200" id="dropoff" placeholder="To destination (e.g. Genting, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Drop-off location" aria-expanded="false" aria-controls="dropoff-suggestions">
         <div class="action-group">
           <button class="icon-btn clear-btn" id="clear-dropoff" title="Clear drop-off" aria-label="Clear drop-off">&times;</button>
         </div>
@@ -930,6 +977,34 @@
       </div>
     </div>
 
+
+    <section class="booking-panel" id="booking-details">
+      <div id="bk-toast" role="alert"></div>
+      <div class="pax-grid">
+        <div class="bk-field"><label for="bkAdults">Adults</label>
+          <select id="bkAdults"><option>1</option><option selected>2</option><option>3</option></select></div>
+        <div class="bk-field"><label for="bkChildren">Children (12 &amp; below)</label>
+          <select id="bkChildren"><option selected>0</option><option>1</option><option>2</option></select></div>
+      </div>
+      <div class="bk-note">Perodua Bezza capacity: max <b>3 adults</b>, or <b>2 adults + 2 children</b>.</div>
+      <div class="bk-warn" id="bk-pax-warn"></div>
+      <div id="airport-fields">
+        <div class="lug-grid">
+          <div class="lug-box"><b>Large</b>28-30 in · 3 pts · max 2<div class="lug-ctl"><button type="button" data-lug="luggageLarge" data-d="-1">−</button><span id="luggageLarge">0</span><button type="button" data-lug="luggageLarge" data-d="1">+</button></div></div>
+          <div class="lug-box"><b>Medium</b>24-26 in · 2 pts · max 3<div class="lug-ctl"><button type="button" data-lug="luggageMedium" data-d="-1">−</button><span id="luggageMedium">0</span><button type="button" data-lug="luggageMedium" data-d="1">+</button></div></div>
+          <div class="lug-box"><b>Hand carry</b>20 in · 1 pt · max 6<div class="lug-ctl"><button type="button" data-lug="luggageSmall" data-d="-1">−</button><span id="luggageSmall">0</span><button type="button" data-lug="luggageSmall" data-d="1">+</button></div></div>
+        </div>
+        <div class="bk-note" id="lug-capacity" style="margin-top:8px">Bezza boot 508L: max 6 luggage points (S=1, M=2, L=3). First 3 points free, then RM2/point, max RM6.</div>
+      </div>
+      <button type="button" id="booking-submit" disabled>Preview Booking &amp; Fare →</button>
+      <p class="small-muted">Fare shown above includes tolls and is rounded. Confirm the route first by selecting pickup and drop-off from the suggestions.</p>
+    </section>
+    <div class="bk-modal" id="bk-modal" role="dialog" aria-modal="true" aria-label="Booking summary">
+      <div class="bk-modal-card"><h3>Booking Summary</h3><div id="bk-modal-body"></div>
+        <div class="bk-modal-actions"><button type="button" id="bk-close">Back</button>
+        <button type="button" id="bk-send">Send via WhatsApp</button></div>
+      </div>
+    </div>
     <div id="loading-msg">Fetching routes &amp; tolls…</div>
     <div id="error-msg" role="alert"></div>
     <div id="inline-confirm-bar" class="inline-confirm-bar" role="region" aria-label="Confirmation required">
@@ -970,10 +1045,15 @@
 
       <details open>
         <summary>Detailed Fare, Tolls &amp; Commission Breakdown</summary>
-        <div class="detail-row"><span>Distance fare</span><span id="calc-distance-fare">RM 0.00</span></div>
+        <div class="detail-row"><span>Base fare</span><span id="calc-base-fare">RM 0.00</span></div>
+        <div class="detail-row"><span>Distance fare (tapered)</span><span id="calc-distance-fare">RM 0.00</span></div>
+        <div class="detail-row" id="traffic-row" style="display:none"><span>Traffic (extra time only)</span><span id="calc-traffic">RM 0.00</span></div>
+        <div class="detail-row" id="passenger-row" style="display:none"><span>Extra passenger</span><span id="calc-passenger">RM 0.00</span></div>
+        <div class="detail-row" id="luggage-row" style="display:none"><span>Luggage (extra points)</span><span id="calc-luggage">RM 0.00</span></div>
+        <div class="detail-row" id="airport-row" style="display:none"><span>Airport surcharge</span><span id="calc-airport">RM 0.00</span></div>
         <div class="detail-row" id="urban-surcharge-row" style="display:none"><span>Urban / POI surcharge</span><span id="calc-urban-surcharge">RM 0.00</span></div>
         <div class="detail-row" id="hill-surcharge-row" style="display:none"><span>Highland surcharge</span><span id="calc-hill-surcharge">RM 0.00</span></div>
-        <div class="detail-row" id="long-haul-incentive-row" style="display:none"><span>Long-haul / return contribution</span><span id="calc-long-haul-incentive">RM 0.00</span></div>
+        <div class="detail-row" id="long-haul-incentive-row" style="display:none"><span>Return contribution (above 40 km)</span><span id="calc-long-haul-incentive">RM 0.00</span></div>
         <div class="detail-row total-bold"><span>Exact transport fare</span><span id="calc-transport-fare" style="color:var(--primary-light)">RM 0.00</span></div>
         <div class="detail-row" id="toll-summary-row"><span>Highway tolls (<span id="toll-plaza-count">0</span>)</span><span id="calc-toll-total">RM 0.00</span></div>
         <div class="toll-breakdown-box" id="toll-breakdown-box">
@@ -1007,21 +1087,26 @@
     <details id="settings-panel">
       <summary>⚙️ Fare Settings &amp; Backup</summary>
       <div class="settings-grid">
-        <label class="setting-field">Distance rate (RM/km)<input class="setting-input" id="setting-rate" type="number" min="0" step="0.01"></label>
+        <label class="setting-field">Base fare (RM)<input class="setting-input" id="setting-base" type="number" min="0" step="0.50"></label>
+        <label class="setting-field">Rate 0-15 km (RM/km)<input class="setting-input" id="setting-rate1" type="number" min="0" step="0.01"></label>
+        <label class="setting-field">Rate 15-40 km (RM/km)<input class="setting-input" id="setting-rate2" type="number" min="0" step="0.01"></label>
+        <label class="setting-field">Rate above 40 km (RM/km)<input class="setting-input" id="setting-rate3" type="number" min="0" step="0.01"></label>
+        <label class="setting-field">Traffic charge (RM/extra min)<input class="setting-input" id="setting-traffic" type="number" min="0" step="0.05"></label>
+        <label class="setting-field">Extra passenger (RM)<input class="setting-input" id="setting-extrapax" type="number" min="0" step="0.50"></label>
+        <label class="setting-field">Luggage (RM/extra point)<input class="setting-input" id="setting-luggage" type="number" min="0" step="0.50"></label>
+        <label class="setting-field">Airport surcharge (RM)<input class="setting-input" id="setting-airport" type="number" min="0" step="0.50"></label>
+        <label class="setting-field">Return charge above 40 km (RM/km)<input class="setting-input" id="setting-return" type="number" min="0" step="0.01"></label>
         <label class="setting-field">Minimum fare (RM)<input class="setting-input" id="setting-minimum" type="number" min="0" step="0.50"></label>
         <label class="setting-field">Urban / POI surcharge (RM)<input class="setting-input" id="setting-urban" type="number" min="0" step="0.50"></label>
         <label class="setting-field">Highland surcharge (RM)<input class="setting-input" id="setting-hill" type="number" min="0" step="0.50"></label>
-        <label class="setting-field">Long-haul trigger (km)<input class="setting-input" id="setting-longhaul-km" type="number" min="0" step="1"></label>
-        <label class="setting-field">Return contribution (%)<input class="setting-input" id="setting-longhaul-percent" type="number" min="0" max="100" step="1"></label>
-        <label class="setting-field">Return contribution cap (RM)<input class="setting-input" id="setting-longhaul-cap" type="number" min="0" step="1"></label>
         <label class="setting-field">Admin commission (%)<input class="setting-input" id="setting-admin-percent" type="number" min="0" max="100" step="0.5"></label>
         <label class="setting-field">Flat commission fee (RM)<input class="setting-input" id="setting-admin-min" type="number" min="0" step="0.10"></label>
         <label class="setting-field">
           Fare rounding
           <select class="setting-input" id="setting-rounding">
-            <option value="100">Nearest RM1</option>
-            <option value="50">Nearest RM0.50</option>
-            <option value="10">Nearest RM0.10</option>
+            <option value="100">Round up to RM1</option>
+            <option value="50">Round up to RM0.50</option>
+            <option value="10">Round up to RM0.10</option>
             <option value="1">Exact sen</option>
           </select>
         </label>
@@ -1050,6 +1135,10 @@
 <script type="text/javascript">
 (() => {
   'use strict';
+  /* Rideshare MY v8.0.2 - sanitized build.
+     No embedded API key; HERE key in localStorage only, excluded from backups;
+     user/API text escaped via escHtml before innerHTML; settings, routes and
+     imports pass through sanitizers; booking draft holds no PII. */
 
   // No API key is embedded in this file. Kept in localStorage on this device only (never in JSON backups).
   const HERE_API_KEY_STORAGE = 'rideshareMyHereApiKey';
@@ -1080,14 +1169,23 @@
   // All monetary values are stored and calculated as integer sen (cents).
   const GUARANTEED_DRIVER_MIN_CENTS = 800;
   const ADMIN_COMMISSION_THRESHOLD_CENTS = 1000;
+  // v8.0.2 win-win fare rule (all money in sen):
+  // RM5 base + RM1.15/km (0-15) + RM1.05/km (15-40) + RM0.95/km (>40)
+  // + RM0.30/extra traffic minute + RM2 extra pax + RM2/luggage point over 3
+  // + RM10 airport OR RM0.25/km return contribution above 40 km. Min RM8.
   const DEFAULT_SETTINGS = Object.freeze({
-    ratePerKm: 125,
+    baseFare: 500,
+    rateTier1: 115,
+    rateTier2: 105,
+    rateTier3: 95,
+    trafficPerMin: 30,
+    extraPassenger: 200,
+    luggagePerPoint: 200,
+    airportSurcharge: 1000,
+    returnPerKm: 25,
     minimumFare: GUARANTEED_DRIVER_MIN_CENTS,
     urbanSurcharge: 300,
     hillSurcharge: 2500,
-    longHaulTriggerKm: 100,
-    longHaulPercent: 20,
-    longHaulCap: 18000,
     adminPercent: 15,
     adminMinimum: 150,
     roundingUnit: 100,
@@ -1478,7 +1576,7 @@
   }
 
   const state = {
-    settings: loadSettings(),
+    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v8.0.2: customers always get published rates
     pickup: null,
     dropoff: null,
     vias: [],
@@ -1560,7 +1658,7 @@
     if (!isValidCoordPoint(raw.pickup) || !isValidCoordPoint(raw.dropoff)) return null;
     const cleanVias = Array.isArray(raw.vias)
       ? raw.vias.filter(isValidCoordPoint).slice(0, MAX_VIA_STOPS).map(v => ({
-          title: v.title.trim(),
+          title: v.title.trim().slice(0, 200),
           lat: Number(v.lat),
           lng: Number(v.lng)
         }))
@@ -1568,12 +1666,12 @@
     return {
       label: typeof raw.label === 'string' ? raw.label.trim().slice(0, 48) : '',
       pickup: {
-        title: raw.pickup.title.trim(),
+        title: raw.pickup.title.trim().slice(0, 200),
         lat: Number(raw.pickup.lat),
         lng: Number(raw.pickup.lng)
       },
       dropoff: {
-        title: raw.dropoff.title.trim(),
+        title: raw.dropoff.title.trim().slice(0, 200),
         lat: Number(raw.dropoff.lat),
         lng: Number(raw.dropoff.lng)
       },
@@ -1684,13 +1782,18 @@
     const rounding = isCentData ? Math.round(rawRounding) : rmToCents(rawRounding);
     const allowedRounding = [1, 10, 50, 100];
     return {
-      ratePerKm: money('ratePerKm', 1, 10000),
+      baseFare: money('baseFare', 0, 100000),
+      rateTier1: money('rateTier1', 1, 10000),
+      rateTier2: money('rateTier2', 1, 10000),
+      rateTier3: money('rateTier3', 1, 10000),
+      trafficPerMin: money('trafficPerMin', 0, 10000),
+      extraPassenger: money('extraPassenger', 0, 100000),
+      luggagePerPoint: money('luggagePerPoint', 0, 100000),
+      airportSurcharge: money('airportSurcharge', 0, 100000),
+      returnPerKm: money('returnPerKm', 0, 10000),
       minimumFare: money('minimumFare', GUARANTEED_DRIVER_MIN_CENTS, 1000000),
       urbanSurcharge: money('urbanSurcharge', 0, 1000000),
       hillSurcharge: money('hillSurcharge', 0, 1000000),
-      longHaulTriggerKm: number('longHaulTriggerKm', 0, 100000),
-      longHaulPercent: number('longHaulPercent', 0, 100),
-      longHaulCap: money('longHaulCap', 0, 10000000),
       adminPercent: number('adminPercent', 0, 100),
       adminMinimum: money('adminMinimum', 0, 1000000),
       roundingUnit: allowedRounding.includes(rounding) ? rounding : DEFAULT_SETTINGS.roundingUnit,
@@ -1879,7 +1982,6 @@
       }
       return true;
     } catch (e) {
-      console.warn('Map init warning:', e);
       return false;
     }
   }
@@ -2313,7 +2415,7 @@
       toggleClearBtns();
       if (state.pickup && state.dropoff) fetchRoutes();
     },
-    () => { state.pickup = null; toggleClearBtns(); },
+    () => { state.pickup = null; invalidateFare(); toggleClearBtns(); },
     () => { setActiveField('pickup'); },
     'pickup'
   );
@@ -2325,14 +2427,14 @@
       toggleClearBtns();
       if (state.pickup && state.dropoff) fetchRoutes();
     },
-    () => { state.dropoff = null; toggleClearBtns(); },
+    () => { state.dropoff = null; invalidateFare(); toggleClearBtns(); },
     () => { setActiveField('dropoff'); },
     'dropoff'
   );
 
   el.clearPickup.onclick = () => {
     el.pickup.value = '';
-    state.pickup = null;
+    state.pickup = null; invalidateFare();
     setActiveField('pickup');
     toggleClearBtns();
     syncInputStates();
@@ -2343,7 +2445,7 @@
   };
   el.clearDropoff.onclick = () => {
     el.dropoff.value = '';
-    state.dropoff = null;
+    state.dropoff = null; invalidateFare();
     setActiveField('dropoff');
     toggleClearBtns();
     syncInputStates();
@@ -2354,7 +2456,7 @@
   };
 
   $('swap-locations-btn').onclick = () => {
-    const tmpP = state.pickup; state.pickup = state.dropoff; state.dropoff = tmpP;
+    invalidateFare(); const tmpP = state.pickup; state.pickup = state.dropoff; state.dropoff = tmpP;
     const tmpV = el.pickup.value; el.pickup.value = el.dropoff.value; el.dropoff.value = tmpV;
     if (state.vias.length > 1) {
       state.vias.reverse();
@@ -2695,59 +2797,58 @@
     return rt?.tollInfo?.totalCents || 0;
   }
 
-  // Supports word-boundary keyword matching, coordinate-zone matching, and 100% pass-through highway tolls
-  function calcFare(distanceKm, pickup, dropoff, vias = [], tollCents = 0) {
+  function currentFareExtras(options = {}) {
+    const num = (id, fallback) => {
+      const el = document.getElementById(id);
+      const v = Number(el?.value ?? el?.textContent);
+      return Number.isFinite(v) ? v : fallback;
+    };
+    return {
+      durationMin: options.durationMin ?? null,
+      adults: options.adults ?? num('bkAdults', 2),
+      children: options.children ?? num('bkChildren', 0),
+      luggageLarge: options.luggageLarge ?? num('luggageLarge', 0),
+      luggageMedium: options.luggageMedium ?? num('luggageMedium', 0),
+      luggageSmall: options.luggageSmall ?? num('luggageSmall', 0)
+    };
+  }
+  function calcFare(distanceKm, pickup, dropoff, vias = [], tollCents = 0, options = {}) {
     const s = sanitizeSettings({ ...state.settings, moneyUnit: 'cents' });
-    const rawDistanceKm = Number(distanceKm);
-    const safeDistanceKm = Number.isFinite(rawDistanceKm) ? Math.max(0, Math.round((rawDistanceKm + Number.EPSILON) * 10) / 10) : 0;
-    const distanceFare = Math.max(s.minimumFare, Math.round(safeDistanceKm * s.ratePerKm));
-
+    const km = Number.isFinite(Number(distanceKm)) ? Math.max(0, Math.round((Number(distanceKm) + Number.EPSILON) * 10) / 10) : 0;
+    const ex = currentFareExtras(options);
+    const baseFare = s.baseFare;
+    const distanceFare = Math.round(Math.min(km,15)*s.rateTier1 + Math.min(Math.max(km-15,0),25)*s.rateTier2 + Math.max(km-40,0)*s.rateTier3);
+    const durationMin = ex.durationMin != null && Number.isFinite(Number(ex.durationMin)) ? Math.max(0, Number(ex.durationMin)) : km * 1.2;
+    const extraMinutes = Math.max(0, durationMin - km * 1.2);
+    const trafficCharge = Math.min(Math.round(extraMinutes * s.trafficPerMin), Math.round(distanceFare * 0.40));
+    const chargeablePax = Math.max(0, ex.adults) + Math.max(0, ex.children - 1);
+    const passengerCharge = Math.max(0, chargeablePax - 2) * s.extraPassenger;
+    const luggagePoints = ex.luggageSmall + ex.luggageMedium * 2 + ex.luggageLarge * 3;
+    const luggageCharge = Math.min(600, Math.max(0, luggagePoints - 3) * s.luggagePerPoint);
     const normalizeStop = item => typeof item === 'string' ? { title: item, lat: null, lng: null } : (item || { title: '', lat: null, lng: null });
     const allPoints = [normalizeStop(pickup), ...vias.map(normalizeStop), normalizeStop(dropoff)];
-    const combinedNames = allPoints.map(p => p.title || '').join(' ');
-
-    const isHill = /\b(genting|cameron|fraser|awana|gohtong)\b/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, HILL_SURCHARGE_ZONES));
+    const combinedNames = allPoints.map(pt => pt.title || '').join(' ');
+    const isHill = /\b(genting|cameron|fraser|awana|gohtong)\b/i.test(combinedNames) || allPoints.some(pt => isPointInZones(pt, HILL_SURCHARGE_ZONES));
     const hillSurcharge = isHill ? s.hillSurcharge : 0;
-
-    const isUrban = /\b(klcc|kl sentral|nu sentral|mid valley|midvalley|the gardens|klia|klia2)\b/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, URBAN_SURCHARGE_ZONES));
+    const isUrban = /\b(klcc|kl sentral|nu sentral|mid valley|midvalley|the gardens|klia|klia2)\b/i.test(combinedNames) || allPoints.some(pt => isPointInZones(pt, URBAN_SURCHARGE_ZONES));
     const urbanSurcharge = isUrban ? s.urbanSurcharge : 0;
-
-    const longHaul = s.longHaulTriggerKm > 0 && safeDistanceKm >= s.longHaulTriggerKm
-      ? Math.min(s.longHaulCap, Math.round(distanceFare * (s.longHaulPercent / 100))) : 0;
-    const transportFare = Math.round(distanceFare + hillSurcharge + urbanSurcharge + longHaul);
+    const isAirport = options.isAirport ?? (/\b(airport|klia|klia2|terminal\s*[12]|SZB|PEN|LGK|BKI|KCH|JHB)\b/i.test(combinedNames));
+    const airportSurcharge = isAirport ? s.airportSurcharge : 0;
+    const longHaul = !isAirport && km > 40 ? Math.round((km - 40) * s.returnPerKm) : 0;
+    const transportFare = Math.max(s.minimumFare, Math.round(baseFare + distanceFare + trafficCharge + passengerCharge + luggageCharge + hillSurcharge + urbanSurcharge + airportSurcharge + longHaul));
     const safeTollCents = Math.max(0, Math.round(Number(tollCents) || 0));
-    // Rounding applies LAST, to the full customer amount: transport fare
-    // (distance + surcharges) + tolls + any other charges.
     const exactTotal = transportFare + safeTollCents;
-    const roundedGrand = roundByCents(exactTotal, s.roundingUnit);
-    const customerTotal = Number.isFinite(roundedGrand) ? Math.max(GUARANTEED_DRIVER_MIN_CENTS, roundedGrand) : GUARANTEED_DRIVER_MIN_CENTS;
-    const roundingAdjustment = customerTotal - exactTotal; // +/-, absorbed in driver collection
-    const baseCustomerFare = customerTotal; // legacy alias: now the rounded all-in total
-
-    const requestedDeduction = transportFare >= ADMIN_COMMISSION_THRESHOLD_CENTS
-      ? Math.max(s.adminMinimum, Math.round(transportFare * (s.adminPercent / 100))) : 0;
-    const maxDeductionByExactFare = Math.max(0, transportFare - GUARANTEED_DRIVER_MIN_CENTS);
-    const maxDeductionByCollection = Math.max(0, customerTotal - GUARANTEED_DRIVER_MIN_CENTS);
-    const deduction = Math.min(requestedDeduction, maxDeductionByExactFare, maxDeductionByCollection);
-    // Commission stays on the exact transport fare only; tolls are excluded.
-    // Driver collects the rounded all-in total minus commission, so the
-    // rounding adjustment (+/-) lands in driver collection, not admin's cut.
+    const unit = Math.max(1, s.roundingUnit);
+    const customerTotal = Math.max(GUARANTEED_DRIVER_MIN_CENTS, Math.ceil(exactTotal / unit) * unit);
+    const roundingAdjustment = customerTotal - exactTotal;
+    const requestedDeduction = transportFare >= ADMIN_COMMISSION_THRESHOLD_CENTS ? Math.max(s.adminMinimum, Math.round(transportFare * (s.adminPercent / 100))) : 0;
+    const deduction = Math.min(requestedDeduction, Math.max(0, transportFare - GUARANTEED_DRIVER_MIN_CENTS), Math.max(0, customerTotal - GUARANTEED_DRIVER_MIN_CENTS));
     const driverGross = Math.max(GUARANTEED_DRIVER_MIN_CENTS, customerTotal - deduction);
-
-    return {
-      distanceFare,
-      hillSurcharge,
-      urbanSurcharge,
-      longHaul,
-      transportFare,
-      baseCustomerFare,
-      exactTotal,
-      roundingAdjustment,
-      tollCents: safeTollCents,
-      customerTotal,
-      deduction,
-      driverGross
-    };
+    return { baseFare, distanceFare, trafficCharge, extraMinutes: Math.round(extraMinutes*10)/10,
+      passengerCharge, luggageCharge, luggagePoints, hillSurcharge, urbanSurcharge,
+      airportSurcharge, isAirport, longHaul, transportFare, baseCustomerFare: customerTotal,
+      exactTotal, roundingAdjustment, tollCents: safeTollCents, customerTotal, deduction, driverGross,
+      effectivePerKmCents: km > 0 ? Math.round((customerTotal - safeTollCents) / km) : 0 };
   }
 
   function processHereRoutes(rawRoutes, activeVias, options = {}) {
@@ -2766,7 +2867,7 @@
       });
       const tollInfo = extractHereRouteTolls(r, state.tollPaymentPref);
       const effectiveTollCents = state.manualTollCents != null ? state.manualTollCents : tollInfo.totalCents;
-      const fare = calcFare(distanceKm, state.pickup, state.dropoff, activeVias, effectiveTollCents);
+      const fare = calcFare(distanceKm, state.pickup, state.dropoff, activeVias, effectiveTollCents, { durationMin: Math.round(durationS / 60) });
       return {
         rawRoute: r,
         distanceKm,
@@ -2802,7 +2903,7 @@
       tollInfo,
       isTollFreeRoute: false,
       isOfflineEstimate: true,
-      fare: calcFare(distanceKm, state.pickup, state.dropoff, activeVias, 0)
+      fare: calcFare(distanceKm, state.pickup, state.dropoff, activeVias, 0, { durationMin: Math.max(1, Math.round(distanceKm / 40 * 60)) })
     };
   }
   function showOfflineEstimate(activeVias, reason) {
@@ -2817,6 +2918,11 @@
     el.retryBtn.style.display = 'inline-block';
   }
 
+  function invalidateFare(){
+    state.lastCalc = null; state.routes = [];
+    el.resultCard.style.display = 'none'; el.routeBox.style.display = 'none';
+    const b = $('booking-submit'); if (b) b.disabled = true;
+  }
   async function fetchRoutes() {
     if (!state.pickup || !state.dropoff) return;
     if (state.fetchAbortCtrl) state.fetchAbortCtrl.abort();
@@ -2829,6 +2935,8 @@
 
     showError('');
     clearMapLayers();
+    state.lastCalc = null;
+    { const b=$('booking-submit'); if(b) b.disabled = true; }
     const activeViasEarly = state.vias.filter(v => v.lat != null && v.lng != null);
     if (!navigator.onLine || !HERE_API_KEY) {
       showOfflineEstimate(activeViasEarly,
@@ -2845,7 +2953,8 @@
       const dest = `${state.dropoff.lat},${state.dropoff.lng}`;
       const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
       const viaParams = activeVias.map(v => `&via=${v.lat},${v.lng}!stopDuration=0`).join('');
-      const departureTime = encodeURIComponent(new Date().toISOString());
+      const bkWhen = $('dateTime')?.value ? new Date($('dateTime').value) : null;
+      const departureTime = encodeURIComponent((bkWhen && !isNaN(bkWhen) && bkWhen > new Date() ? bkWhen : new Date()).toISOString());
 
       // Max out HERE Routing v8 toll engine: request tolls, MYR currency, and live departureTime
       const baseUrl = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}${viaParams}&return=summary,polyline,tolls&currency=MYR&departureTime=${departureTime}&apiKey=${HERE_API_KEY}`;
@@ -2858,7 +2967,10 @@
         fetch(`${baseUrl}&avoid[features]=tollRoad`, { signal: ctrl.signal }).catch(() => null)
       ];
 
-      const [mainRes, shortRes, tollFreeRes] = await Promise.all(reqPromises);
+      const timeoutId = setTimeout(() => ctrl.abort(), 20000);
+      let mainRes, shortRes, tollFreeRes;
+      try { [mainRes, shortRes, tollFreeRes] = await Promise.all(reqPromises); }
+      finally { clearTimeout(timeoutId); }
       if (!mainRes.ok) throw new Error('HERE Routing HTTP ' + mainRes.status);
       const mainData = await mainRes.json();
 
@@ -3075,7 +3187,16 @@
     $('fare-distance').textContent = formatDistanceKm(rt.distanceKm) + ' km';
     $('fare-duration').textContent = rt.durationMin + ' mins';
 
+    $('calc-base-fare').textContent = rm(rt.fare.baseFare);
     $('calc-distance-fare').textContent = rm(rt.fare.distanceFare);
+    $('traffic-row').style.display = rt.fare.trafficCharge > 0 ? 'flex' : 'none';
+    $('calc-traffic').textContent = rm(rt.fare.trafficCharge);
+    $('passenger-row').style.display = rt.fare.passengerCharge > 0 ? 'flex' : 'none';
+    $('calc-passenger').textContent = rm(rt.fare.passengerCharge);
+    $('luggage-row').style.display = rt.fare.luggageCharge > 0 ? 'flex' : 'none';
+    $('calc-luggage').textContent = rm(rt.fare.luggageCharge);
+    $('airport-row').style.display = rt.fare.airportSurcharge > 0 ? 'flex' : 'none';
+    $('calc-airport').textContent = rm(rt.fare.airportSurcharge);
     $('urban-surcharge-row').style.display = rt.fare.urbanSurcharge > 0 ? 'flex' : 'none';
     $('calc-urban-surcharge').textContent = rm(rt.fare.urbanSurcharge);
     $('hill-surcharge-row').style.display = rt.fare.hillSurcharge > 0 ? 'flex' : 'none';
@@ -3091,7 +3212,7 @@
     $('driver-net-fare').textContent = rm(rt.fare.driverGross);
 
     const s = state.settings;
-    $('fare-policy-note').textContent = `Rate: ${rm(s.ratePerKm)}/km (min ${rm(s.minimumFare)}) · Commission: ${s.adminPercent}% on fare from RM10.00 (min ${rm(s.adminMinimum)}) · Tolls excluded from commission; fare rounded last, incl. tolls & charges.`;
+    $('fare-policy-note').textContent = `Base ${rm(s.baseFare)} + ${rm(s.rateTier1)}/km (0-15), ${rm(s.rateTier2)}/km (15-40), ${rm(s.rateTier3)}/km (>40) · Traffic ${rm(s.trafficPerMin)}/extra min · Min ${rm(s.minimumFare)} · Effective ${rm(rt.fare.effectivePerKmCents)}/km excl. tolls · Commission ${s.adminPercent}% on fare from RM10.00; tolls excluded, total rounded up last.`;
 
     initHereMapIfNeeded();
     if (map && mapGroup && rt.points.length > 1) {
@@ -3131,6 +3252,7 @@
       if (bbox) map.getViewModel().setLookAtData({ bounds: bbox, padding: { top: 24, right: 24, bottom: 24, left: 24 } });
     }
     state.lastCalc = rt;
+    { const b=$('booking-submit'); if(b) b.disabled = false; }
   }
 
   function buildCustomerQuote() {
@@ -3140,16 +3262,11 @@
     const viaLines = activeVias.length
       ? '\nStops: ' + activeVias.map((v, i) => `(${i + 1}) ${v.title.split(',')[0]}`).join(' → ')
       : '';
-    const tollLine = rt.isOfflineEstimate
-      ? '\nTolls: excluded (offline estimate, to be confirmed)'
-      : rt.fare.tollCents > 0
-        ? `\nTolls: ${rm(rt.fare.tollCents)} (incl.)`
-        : '\nTolls: RM 0.00';
     return `Rideshare MY Quote
 From: ${state.pickup.title}${viaLines}
 To: ${state.dropoff.title}
-Distance: ${formatDistanceKm(rt.distanceKm)} km (~${rt.durationMin} mins)${tollLine}
-Estimated Total: ${rm(rt.fare.customerTotal)}`;
+Distance: ${formatDistanceKm(rt.distanceKm)} km (~${rt.durationMin} mins)
+Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   }
 
   const copyCustBtn = $('copy-customer-btn');
@@ -3197,13 +3314,18 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
 
   function populateSettingsForm() {
     const s = state.settings;
-    $('setting-rate').value = centsToRm(s.ratePerKm);
+    $('setting-base').value = centsToRm(s.baseFare);
+    $('setting-rate1').value = centsToRm(s.rateTier1);
+    $('setting-rate2').value = centsToRm(s.rateTier2);
+    $('setting-rate3').value = centsToRm(s.rateTier3);
+    $('setting-traffic').value = centsToRm(s.trafficPerMin);
+    $('setting-extrapax').value = centsToRm(s.extraPassenger);
+    $('setting-luggage').value = centsToRm(s.luggagePerPoint);
+    $('setting-airport').value = centsToRm(s.airportSurcharge);
+    $('setting-return').value = centsToRm(s.returnPerKm);
     $('setting-minimum').value = centsToRm(s.minimumFare);
     $('setting-urban').value = centsToRm(s.urbanSurcharge);
     $('setting-hill').value = centsToRm(s.hillSurcharge);
-    $('setting-longhaul-km').value = s.longHaulTriggerKm;
-    $('setting-longhaul-percent').value = s.longHaulPercent;
-    $('setting-longhaul-cap').value = centsToRm(s.longHaulCap);
     $('setting-admin-percent').value = s.adminPercent;
     $('setting-admin-min').value = centsToRm(s.adminMinimum);
     $('setting-rounding').value = String(s.roundingUnit);
@@ -3224,7 +3346,7 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
         rt.tollInfo = extractHereRouteTolls(rt.rawRoute, state.tollPaymentPref);
       }
       const tollCents = getActiveTollCentsForRoute(rt);
-      rt.fare = calcFare(rt.distanceKm, state.pickup, state.dropoff, activeVias, tollCents);
+      rt.fare = calcFare(rt.distanceKm, state.pickup, state.dropoff, activeVias, tollCents, { durationMin: rt.durationMin });
     });
     renderRouteOptions();
     selectRoute(state.selectedRouteIndex);
@@ -3258,13 +3380,18 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
       return Number.isFinite(n) ? Math.min(maxVal, Math.max(0, n)) : fallback;
     };
     saveSettings({
-      ratePerKm: rmToCents(numVal('rate', centsToRm(DEFAULT_SETTINGS.ratePerKm), 100)),
+      baseFare: rmToCents(numVal('base', centsToRm(DEFAULT_SETTINGS.baseFare), 10000)),
+      rateTier1: rmToCents(numVal('rate1', centsToRm(DEFAULT_SETTINGS.rateTier1), 100)),
+      rateTier2: rmToCents(numVal('rate2', centsToRm(DEFAULT_SETTINGS.rateTier2), 100)),
+      rateTier3: rmToCents(numVal('rate3', centsToRm(DEFAULT_SETTINGS.rateTier3), 100)),
+      trafficPerMin: rmToCents(numVal('traffic', centsToRm(DEFAULT_SETTINGS.trafficPerMin), 100)),
+      extraPassenger: rmToCents(numVal('extrapax', centsToRm(DEFAULT_SETTINGS.extraPassenger), 10000)),
+      luggagePerPoint: rmToCents(numVal('luggage', centsToRm(DEFAULT_SETTINGS.luggagePerPoint), 10000)),
+      airportSurcharge: rmToCents(numVal('airport', centsToRm(DEFAULT_SETTINGS.airportSurcharge), 10000)),
+      returnPerKm: rmToCents(numVal('return', centsToRm(DEFAULT_SETTINGS.returnPerKm), 100)),
       minimumFare: Math.max(GUARANTEED_DRIVER_MIN_CENTS, rmToCents(numVal('minimum', centsToRm(DEFAULT_SETTINGS.minimumFare), 10000))),
       urbanSurcharge: rmToCents(numVal('urban', centsToRm(DEFAULT_SETTINGS.urbanSurcharge), 10000)),
       hillSurcharge: rmToCents(numVal('hill', centsToRm(DEFAULT_SETTINGS.hillSurcharge), 10000)),
-      longHaulTriggerKm: numVal('longhaul-km', DEFAULT_SETTINGS.longHaulTriggerKm, 100000),
-      longHaulPercent: numVal('longhaul-percent', DEFAULT_SETTINGS.longHaulPercent, 100),
-      longHaulCap: rmToCents(numVal('longhaul-cap', centsToRm(DEFAULT_SETTINGS.longHaulCap), 100000)),
       adminPercent: numVal('admin-percent', DEFAULT_SETTINGS.adminPercent, 100),
       adminMinimum: rmToCents(numVal('admin-min', centsToRm(DEFAULT_SETTINGS.adminMinimum), 10000)),
       roundingUnit: Number($('setting-rounding').value),
@@ -3320,6 +3447,8 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
   $('import-backup-file').onchange = e => {
     const f = e.target.files?.[0];
     if (!f) return;
+    // Sanitize: reject oversized backups before parsing.
+    if (f.size > 512 * 1024) { showError('Backup file too large (max 512 KB).'); e.target.value = ''; return; }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -3352,18 +3481,25 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
     const check = (name, condition) => results.push({ name, passed: !!condition });
     const originalSettings = state.settings;
     try {
-      const cleaned = sanitizeSettings({ ratePerKm: -5, adminPercent: 250, roundingUnit: 3 });
-      check('Settings clamp invalid numeric values', cleaned.ratePerKm > 0 && cleaned.adminPercent === 100);
+      const cleaned = sanitizeSettings({ rateTier1: -5, adminPercent: 250, roundingUnit: 3 });
+      check('Settings clamp invalid numeric values', cleaned.rateTier1 > 0 && cleaned.adminPercent === 100);
       check('Unsupported rounding unit falls back', [1, 10, 50, 100].includes(cleaned.roundingUnit));
 
       state.settings = sanitizeSettings({
-        ...DEFAULT_SETTINGS, ratePerKm: 200, minimumFare: 800, urbanSurcharge: 300,
-        hillSurcharge: 2500, longHaulTriggerKm: 0, longHaulPercent: 50,
-        longHaulCap: 99900, adminPercent: 150, adminMinimum: 0, roundingUnit: 10,
+        ...DEFAULT_SETTINGS, minimumFare: 800, urbanSurcharge: 300,
+        hillSurcharge: 2500, adminPercent: 150, adminMinimum: 0, roundingUnit: 10,
         moneyUnit: 'cents'
       });
       const fare = calcFare(100, 'A', 'B', [], 450);
-      check('Zero long-haul trigger disables surcharge', fare.longHaul === 0);
+      check('Return contribution above 40km', fare.longHaul === 1500);
+      const f10 = calcFare(10, 'A', 'B', [], 0, { durationMin: 18, adults: 2, children: 0, luggageLarge: 0, luggageMedium: 1, luggageSmall: 0 });
+      check('v8 10km = RM16.50 exact', f10.transportFare === 1650);
+      const fJam = calcFare(10, 'A', 'B', [], 0, { durationMin: 35, adults: 2, children: 0, luggageLarge: 0, luggageMedium: 0, luggageSmall: 0 });
+      check('v8 traffic only extra minutes', fJam.trafficCharge === 460);
+      const fFam = calcFare(30, 'A', 'B', [], 300, { durationMin: 40, adults: 2, children: 2, luggageLarge: 2, luggageMedium: 0, luggageSmall: 0 });
+      check('v8 family+luggage 30km', fFam.passengerCharge === 200 && fFam.luggageCharge === 600 && fFam.customerTotal === 4900);
+      const fAir = calcFare(80, 'A', 'KLIA', [], 1200, { durationMin: 75, adults: 2, children: 0, luggageLarge: 1, luggageMedium: 1, luggageSmall: 0 });
+      check('v8 airport replaces return charge', fAir.airportSurcharge === 1000 && fAir.longHaul === 0);
       check('Commission cannot exceed transport fare', fare.deduction <= fare.transportFare);
       check('Driver collected income is at least 800 cents', fare.driverGross >= 800);
       check('Rounding applies to all-in total incl. tolls', fare.customerTotal % 10 === 0 && fare.exactTotal === fare.transportFare + 450 && fare.roundingAdjustment === fare.customerTotal - fare.exactTotal && fare.driverGross === fare.customerTotal - fare.deduction);
@@ -3513,6 +3649,158 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
       badge.style.color = failed.length ? '#c62828' : '#16803c';
       badge.title = failed.length ? failed.map(r => r.name).join('; ') : 'Built-in regression checks passed';
     }
+  }
+
+
+  /* ===== v8.0.2 consolidated customer booking (from RideDirect form) ===== */
+  const DRIVER_WHATSAPP = '60108988182';
+  const booking = { ref:'',
+    luggage:{ luggageLarge:0, luggageMedium:0, luggageSmall:0 } };
+  const bkToast = msg => { const t=$('bk-toast'); t.textContent=msg; t.style.display='block';
+    clearTimeout(bkToast._h); bkToast._h=setTimeout(()=>t.style.display='none',4200); };
+  function setMode(mode, lock=false){
+    document.body.classList.toggle('mode-customer', mode==='customer');
+    document.body.classList.toggle('mode-locked', !!lock);
+    document.querySelector('.header-row h2').textContent =
+      mode==='customer' ? 'Book Your Ride' : 'Fare Estimator';
+  }
+  function paxValid(){
+    const a=+$('bkAdults').value, c=+$('bkChildren').value;
+    const ok = a<=3 && (a===3 ? c===0 : c<=2);
+    const w=$('bk-pax-warn');
+    w.style.display = ok ? 'none' : 'block';
+    if(!ok) w.textContent = a===3
+      ? 'Sedan limit: with 3 adults, no children can be carried.'
+      : 'Sedan limit exceeded: maximum 2 adults + 2 children.';
+    return ok;
+  }
+  $('dateTime').addEventListener('change',()=>{ if(state.pickup&&state.dropoff) fetchRoutes(); });
+  const recalcIfRouted = () => { if (state.routes.length) recalculateCurrentRoutes(); };
+  $('bkAdults').onchange = () => { paxValid(); recalcIfRouted(); };
+  $('bkChildren').onchange = () => { paxValid(); recalcIfRouted(); };
+  const AIRPORT_RE=/airport|klia|terminal\s*[12]|\b(SZB|PEN|LGK|BKI|KCH|JHB)\b/i;
+  function isAirportTrip(){
+    return AIRPORT_RE.test(state.pickup?.title||'') || AIRPORT_RE.test(state.dropoff?.title||'');
+  }
+  function airportDirection(){
+    return AIRPORT_RE.test(state.pickup?.title||'') ? 'Arrival' : 'Departure';
+  }
+  // Bezza boot: 508L, up to 6 travel bags. Usable volume model (litres, incl. packing loss):
+  const LUG_LITRES={ luggageLarge:140, luggageMedium:95, luggageSmall:55 };
+  const LUG_MAX={ luggageLarge:2, luggageMedium:3, luggageSmall:6 };
+  const LUG_POINTS={ luggageLarge:3, luggageMedium:2, luggageSmall:1 };
+  const BOOT_USABLE_L=450, BOOT_MAX_BAGS=6;
+  function lugTotals(lug){
+    const bags=lug.luggageLarge+lug.luggageMedium+lug.luggageSmall;
+    const litres=Object.keys(LUG_LITRES).reduce((s,k)=>s+lug[k]*LUG_LITRES[k],0);
+    const points=Object.keys(LUG_POINTS).reduce((s,k)=>s+lug[k]*LUG_POINTS[k],0);
+    return { bags, litres, points };
+  }
+  function renderLugCapacity(){
+    const {bags,litres,points}=lugTotals(booking.luggage);
+    const pct=Math.min(100,Math.round(litres/BOOT_USABLE_L*100));
+    $('lug-capacity').innerHTML='Bezza boot 508L: max 6 points (S=1, M=2, L=3). First 3 points free, then RM2/point, max RM6.'+
+      (bags? ' <b>Selected: '+bags+' bag(s), '+points+'/6 points, ~'+pct+'% of boot.</b>' : '');
+  }
+  document.querySelectorAll('[data-lug]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.lug, next=booking.luggage[id]+(+b.dataset.d);
+    if(next<0) return;
+    if(next>LUG_MAX[id]){ bkToast('Maximum '+LUG_MAX[id]+' for this size in Bezza boot.'); return; }
+    const trial={...booking.luggage,[id]:next};
+    const {bags,litres,points}=lugTotals(trial);
+    if(bags>BOOT_MAX_BAGS){ bkToast('Bezza boot fits maximum 6 bags total.'); return; }
+    if(points>6){ bkToast('Exceeds Bezza 6-point luggage capacity. Reduce luggage or book a bigger vehicle.'); return; }
+    if(litres>BOOT_USABLE_L){ bkToast('Exceeds Bezza 508L boot capacity. Reduce luggage or book a bigger vehicle.'); return; }
+    booking.luggage[id]=next;
+    $(id).textContent=next;
+    renderLugCapacity();
+    recalcIfRouted();
+  });
+  renderLugCapacity();
+  function bookingData(){
+    const rt=state.lastCalc;
+    const dt=$('dateTime').value ? new Date($('dateTime').value) : null;
+    return { rt, name:$('paxName').value.trim(), phone:$('phoneNum').value.trim(),
+      when: dt && !isNaN(dt) ? dt.toLocaleString('en-MY',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}) : '',
+      adults:$('bkAdults').value, children:$('bkChildren').value };
+  }
+  function buildBookingMessage(){
+    const d=bookingData(), rt=d.rt;
+    const vias=state.vias.filter(v=>v.lat!=null&&v.lng!=null);
+    let m=`*NEW E-HAILING BOOKING REQUEST*\n------------------------------------\n`;
+    m+=`*Booking Ref:* ${booking.ref}\n*Booking Type:* ${!isAirportTrip()?'Normal Sedan Booking':'Airport Transfer ('+airportDirection()+')'}\n`;
+    m+=`*Passenger Name:* ${d.name}\n*Contact:* ${d.phone}\n`;
+    m+=`*Pickup:* ${state.pickup.title}\n`;
+    if(vias.length) m+=`*Stops:* ${vias.map((v,i)=>`(${i+1}) ${v.title}`).join(' → ')}\n`;
+    m+=`*Drop-off:* ${state.dropoff.title}\n*Date & Time:* ${d.when}\n------------------------------------\n`;
+    m+=`*Passengers:* ${d.adults} Adult(s), ${d.children} Child(ren) (12 yrs & below)\n`;
+    if(isAirportTrip() || booking.luggage.luggageLarge+booking.luggage.luggageMedium+booking.luggage.luggageSmall>0)
+      m+=`*Luggage:* ${booking.luggage.luggageLarge} Large, ${booking.luggage.luggageMedium} Medium, ${booking.luggage.luggageSmall} Small\n`;
+    m+=`------------------------------------\n*Distance:* ${formatDistanceKm(rt.distanceKm)} km (~${rt.durationMin} mins)\n`;
+    if(rt.fare.trafficCharge>0) m+=`*Traffic charge:* ${rm(rt.fare.trafficCharge)}\n`;
+    if(rt.fare.passengerCharge>0) m+=`*Extra passenger:* ${rm(rt.fare.passengerCharge)}\n`;
+    if(rt.fare.luggageCharge>0) m+=`*Luggage charge:* ${rm(rt.fare.luggageCharge)}\n`;
+    if(rt.fare.airportSurcharge>0) m+=`*Airport surcharge:* ${rm(rt.fare.airportSurcharge)}\n`;
+    m+=`*Total fare including tolls: ${rm(rt.fare.customerTotal)}*`;
+    return m;
+  }
+  $('booking-submit').onclick=()=>{
+    const d=bookingData();
+    if(!d.name) return bkToast('Please enter your full name.');
+    if(!/^(\+?60|0)1\d{8,9}$/.test(d.phone.replace(/[\s-]/g,''))) return bkToast('Please enter a valid Malaysian mobile number.');
+    if(!d.when) return bkToast('Please select date and time.');
+    if(new Date($('dateTime').value) < new Date(Date.now()-5*60000))
+      return bkToast('Date and time is in the past.');
+    if(!paxValid()) return bkToast('Passenger count exceeds sedan capacity.');
+    if(!state.pickup||!state.dropoff||!d.rt)
+      return bkToast('Select pickup and drop-off from the suggestions so the fare can calculate.');
+    booking.ref = 'RD-' + new Date($('dateTime').value).toISOString().slice(2,10).replace(/-/g,'') + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
+    const rows=[['Booking ref',booking.ref],['Type',!isAirportTrip()?'Normal Booking':'Airport Transfer ('+airportDirection()+')'],
+      ['Name',d.name],['Phone',d.phone],['Pickup',state.pickup.title],
+      ['Drop-off',state.dropoff.title],['Date & time',d.when],
+      ['Passengers',`${d.adults} adult(s), ${d.children} child(ren)`]];
+    if(isAirportTrip() || booking.luggage.luggageLarge+booking.luggage.luggageMedium+booking.luggage.luggageSmall>0) rows.push(['Luggage',`${booking.luggage.luggageLarge}L / ${booking.luggage.luggageMedium}M / ${booking.luggage.luggageSmall}S`]);
+    rows.push(['Distance',`${formatDistanceKm(d.rt.distanceKm)} km (~${d.rt.durationMin} mins)`],
+      ['Total fare including tolls',rm(d.rt.fare.customerTotal)]);
+    $('bk-modal-body').innerHTML=rows.map(([k,v])=>
+      `<div class="bk-row"><span>${escHtml(k)}</span><span>${escHtml(v)}</span></div>`).join('');
+    $('bk-modal').classList.add('open');
+  };
+  $('bk-close').onclick=()=>$('bk-modal').classList.remove('open');
+  $('bk-modal').addEventListener('click',e=>{ if(e.target.id==='bk-modal') e.target.classList.remove('open'); });
+  $('bk-send').onclick=()=>{
+    window.open('https://wa.me/'+DRIVER_WHATSAPP+'?text='+
+      encodeURIComponent(buildBookingMessage()),'_blank','noopener,noreferrer');
+    $('bk-modal').classList.remove('open');
+  };
+  const DRAFT_KEY='rideshareBookingDraft';
+  // Privacy: draft stores NO name/phone. Non-PII fields only, expires in 24h.
+  const draftFields=['dateTime','bkAdults','bkChildren'];
+  function saveDraft(){ try{ const d={savedAt:Date.now(),luggage:booking.luggage};
+    draftFields.forEach(id=>d[id]=$(id).value); localStorage.setItem(DRAFT_KEY,JSON.stringify(d)); }catch(e){} }
+  (function restoreDraft(){ try{ const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null'); if(!d) return;
+    if (!d.savedAt || Date.now() - d.savedAt > 24*60*60*1000) { localStorage.removeItem(DRAFT_KEY); return; }
+    draftFields.forEach(id=>{ if(typeof d[id]==='string' && d[id].length<=32) $(id).value=d[id]; });
+    if(d.luggage) Object.assign(booking.luggage,d.luggage);
+    Object.keys(booking.luggage).forEach(id=>{ booking.luggage[id]=Math.max(0,Math.min(LUG_MAX[id],booking.luggage[id]|0));
+      const s=$(id); if(s) s.textContent=booking.luggage[id]; });
+    while(lugTotals(booking.luggage).litres>BOOT_USABLE_L || lugTotals(booking.luggage).bags>BOOT_MAX_BAGS || lugTotals(booking.luggage).points>6){
+      if(booking.luggage.luggageSmall>0) booking.luggage.luggageSmall--;
+      else if(booking.luggage.luggageMedium>0) booking.luggage.luggageMedium--;
+      else if(booking.luggage.luggageLarge>0) booking.luggage.luggageLarge--;
+      else break;
+    }
+    Object.keys(booking.luggage).forEach(id=>{ const s=$(id); if(s) s.textContent=booking.luggage[id]; });
+    renderLugCapacity();
+    paxValid(); }catch(e){} })();
+  $('dateTime').min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+  draftFields.forEach(id=>{ $(id).addEventListener('input',saveDraft); $(id).addEventListener('change',saveDraft); });
+  document.querySelectorAll('[data-lug]').forEach(b=>b.addEventListener('click',saveDraft));
+  const _bkSend=$('bk-send').onclick;
+  $('bk-send').onclick=()=>{ _bkSend(); try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} };
+  setMode(new URLSearchParams(location.search).get('mode')==='driver' ? 'driver' : 'customer', true);
+  if(document.body.classList.contains('mode-customer') && !HERE_API_KEY){
+    const m=$('map'); if(m) m.style.display='none';
   }
 
   updateHostBadge();
