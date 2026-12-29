@@ -818,6 +818,25 @@
   #booking-submit:disabled{opacity:.55}
 .here-nav-btn{width:100%;margin-bottom:8px;padding:14px;border:0;border-radius:12px;background:#1565c0;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
 body.nav-live #map{position:fixed!important;inset:0;height:100dvh!important;min-height:100dvh!important;z-index:900}
+
+/* GrabMap-style route planner: opens before GPS guidance and works without a prebuilt route. */
+body.nav-planner #map{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;z-index:900!important;border-radius:0!important}
+body.nav-planner #search-panel{position:fixed!important;inset:0!important;z-index:1002!important;display:block!important;width:100%!important;max-width:none!important;height:100dvh!important;min-height:0!important;overflow:visible!important;padding:0!important;background:transparent!important;pointer-events:none!important}
+body.nav-planner #search-panel>*:not(.routing-wrapper){display:none!important}
+body.nav-planner .routing-wrapper{position:fixed!important;top:max(12px,env(safe-area-inset-top))!important;left:10px!important;right:10px!important;width:auto!important;max-width:560px!important;max-height:44dvh!important;overflow-y:auto!important;overscroll-behavior:contain!important;margin:0 auto!important;padding:13px!important;background:#fff!important;color:#222!important;border-radius:16px!important;box-shadow:0 5px 24px #0005!important;pointer-events:auto!important}
+body.nav-planner .routing-wrapper:before{content:'JOMM NAVIGATION';display:block;font-size:11px;font-weight:900;letter-spacing:1px;color:#1565c0;margin:0 0 9px}
+body.nav-planner .routing-wrapper .route-label{display:block;margin:5px 0 4px!important}
+body.nav-planner .routing-wrapper .location-input{font-size:15px!important;padding:12px 44px 12px 12px!important;background:#f8fafc!important}
+body.nav-planner .routing-wrapper .suggestions{z-index:1010!important;max-height:190px!important;overflow-y:auto!important}
+body.nav-planner .routing-wrapper .via-list:empty,body.nav-planner .routing-wrapper .add-stop-btn{display:none!important}
+#nav-planner-actions{display:none}
+body.nav-planner #nav-planner-actions{position:fixed;display:flex;z-index:1004;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));gap:9px;align-items:center;padding:11px;background:#101c2c;color:#fff;border-radius:16px;box-shadow:0 5px 24px #0006}
+#nav-planner-status{flex:1;min-width:0;font-size:12px;line-height:1.35}
+#nav-planner-start,#nav-planner-cancel{border:0;border-radius:11px;padding:13px 15px;font-weight:900;cursor:pointer;white-space:nowrap}
+#nav-planner-start{background:#1565c0;color:#fff;font-size:14px}
+#nav-planner-start:disabled{opacity:.55}
+#nav-planner-cancel{background:#e8edf3;color:#1c2b3a;font-size:12px}
+@media(min-width:768px){body.nav-planner .routing-wrapper{left:18px!important;right:auto!important;width:420px!important;margin:0!important}}
 #live-nav-ui{display:none}
 body.nav-live #live-nav-ui{display:block}
 /* GrabMap-style From/To controls stay available above the live map. */
@@ -1081,6 +1100,11 @@ body.nav-live #live-nav-tools{display:flex}
 <div id="live-nav-bar"><div id="live-nav-stats">Starting…</div><button id="live-nav-voice" type="button">🔊 Voice on</button><button id="live-nav-exit" type="button">Exit</button></div>
     </div>
     <div id="nav-tab-start"><button type="button" id="nav-tab-start-btn">▶ Start navigation<small id="nav-tab-start-label">Route locked in this tab</small></button></div>
+    <div id="nav-planner-actions" role="region" aria-label="Navigation route controls">
+      <div id="nav-planner-status">Choose your starting point and destination.</div>
+      <button type="button" id="nav-planner-cancel">Back</button>
+      <button type="button" id="nav-planner-start">Start</button>
+    </div>
 
     <section id="driver-booking-form" aria-label="Manual booking form">
       <h3>📝 Manual Booking (Driver)</h3>
@@ -1196,7 +1220,7 @@ body.nav-live #live-nav-tools{display:flex}
 
   const GUARANTEED_DRIVER_MIN_CENTS = 800;
 
-  const APP_VERSION = 'v9.2.4';
+  const APP_VERSION = 'v9.2.5';
   const DEFAULT_SETTINGS = Object.freeze({
     baseFare: 500,
     rateTier1: 135,
@@ -3263,6 +3287,7 @@ function getVisibleRouteIndexes() {
     liveNav.heading=null; liveNav.mapHeading=null; liveNav.zoom=17; liveNav.follow=true; liveNav.lastFix=null; liveNav.speechQueue.length=0;
     liveNav.active=true;
     try{ history.pushState({liveNav:true},''); }catch{}
+    document.body.classList.remove('nav-planner');
     document.body.classList.add('nav-live');
     window.scrollTo(0,0);
     initHereMapIfNeeded(); drawLiveNavRouteLine();
@@ -3287,7 +3312,7 @@ function getVisibleRouteIndexes() {
     if(liveNav.wakeLock){ try{liveNav.wakeLock.release();}catch{} liveNav.wakeLock=null; }
     liveNav.speechQueue.length=0; liveNav.speaking=false;
     if('speechSynthesis' in window) speechSynthesis.cancel();
-    document.body.classList.remove('nav-live');
+    document.body.classList.remove('nav-live','nav-planner');
     setTimeout(()=>window.dispatchEvent(new Event('resize')),80);
     if(announce) speakNav('Navigation stopped.');
   }
@@ -3298,7 +3323,44 @@ function getVisibleRouteIndexes() {
       try{ history.pushState({jommNavTab:true},''); }catch{}
     } else if(liveNav.active) stopLiveNav(false);
   });
-  $('here-nav-start-btn').onclick=()=>startLiveNav();
+  function openNavPlanner(){
+    if(liveNav.active) stopLiveNav(false);
+    document.body.classList.add('nav-planner');
+    window.scrollTo(0,0);
+    const status=$('nav-planner-status');
+    const start=$('nav-planner-start');
+    if(start) start.disabled=false;
+    if(status) status.textContent=(state.pickup&&state.dropoff)
+      ? 'Check From and To. Select a suggestion to update the route, then Start.'
+      : 'Set From and To. Use the location button to set From to your current GPS position.';
+    initHereMapIfNeeded();
+    setTimeout(()=>{window.dispatchEvent(new Event('resize'));if(map)map.getViewPort().resize();},100);
+    if(state.routes.length && state.routes[state.selectedRouteIndex]) selectRoute(state.selectedRouteIndex);
+    else if(state.pickup&&state.dropoff) fetchRoutes();
+  }
+  function closeNavPlanner(){
+    document.body.classList.remove('nav-planner');
+    setTimeout(()=>window.dispatchEvent(new Event('resize')),80);
+  }
+  $('here-nav-start-btn').onclick=openNavPlanner;
+  $('nav-planner-cancel').onclick=closeNavPlanner;
+  $('nav-planner-start').onclick=async()=>{
+    const status=$('nav-planner-status'), button=$('nav-planner-start');
+    if(!state.pickup||!state.dropoff){ if(status)status.textContent='Please select both From and To locations first.'; return; }
+    button.disabled=true;
+    if(status)status.textContent='Calculating route…';
+    try{
+      if(!state.routes.length || !state.routes[state.selectedRouteIndex]) await fetchRoutes();
+      const route=state.routes[state.selectedRouteIndex]||state.lastCalc;
+      if(!route||!route.points||route.points.length<2) throw new Error('No valid route returned. Check your locations and HERE API connection.');
+      closeNavPlanner();
+      await startLiveNav(route);
+      if(!liveNav.active) button.disabled=false;
+    }catch(err){
+      if(status)status.textContent=err.message||'Route calculation failed.';
+      button.disabled=false;
+    }
+  };
   $('here-nav-pickup-btn').onclick=()=>{
     if(!state.pickup || !navigator.geolocation || !HERE_API_KEY){ showError('Pickup or GPS/HERE key not available.'); return; }
     $('nav-pickup-label').textContent='Getting GPS…';
